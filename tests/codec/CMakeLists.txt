@@ -64,6 +64,7 @@ foreach(script ${cf_codec_scripts})
       -DUBJSON=${CF_WITH_UBJSON}
       -DSMILE=${CF_WITH_SMILE}
       -DCSV=${CF_WITH_CSV}
+      -DJSONL=${CF_WITH_JSONL}
       -DJSON=${CF_WITH_JSON} -DTOML=${CF_WITH_TOML} -DINI=${CF_WITH_INI}
       -DYAML=${CF_WITH_YAML} -DZLIB=${CF_WITH_ZLIB}
       "-DYAML_OTHER=$<OR:$<BOOL:${_CF_YAML_LIBYAML}>,$<BOOL:${_CF_YAML_LIBFYAML}>>"

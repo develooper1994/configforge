@@ -625,18 +625,18 @@
 - literal_end 211-214
 - escape_written 220-232
 - literal_scalar 234-259
-- emit_run 264-367
-- cf_emit 369-405
-- cfi_emit_keyspace 408-429
-- emit_packed 434-479
-- emit_has_secret 482-504
-- emit_file_mode 506-537
-- cf_emit_file 539-543
-- cf_write_new_file 545-548
-- cf_emit 552-564
-- cf_emit_file 566-572
-- cf_write_new_file 574-577
-- cfi_emit_keyspace 582-601
+- emit_run 264-368
+- cf_emit 370-406
+- cfi_emit_keyspace 409-430
+- emit_packed 435-480
+- emit_has_secret 483-505
+- emit_file_mode 507-538
+- cf_emit_file 540-544
+- cf_write_new_file 546-549
+- cf_emit 553-565
+- cf_emit_file 567-573
+- cf_write_new_file 575-578
+- cfi_emit_keyspace 583-602
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 38-46
 - struct expr_state 48-60
@@ -1966,11 +1966,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 208-214
-- cf_feature_count 222-224
-- cf_feature_at 226-232
-- cf_build_limit 234-251
-- cf_has_feature 253-266
+- compiled_count 211-217
+- cf_feature_count 225-227
+- cf_feature_at 229-235
+- cf_build_limit 237-254
+- cf_has_feature 256-269
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-107
@@ -3300,35 +3300,35 @@
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 87-93
-- cf_codec_at 95-97
-- cf_codec_select 99-115
-- kind_add 119-127
-- cf_codec_kind 129-167
-- name_is 171-178
-- cf_codec_by_name 180-192
-- path_ext 204-221
-- ext_matches 223-239
-- cf_codec_by_path 241-254
-- cf_codec_among 256-275
-- codec_has_self 286-291
-- cf_codec_can_read 293-299
-- cfi_codec_decode_raw 301-314
-- cf_codec_decode 316-327
-- cf_codec_decode_insitu 329-365
-- codec_has_stream 372-377
-- cf_codec_decode_stream 383-442
-- struct cf_format_info 452-460
-- cf_format_of_path 525-538
-- cf_format_at 540-547
-- cf_format_holds 549-565
-- cf_format_reads 567-580
-- cf_format_limits 582-596
-- cf_format_option 598-610
-- cf_sink_key_limit 616-623
-- cfi_sink_numbers 625-630
-- cf_sink_number 632-640
-- cf_sink_grow 642-667
+- cf_codec_count 90-96
+- cf_codec_at 98-100
+- cf_codec_select 102-118
+- kind_add 122-130
+- cf_codec_kind 132-170
+- name_is 174-181
+- cf_codec_by_name 183-195
+- path_ext 207-224
+- ext_matches 226-242
+- cf_codec_by_path 244-257
+- cf_codec_among 259-278
+- codec_has_self 289-294
+- cf_codec_can_read 296-302
+- cfi_codec_decode_raw 304-317
+- cf_codec_decode 319-330
+- cf_codec_decode_insitu 332-368
+- codec_has_stream 375-380
+- cf_codec_decode_stream 386-445
+- struct cf_format_info 455-463
+- cf_format_of_path 531-544
+- cf_format_at 546-553
+- cf_format_holds 555-571
+- cf_format_reads 573-586
+- cf_format_limits 588-602
+- cf_format_option 604-616
+- cf_sink_key_limit 622-629
+- cfi_sink_numbers 631-636
+- cf_sink_number 638-646
+- cf_sink_grow 648-673
 `lib/serialize/src/codecs_internal.h`
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
@@ -3836,74 +3836,78 @@
 - ion_decode 821-826
 - ion_decode_stream 830-840
 `lib/serialize/src/json.c`
-- struct js_scan 70-91
-- js_loc 96-100
-- js_fail 102-109
-- js_space_more 112-138
-- js_space 142-149
-- js_too_long 156-158
-- js_put 160-170
-- js_put_cp 172-178
-- js_escape 207-252
-- js_string_in 259-343
-- js_string 345-347
-- js5_is_id 352-361
-- js5_name 369-414
-- js_number_value 421-462
-- js_int 465-468
-- js_number 474-548
-- js5_hex 552-589
-- js5_number 595-660
-- js_value_at 670-675
-- js_value 677-685
-- js_string_ends 697-740
-- js_word_ends 745-770
-- js_hold 773-787
-- js_solid 790-794
-- js_comma 799-824
-- js_between_more 835-895
-- js_between 898-913
-- js_member_name 919-954
-- js_name_lies 959-982
-- js_stops 986-992
-- js_name_near 996-1016
-- js_kept 1020-1025
-- js_object 1027-1090
-- js_numeric 1094-1096
-- js_numbers 1102-1137
-- js_array 1140-1181
-- js_text_scalar 1183-1196
-- js_text_insitu 1203-1213
-- js_text_kept 1220-1278
-- js_text 1282-1329
-- js_members 1346-1417
-- js_counted 1420-1431
-- js_scalar_at 1435-1520
-- js_start 1522-1539
-- js_top 1542-1558
-- js_bottom 1561-1568
-- js_document 1571-1575
-- js_part_members 1579-1614
-- cfi_json_part 1616-1636
-- js_decode 1639-1655
-- js_decode_feed 1659-1677
-- json_decode_stream 1679-1683
-- json5_decode_stream 1685-1689
-- json_decode 1697-1704
-- cfi_json_projection_probe 1707-1713
-- json5_decode 1716-1723
-- cfi_json_decode_insitu 1726-1737
-- js_lazy_scan 1746-1754
-- js_lazy_string 1758-1806
-- js_lazy_word 1809-1815
-- js_lazy_name 1818-1840
-- js_lazy_walk 1844-1912
-- cfi_json_lazy_index 1914-1920
-- cfi_json_lazy_name 1922-1937
-- js_lazy_same 1940-1946
-- cfi_json_lazy_named 1948-2002
-- js_lazy_read 2005-2047
-- cfi_json_lazy_value 2049-2066
+- struct js_scan 71-92
+- js_loc 97-101
+- js_fail 103-110
+- js_space_more 113-139
+- js_space 143-150
+- js_too_long 157-159
+- js_put 161-171
+- js_put_cp 173-179
+- js_escape 208-253
+- js_string_in 260-344
+- js_string 346-348
+- js5_is_id 353-362
+- js5_name 370-415
+- js_number_value 422-463
+- js_int 466-469
+- js_number 475-549
+- js5_hex 553-590
+- js5_number 596-661
+- js_value_at 671-676
+- js_value 678-686
+- js_string_ends 698-741
+- js_word_ends 746-771
+- js_hold 774-788
+- js_solid 791-795
+- js_comma 800-825
+- js_between_more 836-896
+- js_between 899-914
+- js_member_name 920-955
+- js_name_lies 960-983
+- js_stops 987-993
+- js_name_near 997-1017
+- js_kept 1021-1026
+- js_object 1028-1091
+- js_numeric 1095-1097
+- js_numbers 1103-1138
+- js_array 1141-1182
+- js_text_scalar 1184-1197
+- js_text_insitu 1204-1214
+- js_text_kept 1221-1279
+- js_text 1283-1330
+- js_members 1347-1418
+- js_counted 1421-1432
+- js_scalar_at 1436-1521
+- js_start 1523-1540
+- js_top 1543-1559
+- js_bottom 1562-1569
+- js_document 1572-1576
+- js_part_members 1580-1615
+- cfi_json_part 1617-1637
+- js_lines 1643-1695
+- jsonl_decode 1697-1707
+- js_decode 1710-1726
+- js_open_feed 1730-1745
+- js_decode_feed 1748-1756
+- jsonl_decode_stream 1759-1767
+- json_decode_stream 1771-1775
+- json5_decode_stream 1777-1781
+- json_decode 1790-1797
+- cfi_json_projection_probe 1800-1806
+- json5_decode 1809-1816
+- cfi_json_decode_insitu 1819-1830
+- js_lazy_scan 1839-1847
+- js_lazy_string 1851-1899
+- js_lazy_word 1902-1908
+- js_lazy_name 1911-1933
+- js_lazy_walk 1937-2005
+- cfi_json_lazy_index 2007-2013
+- cfi_json_lazy_name 2015-2030
+- js_lazy_same 2033-2039
+- cfi_json_lazy_named 2041-2095
+- js_lazy_read 2098-2140
+- cfi_json_lazy_value 2142-2159
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -3919,26 +3923,34 @@
 - je_add_after 313-340
 - cfi_json_edit 342-384
 `lib/serialize/src/json_emit.c`
-- js_new_line 28-33
-- js_indent 35-39
-- js_sep 41-49
-- js_name 51-59
-- js_place 63-72
-- js_short_name 77-109
-- js_head_at 114-131
-- js_number_in 133-143
-- js_head 146-162
-- js_enc_open 164-185
-- js_enc_table 187-197
-- js_enc_array 199-201
-- js5_native_number 204-213
-- cfi_json_put_value 215-231
-- js_enc_scalar 233-260
-- js_enc_end 262-281
-- cfi_json_encoder 283-300
+- js_new_line 29-34
+- js_indent 36-40
+- js_sep 42-50
+- js_name 52-60
+- js_place 64-73
+- js_short_name 78-110
+- js_head_at 115-132
+- js_number_in 134-144
+- js_head 147-163
+- js_enc_open 165-186
+- js_enc_table 188-198
+- js_enc_array 200-202
+- js5_native_number 205-214
+- cfi_json_put_value 216-232
+- js_enc_scalar 234-261
+- js_enc_end 263-282
+- cfi_json_encoder 284-301
+- jsl_enc_table 311-324
+- jsl_enc_array 326-339
+- jsl_enc_scalar 341-347
+- jsl_enc_end 349-365
+- cfi_jsonl_encoder 367-380
 `lib/serialize/src/json_internal.h`
 - struct js_enc 17-26
 - typedef js_enc_fits 29
+- enum jsl_at 36-41
+- struct jsl_enc 43-46
+- typedef jsl_enc_fits 48
 `lib/serialize/src/kdl.c`
 - struct kd_scan 48-55
 - struct kd_item 58-63
@@ -5407,18 +5419,20 @@
 - cv_emptied_in 1050-1075
 - cv_emptied 1077-1083
 - cv_is_table 1091-1094
-- cv_find_rows 1099-1166
-- cv_run_rows 1170-1234
-- cv_rows 1236-1257
-- cv_find 1260-1287
-- cv_pass_out 1289-1293
-- cv_bytes 1296-1324
-- cv_read_into 1327-1340
-- cv_empty_tree 1342-1352
-- cv_read 1354-1360
-- cv_read_beside 1362-1370
-- cv_write 1372-1408
-- cv_convert 1410-1418
+- cv_is_rows 1096-1098
+- cv_find_list 1102-1126
+- cv_find_rows 1130-1185
+- cv_run_rows 1189-1253
+- cv_rows 1255-1276
+- cv_find 1279-1306
+- cv_pass_out 1308-1312
+- cv_bytes 1315-1343
+- cv_read_into 1346-1359
+- cv_empty_tree 1361-1371
+- cv_read 1373-1379
+- cv_read_beside 1381-1389
+- cv_write 1391-1438
+- cv_convert 1440-1448
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
@@ -6711,13 +6725,14 @@
 - struct q_cell 13-19
 - struct q_result 21-28
 `tools/query/result_doc.c`
-- is_table_text 19-21
-- q_result_codec 23-69
-- is_utf8 71-73
-- check_cells 76-122
-- put_cell 124-144
-- put_rows 147-209
-- q_result_document 211-239
+- is_table_text 20-22
+- is_rows_text 25-27
+- q_result_codec 29-75
+- is_utf8 77-79
+- check_cells 82-128
+- put_cell 130-150
+- put_rows 153-215
+- q_result_document 217-245
 `tools/query/script.c`
 - w_no_room 14-17
 - w_kept 19-29

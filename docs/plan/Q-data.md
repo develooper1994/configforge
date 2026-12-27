@@ -4,37 +4,9 @@ The maintainer, 2026-12-27: every format that is read may be treated as a databa
 no language of our own. The study is
 [data-as-a-database.md](../research/data-as-a-database.md) and, for many files at once,
 [parallel-formats.md](../research/parallel-formats.md); this page is the five cards chosen from
-them, in the maintainer's order. The cards before them (Q-1 to Q-7), Q-8 (`UPDATE`) and Q-9 (many files), are in [Done.md](Done.md).
-
-<a id="q-10"></a>
-## Q-10 - JSON Lines
-
-* **id**: Q-10
-* **goal**: `.jsonl` and `.ndjson` are read and written: a list `rows`, one JSON object a line, as CSV's records are.
-* **why**: logs and exports are written so, there is no reader for it here, and it is the format that splits best over cores.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.13.0
-* **status**: open
-* **decided**:
-  * The codec is `jsonl`, extensions `.jsonl;.ndjson`, option `CF_WITH_JSONL` (needs `CF_WITH_JSON`). The document is a table with one key, `rows`, as CSV's (D-312), so `query`, `convert` and `diff` need nothing new.
-  * A line is one strict JSON object, by the reader JSON has; an array or a scalar at the top of a line is refused with its line. Line ends are LF or CRLF; the last may be missing. A line of white space alone is refused except at the end of the file; an empty file is an empty list. A byte order mark at the start is taken as JSON takes it.
-  * An error has the line and column of the file. The depth and size limits are JSON's, a line each.
-  * As a stream, a line at a time, so a file larger than memory is read.
-  * Written: each row on one line without spaces, LF. A document that is not a table with only the list `rows` of tables is refused, as CSV refuses it.
-  * It is told by its extension or `--as`, never guessed from the bytes: a file of one line is JSON.
-* **files**: `lib/serialize/src/jsonl.c` and its writer, `json.c` (an entry for one value at a place), `codec.c`, `CMakeLists.txt`, the profiles, `scripts/generate/amalgamate.py`; tests, `tests/fuzz`; touched last: `docs/Formats.md`, `docs/Build.md`, `CHANGELOG.md`, the generated pages.
-* **steps**:
-  1. `lib/serialize/tests/test_jsonl.c`: accepted, refused with places, whole and in windows of 1 to 64 bytes. See it fail.
-  2. The reader over JSON's; the writer.
-  3. A fuzz target: a file read as JSON Lines gives the events of its lines read one by one as JSON.
-  4. `query` and `convert` tests; the documents.
-* **accept**: ACCEPT; the fuzz target clean for 10 minutes; JSON's own cells of `bench/compare` not more than 1% worse with either compiler.
-* **stop if**: JSON's scanner must be copied.
-* **docs**: `docs/Formats.md`, a new decision, `CHANGELOG.md` "Added".
-* **notes**: empty.
-
----
+them, in the maintainer's order. The cards before them
+(Q-1 to Q-7), Q-8 (`UPDATE`), Q-9 (many files) and Q-10 (JSON Lines), are in
+[Done.md](Done.md).
 
 <a id="q-11"></a>
 ## Q-11 - `--jobs` where a command checks many files

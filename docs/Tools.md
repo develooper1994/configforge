@@ -547,11 +547,12 @@ YAML's `true` and TOML's date come out as they were, and a `"true"` in quotes
 stays in quotes. `configforge convert` is the same command as
 `configforge codec convert`.
 
-A CSV or TSV file is one list of records, which has no name in it: the
-document it is read as has them under `rows`, and that is the list one is
-written from. `--rows <key>` names another on the side that is not CSV or
-TSV. A list, a table or a null in a record is left out by name, as is
-whatever stands beside the list:
+A CSV, TSV or JSON Lines file is one list of records, which has no name in it:
+the document it is read as has them under `rows`, and that is the list one is
+written from. `--rows <key>` names another on the side that is none of the
+three. What stands beside the list is left out by name. A record of JSON Lines
+holds what a JSON object does; from one of CSV or TSV a list, a table and a null
+are left out by name:
 
 ```console
 $ configforge convert services.csv --to toml --rows services
@@ -1361,7 +1362,7 @@ A statement reads at least one `--source` or one [`source()`](#source).
 `--format` takes the name of any format that is written and has a list of
 tables: the rows are such a list, one table a row, the columns in the
 statement's order. `--name <key>` puts the list under a key; TOML, XML and
-BSON, whose top is a table, need it, and `table`, `csv` and `tsv` have no
+BSON, whose top is a table, need it, and `table`, `csv`, `tsv` and `jsonl` have no
 place for it. What a format cannot hold is exit 2 with nothing printed, never
 a changed value: a NULL in TOML, XML or another format without null (`COALESCE`
 or a `WHERE` says what is meant), a BLOB, two columns of one name, and in XML a

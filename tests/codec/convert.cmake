@@ -5,6 +5,7 @@
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DCBOR=ON|OFF
 #   -DMSGPACK=ON|OFF  -DBSON=ON|OFF  -DUBJSON=ON|OFF  -DSMILE=ON|OFF
 #   -DCSV=ON|OFF
+#   -DJSONL=ON|OFF
 
 cmake_minimum_required(VERSION 3.10)
 
@@ -876,4 +877,26 @@ if(CSV)
   cv_case(csv_strict 1 "z: " convert l.json --to csv --strict)
   file(WRITE ${WORK}/long.csv "a,b\n1,2,3\n")
   cv_case(csv_refused 1 "long.csv:2:5: a record of more fields" convert long.csv --to json)
+endif()
+
+# D-322: JSON Lines is the same list, its tables whatever JSON's are.
+if(JSONL)
+  file(WRITE ${WORK}/s.jsonl "{\"n\":\"web\",\"p\":[80,81]}\n{\"n\":null}\n")
+  cv_case(jsonl_json 0 "" convert s.jsonl --to json --rows services --compact --out sl.json)
+  file(READ ${WORK}/sl.json cv_out)
+  cv_has("${cv_out}" "{\"services\":[{\"n\":\"web\",\"p\":[80,81]},{\"n\":null}]}")
+  cv_case(jsonl_back 0 "" convert sl.json --to jsonl --rows services)
+  cv_has("${cv_out}" "{\"n\":\"web\",\"p\":[80,81]}\n{\"n\":null}\n")
+  file(WRITE ${WORK}/m.json "{\"s\":[{\"a\":1},2],\"rows\":3}")
+  cv_case(jsonl_left 0 "rows: .*s.1: " convert m.json --to jsonl --rows s)
+  if(NOT "${cv_out}" STREQUAL "{\"a\":1}\n")
+    message(FATAL_ERROR "jsonl_left: ${cv_out}")
+  endif()
+  cv_case(jsonl_strict 1 "s.1: " convert m.json --to jsonl --rows s --strict)
+  cv_case(jsonl_no_list 2 "no list named 'rows', which jsonl" convert sl.json --to jsonl)
+  file(WRITE ${WORK}/two.jsonl "{}\n{\"a\":\n1}\n")
+  cv_case(jsonl_refused 1 "two.jsonl:2:1: an object must end" convert two.jsonl --to json)
+  if(CSV)
+    cv_case(jsonl_csv 2 "--rows names the list between" convert s.jsonl --to csv --rows x)
+  endif()
 endif()

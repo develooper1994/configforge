@@ -70,6 +70,7 @@ What each profile sets:
 | `CF_WITH_TOML` | on | on | on | on | off | off | on |
 | `CF_WITH_PROPERTIES` | on | on | on | on | off | off | on |
 | `CF_WITH_CSV` | on | on | on | on | off | off | on |
+| `CF_WITH_JSONL` | on | on | on | on | off | off | on |
 | `CF_WITH_CBOR` | on | on | on | on | off | on | on |
 | `CF_WITH_MSGPACK` | on | on | off | on | off | off | on |
 | `CF_WITH_BSON` | on | on | off | on | off | off | on |
@@ -153,8 +154,8 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_WITH_DOM` `CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_FLATBUFFERS`
 `CF_WITH_HCL` `CF_WITH_HOCON` `CF_WITH_HTML` `CF_WITH_IMAGE`
 `CF_WITH_IMAGE_SHARE` `CF_WITH_INCLUDE` `CF_WITH_INFLATE` `CF_WITH_INI`
-`CF_WITH_INSITU` `CF_WITH_ION` `CF_WITH_JSON` `CF_WITH_KDL`
-`CF_WITH_LAZY` `CF_WITH_LIVE` `CF_WITH_LZ4` `CF_WITH_LZMA`
+`CF_WITH_INSITU` `CF_WITH_ION` `CF_WITH_JSON` `CF_WITH_JSONL`
+`CF_WITH_KDL` `CF_WITH_LAZY` `CF_WITH_LIVE` `CF_WITH_LZ4` `CF_WITH_LZMA`
 `CF_WITH_MEMBERS` `CF_WITH_MSGPACK` `CF_WITH_PATTERN` `CF_WITH_PLIST`
 `CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_PROTOBUF`
 `CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SCHEMA` `CF_WITH_SMILE`

@@ -286,7 +286,8 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
                      "format '%s' can be read but not written", format);
         return 0;
     }
-    if (strcmp(format, "csv") == 0 || strcmp(format, "tsv") == 0) {
+    if (strcmp(format, "csv") == 0 || strcmp(format, "tsv") == 0 ||
+        strcmp(format, "jsonl") == 0) {
         cf_error_set(err, CF_E_CAPABILITY, NULL, format,
                      "'%s' holds one list of tables and no configuration; write "
                      "another format, or a document tree with cf_dom_write",

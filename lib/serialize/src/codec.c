@@ -42,6 +42,9 @@ static const cf_codec* const cf_codecs[] = {
     &cf_codec_csv,
     &cf_codec_tsv,
 #endif
+#if CF_WITH_JSONL
+    &cf_codec_jsonl,
+#endif
 #if CF_WITH_CBOR
     &cf_codec_cbor,
 #endif
@@ -502,6 +505,9 @@ static const cf_format_info cf_formats[] = {
     /* CSV and TSV: a list of tables, and only as "rows" at the top (csv_emit.c) */
     {"csv", ".csv", "CF_WITH_CSV", HOLDS_TABLE, READS_STREAM, NO_LIMIT, 2u},
     {"tsv", ".tsv;.tab", "CF_WITH_CSV", HOLDS_TABLE, READS_STREAM, NO_LIMIT, 2u},
+    /* JSON Lines: the same list, its tables whatever JSON's are */
+    {"jsonl", ".jsonl;.ndjson", "CF_WITH_JSONL", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
+     DEPTH_MAX},
     {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, READS_ALL, NO_LIMIT, DEPTH_MAX},
     {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, READS_STREAM,
      NO_LIMIT, DEPTH_MAX},

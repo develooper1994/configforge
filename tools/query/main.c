@@ -1104,7 +1104,7 @@ static int whole_ready(q_options* opt, const q_entries* list, char* err, size_t 
         (void)cf_fmt(err, cap, "'%s' is no format that is written", format);
         return 2;
     }
-    if (cv_is_table(opt->codec)) {
+    if (cv_is_rows(opt->codec)) {
         (void)cf_fmt(err, cap,
                      "--document: %s holds one table, and no document of them", format);
         return 2;

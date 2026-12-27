@@ -641,6 +641,50 @@ static void test_csv(bytes* b) {
 
 #endif /* CF_WITH_CSV */
 
+#if CF_WITH_STREAM && CF_WITH_JSONL
+
+/* ------------------------------------------------------------------ *
+ * JSON Lines
+ * ------------------------------------------------------------------ */
+
+static void test_jsonl(bytes* b) {
+    const cf_codec* c = cf_codec_by_name("jsonl");
+    size_t          at, few = 0;
+
+    b->n = 0;
+    text(b, "{\"a\":[1,{}],\"b\":\"\\n\xc3\xa9\"}\r\n { } \n{\"a\":-1.5}\n \n\t");
+    same(c, b, NULL, "jsonl: every kind of line");
+    every_change(c, b, "jsonl: each byte changed, and a cut at each");
+    every_failure(c, b, "jsonl: a read that fails at each byte");
+    slid(c, b, " ", "{\"a\":1}\r\n{\"a\":[2,3]}\n\n",
+         "jsonl: the window ends at each byte");
+    for (at = 0; at < 4u; ++at) {
+        b->n = 0;
+        text(b, "{\"a\":1}\n{\"a\":\"");
+        fill(b, "xyz", WINDOW * 2u + at);
+        text(b, "\"}\n{}\n");
+        same(c, b, NULL, "jsonl: a line longer than the window");
+        text(b, "{\"a\":[\n1]}\n");
+        same(c, b, "end on its line", "jsonl: an object on two lines");
+        b->n = 0;
+        text(b, "{}\n");
+        fill(b, " ", WINDOW * 2u + at);
+        text(b, "\n{}\n");
+        same(c, b, "an empty line", "jsonl: an empty line longer than the window");
+    }
+    for (at = WINDOW; at <= WINDOW * 4u; at += WINDOW * 3u) {
+        size_t took;
+
+        b->n = 0;
+        fill(b, "{\"a\":1}\n", at * 8u); /* whole lines */
+        took = held(c, b, "jsonl: many lines");
+        few  = (few == 0) ? took : few;
+        check(took <= few, "jsonl: more lines hold no more");
+    }
+}
+
+#endif /* CF_WITH_JSONL */
+
 #if CF_WITH_STREAM && CF_WITH_INI
 
 /* ------------------------------------------------------------------ *
@@ -1890,6 +1934,9 @@ int main(void) {
 #endif
 #if CF_WITH_CSV
         test_csv(&b);
+#endif
+#if CF_WITH_JSONL
+        test_jsonl(&b);
 #endif
 #if CF_WITH_INI
         test_ini(&b);

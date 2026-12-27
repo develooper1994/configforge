@@ -426,7 +426,7 @@ typedef struct cf_codec {
        "xmlns:p", before the rest of its table. For CSV and TSV the list "rows"
        begins with a list of the columns' names, and each record then has every
        column in that order, null for a field of nothing. cf_dom_write sees to
-       them. */
+       them. JSON Lines has the one list "rows" too, of tables. */
     cf_bool (*encoder)(cf_sink* out, void* state, cf_doc_sink* sink);
     size_t encoder_state_size;
 

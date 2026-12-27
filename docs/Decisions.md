@@ -341,6 +341,7 @@ gets reopened every six months.
 | [D-319](decisions/D-319.md) | What every writer and every binary reader does for each value is shared | adds to D-309 | Built |
 | [D-320](decisions/D-320.md) | `UPDATE` changes a document in its own bytes | adds to D-246, D-130 | Built |
 | [D-321](decisions/D-321.md) | The files a pattern matches are one table | adds to D-246 | Built |
+| [D-322](decisions/D-322.md) | JSON Lines is one table of records | adds to D-312 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

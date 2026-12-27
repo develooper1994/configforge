@@ -30,6 +30,7 @@
 #include "doc_sink_internal.h"
 #include "html_internal.h"
 #include "json_internal.h"
+#include "csv_internal.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
@@ -1636,6 +1637,76 @@ cf_bool cfi_json_part(const cfi_text* t, const char* file, const cf_doc_sink* ou
 }
 #endif /* CF_WITH_HTML */
 
+#if CF_WITH_JSONL
+/* JSON Lines (D-322): the list "rows" of the objects, one a line. The depth is the
+   whole document's, so the first object is in two already. */
+static cf_bool js_lines(js_scan* s, const cf_doc_sink* out, cf_error* err) {
+    unsigned line  = s->t.tr.line; /* the last object's */
+    cf_bool  first = CF_TRUE;
+
+    js_start(s, out, err, CF_FALSE);
+    s->depth = 2;
+    if (!out->begin_table(out->ctx, NULL, 0) ||
+        !out->begin_array(out->ctx, CSV_ROWS, (sizeof CSV_ROWS) - 1u)) {
+        return js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
+    }
+    for (;;) {
+        unsigned col;
+        size_t   off;
+        cf_bool  read;
+
+        if (!js_space(s)) {
+            return CF_FALSE;
+        }
+        if (s->t.p == s->t.end) {
+            break;
+        }
+        if (!first && (s->t.tr.line == line)) {
+            return js_fail(s, s->t.p, CF_REASON_TRAILING,
+                           "trailing text after the object of this line");
+        }
+        if ((s->t.tr.line - line) > (first ? 0u : 1u)) {
+            return js_fail(s, s->t.p, CF_REASON_STRUCTURE,
+                           "an empty line before this one");
+        }
+        if (*s->t.p != '{') {
+            return js_fail(s, s->t.p, CF_REASON_TOP_LEVEL, "a line must be an object");
+        }
+        first = CF_FALSE;
+        line  = s->t.tr.line;
+        col   = cfi_text_col(&s->t, s->t.p);
+        off   = cfi_text_offset(&s->t, s->t.p);
+        read  = js_object(s, NULL, 0);
+        if ((s->t.tr.line != line) && !cfi_text_failed(&s->t)) {
+            return cf_text_fail_at(err, CF_E_SOURCE, s->file, line, col, off,
+                                   CF_REASON_STRUCTURE, "%s",
+                                   "an object must end on its line");
+        }
+        if (!read) {
+            return CF_FALSE;
+        }
+    }
+    if (!out->end(out->ctx)) { /* the list, */
+        return js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
+    }
+    return out->end(out->ctx) /* and the document */
+               ? CF_TRUE
+               : js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
+}
+
+static cf_bool jsonl_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    js_scan s;
+#ifdef CF_PROJECTION_PILOT
+    s.probe = NULL;
+#endif
+
+    cfi_text_open(&s.t, in);
+    s.file  = (in->name != NULL) ? in->name : "<jsonl>";
+    s.wbase = NULL;
+    return js_lines(&s, out, err);
+}
+#endif /* CF_WITH_JSONL */
+
 static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
                          cf_bool json5, char* wbase
 #ifdef CF_PROJECTION_PILOT
@@ -1655,26 +1726,47 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
 }
 
 #if CF_WITH_STREAM
+/* The scan of a feed, through the window `w`. */
+static cf_bool js_open_feed(js_scan* s, cfi_window* w, cf_feed* in,
+                            const cf_doc_sink* out, cf_error* err) {
+#ifdef CF_PROJECTION_PILOT
+    s->probe = NULL;
+#endif
+    if (!cfi_window_sink(w, in, out, err)) {
+        return CF_FALSE;
+    }
+    cfi_window_utf8(w);
+    if (!cfi_text_stream(&s->t, w)) {
+        return CF_FALSE;
+    }
+    s->file  = (in->name != NULL) ? in->name : "<feed>";
+    s->wbase = NULL;
+    return CF_TRUE;
+}
+
 /* The same document from a feed. */
 static cf_bool js_decode_feed(cf_feed* in, const cf_doc_sink* out, cf_error* err,
                               cf_bool json5) {
     cfi_window w;
     js_scan    s;
-#ifdef CF_PROJECTION_PILOT
-    s.probe = NULL;
-#endif
 
-    if (!cfi_window_sink(&w, in, out, err)) {
-        return CF_FALSE;
-    }
-    cfi_window_utf8(&w);
-    if (!cfi_text_stream(&s.t, &w)) {
-        return CF_FALSE;
-    }
-    s.file  = (in->name != NULL) ? in->name : "<feed>";
-    s.wbase = NULL;
-    return js_document(&s, out, err, json5);
+    return (js_open_feed(&s, &w, in, out, err) && js_document(&s, out, err, json5))
+               ? CF_TRUE
+               : CF_FALSE;
 }
+
+#if CF_WITH_JSONL
+static cf_bool jsonl_decode_stream(const cf_codec* self, cf_feed* in,
+                                   const cf_doc_sink* out, cf_error* err) {
+    cfi_window w;
+    js_scan    s;
+
+    (void)self;
+    return (js_open_feed(&s, &w, in, out, err) && js_lines(&s, out, err)) ? CF_TRUE
+                                                                          : CF_FALSE;
+}
+#define JSONL_STREAM jsonl_decode_stream
+#endif
 
 static cf_bool json_decode_stream(const cf_codec* self, cf_feed* in,
                                   const cf_doc_sink* out, cf_error* err) {
@@ -1692,6 +1784,7 @@ static cf_bool json5_decode_stream(const cf_codec* self, cf_feed* in,
 #else
 #define JSON_STREAM NULL
 #define JSON5_STREAM NULL
+#define JSONL_STREAM NULL
 #endif
 
 static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
@@ -2118,5 +2211,24 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  JSON5_STREAM};
 
 #endif /* CF_WITH_EMIT */
+
+#if CF_WITH_JSONL
+#if CF_WITH_EMIT
+#define JSONL_CAPS                                                                     \
+    (CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED | CF_CODEC_ARRAYS |               \
+     CF_CODEC_COMPACT)
+#define JSONL_ENCODER cfi_jsonl_encoder
+#define JSONL_STATE sizeof(jsl_enc)
+#else
+#define JSONL_CAPS (CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS)
+#define JSONL_ENCODER NULL
+#define JSONL_STATE 0u
+#endif
+
+const cf_codec cf_codec_jsonl = {sizeof(cf_codec), "jsonl",      ".jsonl;.ndjson",
+                                 JSONL_CAPS,       jsonl_decode, JSONL_ENCODER,
+                                 JSONL_STATE,      NULL,         NULL,
+                                 JSONL_STREAM};
+#endif /* CF_WITH_JSONL */
 
 #endif /* CF_WITH_JSON */

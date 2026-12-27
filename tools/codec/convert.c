@@ -260,10 +260,10 @@ static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
     cv_tree        t;
     int            rc;
 
-    if (a->rows != NULL && cv_is_table(from) == cv_is_table(to)) {
+    if (a->rows != NULL && cv_is_rows(from) == cv_is_rows(to)) {
         fprintf(stderr,
-                "codec convert: --rows names the list between csv or tsv and another "
-                "format, and %s to %s is not that\n",
+                "codec convert: --rows names the list between csv, tsv or jsonl and "
+                "another format, and %s to %s is not that\n",
                 from->name, to->name);
         *said = CF_TRUE;
         return 2;
@@ -343,7 +343,7 @@ static int cv_sql_ready(const cv_args* a, sq_dialect* dialect) {
         why = "sql has no compact form";
     }
     if (a->rows != NULL) {
-        why = "--rows names the list of a csv or tsv, and sql has --table";
+        why = "--rows names the list of a csv, tsv or jsonl, and sql has --table";
     }
     if (why != NULL) {
         fprintf(stderr, "codec convert: %s\n", why);
@@ -460,7 +460,7 @@ static CF_NOINLINE int cv_to_sql(cv_args* a, cf_arena* ar) {
         return rc;
     }
     /* The nodes are one table; of a csv the list has no name of its own either. */
-    if (table == NULL && (cv_by_nodes(a) || cv_is_table(from))) {
+    if (table == NULL && (cv_by_nodes(a) || cv_is_rows(from))) {
         table = cv_stem(ar, a->in);
         table = (table != NULL) ? table : "";
     }

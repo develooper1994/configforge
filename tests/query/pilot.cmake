@@ -261,6 +261,10 @@ string(CONCAT hex_json5
               "0a202020207d2c0a202020207b0a202020202020226e616d65223a20"
               "226368616e676564222c0a20202020202022706f7274223a20343434"
               "0a202020207d0a20205d0a7d0a")
+string(CONCAT hex_jsonl
+              "7b226e616d65223a2273616d65222c22706f7274223a3434337d0a7b"
+              "226e616d65223a226368616e676564222c22706f7274223a3434347d"
+              "0a")
 string(CONCAT hex_msgpack
               "df00000001a16edd00000002df00000002a46e616d65a473616d65a4"
               "706f7274cd01bbdf00000002a46e616d65a76368616e676564a4706f"
@@ -294,7 +298,7 @@ foreach(format IN LISTS written)
     message(FATAL_ERROR "'${format}' is written and has no line here")
   endif()
   set(name --name n)
-  if(format STREQUAL "tsv")
+  if(format STREQUAL "tsv" OR format STREQUAL "jsonl")
     set(name)
   endif()
   execute_process(
@@ -349,7 +353,7 @@ if(CMAKE_HOST_UNIX AND EXISTS "/dev/full")
   string(REPEAT "x" 9000 LONG)
   foreach(format IN LISTS written ITEMS table csv)
     set(name --name n)
-    if(format MATCHES "^(table|csv|tsv)$")
+    if(format MATCHES "^(table|csv|tsv|jsonl)$")
       set(name)
     endif()
     execute_process(

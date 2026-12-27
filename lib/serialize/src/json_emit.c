@@ -9,6 +9,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 #include "number_internal.h"
+#include "csv_internal.h"
 #include "json_internal.h"
 #include "sink_internal.h"
 
@@ -298,5 +299,85 @@ cf_bool cfi_json_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->ctx         = e;
     return CF_TRUE;
 }
+
+#if CF_WITH_JSONL
+/* ------------------------------------------------------------------ *
+ * JSON Lines (D-322): the records of the one list "rows", each by JSON's writer
+ * ------------------------------------------------------------------ */
+
+/* The document and its list are two of the levels that a reader takes. */
+#define JSL_DEEPEST (JS_MAX_DEPTH - 3)
+
+static cf_bool jsl_enc_table(void* ctx, const char* name, size_t n) {
+    jsl_enc* const e = (jsl_enc*)ctx;
+
+    if (e->record.depth >= 0) {
+        return (e->record.depth < JSL_DEEPEST) ? js_enc_table(&e->record, name, n)
+                                               : CF_FALSE;
+    }
+    if (e->at == JSL_AT_START) {
+        e->at = JSL_AT_TOP;
+        e->record.head.flags |= CF_ENCODE_COMPACT;
+        return CF_TRUE;
+    }
+    return (e->at == JSL_AT_ROWS) ? js_enc_table(&e->record, NULL, 0) : CF_FALSE;
+}
+
+static cf_bool jsl_enc_array(void* ctx, const char* name, size_t n) {
+    jsl_enc* const e = (jsl_enc*)ctx;
+
+    if (e->record.depth >= 0) {
+        return (e->record.depth < JSL_DEEPEST) ? js_enc_array(&e->record, name, n)
+                                               : CF_FALSE;
+    }
+    if ((e->at != JSL_AT_TOP) || (name == NULL) || (n != (sizeof CSV_ROWS - 1u)) ||
+        (memcmp(name, CSV_ROWS, n) != 0)) {
+        return CF_FALSE;
+    }
+    e->at = JSL_AT_ROWS;
+    return CF_TRUE;
+}
+
+static cf_bool jsl_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                              cf_bool textual, const cf_loc* at) {
+    jsl_enc* const e = (jsl_enc*)ctx;
+
+    return (e->record.depth >= 0) ? js_enc_scalar(&e->record, name, n, v, textual, at)
+                                  : CF_FALSE;
+}
+
+static cf_bool jsl_enc_end(void* ctx) {
+    jsl_enc* const e = (jsl_enc*)ctx;
+
+    if (e->record.depth >= 0) {
+        const cf_bool ended = js_enc_end(&e->record);
+
+        if (e->record.depth < 0) {
+            cfi_sink_putc(e->record.out, '\n');
+        }
+        return ended;
+    }
+    if (e->at == JSL_AT_ROWS) {
+        e->at = JSL_AT_END;
+        return CF_TRUE;
+    }
+    return (e->at == JSL_AT_END) ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cfi_jsonl_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
+    jsl_enc* const e = (jsl_enc*)state;
+
+    if ((e == NULL) || !cfi_json_encoder(out, &e->record, sink)) {
+        return CF_FALSE;
+    }
+    e->at             = JSL_AT_START;
+    sink->begin_table = jsl_enc_table;
+    sink->begin_array = jsl_enc_array;
+    sink->scalar      = jsl_enc_scalar;
+    sink->end         = jsl_enc_end;
+    sink->ctx         = e;
+    return CF_TRUE;
+}
+#endif /* CF_WITH_JSONL */
 
 #endif /* CF_WITH_JSON && CF_WITH_EMIT */
