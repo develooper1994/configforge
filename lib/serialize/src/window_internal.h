@@ -5,6 +5,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
+#include "../../text/src/vector_internal.h"
 
 /* A window of CF_STREAM_WINDOW bytes over `feed`, its buffer from the sink's
    workspace. CF_FALSE with `err` when the sink lends none, or has no room. */
@@ -68,6 +69,22 @@ CF_INLINE cf_bool cfi_view_has(cfi_view* v, size_t n) {
     return (cfi_view_left(v) >= n) ? CF_TRUE : CF_FALSE;
 }
 
+/* Whether the next `n` bytes, which are there, are UTF-8. The most are a short name in
+   ASCII: one look at sixteen bytes, where as many are in hand. */
+CF_INLINE cf_bool cfi_view_utf8(const cfi_view* v, size_t n) {
+#ifdef VECTOR_BYTES
+    if ((n <= VECTOR_BYTES) && (cfi_view_left(v) >= VECTOR_BYTES)) {
+        const unsigned plain =
+            vector_mask(vector_upto(vector_load((const char*)v->p), 0x7Fu));
+
+        if ((plain | (~0u << n)) == ~0u) {
+            return CF_TRUE;
+        }
+    }
+#endif
+    return cf_text_is_utf8((const char*)v->p, n);
+}
+
 /* The input ended where more was wanted. CF_FALSE when it did not end but
    failed, and the window's error has why. */
 CF_NODISCARD cf_bool cfi_view_ended(cfi_view* v);
@@ -75,6 +92,62 @@ CF_NODISCARD cf_bool cfi_view_ended(cfi_view* v);
 /* cfi_window_gather for the bytes at v->p. */
 size_t cfi_view_gather(cfi_view* v, const cf_doc_sink* out, cfi_gather* g, size_t have,
                        cf_u64 n, cf_bool* full);
+
+/* "<name>, byte <n>": the place that a binary reader explains a value by. */
+typedef struct cfi_place {
+    size_t placed; /* how much of `where` every place has, 0 before the first */
+    size_t n;      /* and with its number */
+    size_t off;    /* the number that is there */
+    char   where[CF_PATH_MAX + 32];
+} cfi_place;
+
+CF_INLINE void cfi_place_none(cfi_place* at) {
+    at->placed = 0;
+    at->n      = 0;
+    at->off    = 0;
+}
+
+/* The first place, and one before the last. */
+void cfi_place_anew(cfi_place* at, const char* name, size_t off);
+
+CF_INLINE size_t place_digit(char c) {
+    const unsigned char at = (unsigned char)c;
+
+    return (size_t)at - 0x30u;
+}
+
+/* The place of `off`, good until the next is asked for. Each value has one, and few are
+   read: the number that is there is counted on, digit by digit from its end. */
+CF_INLINE void cfi_place_at(cfi_place* s, const char* name, size_t off, cf_loc* at) {
+    size_t more = off - s->off;
+    size_t i    = s->n;
+
+    if (more >= 100u) { /* a long value, or one before the last: written whole */
+        i = s->placed;
+    }
+    if ((i - s->placed) >= 2u) {
+        /* Two always: whether the last one carries is what no processor guesses. */
+        more += place_digit(s->where[i - 1u]) + (place_digit(s->where[i - 2u]) * 10u);
+        s->where[i - 1u] = (char)('0' + (int)(more % 10u));
+        more /= 10u;
+        s->where[i - 2u] = (char)('0' + (int)(more % 10u));
+        more /= 10u;
+        i -= 2u;
+    }
+    while ((more != 0u) && (i > s->placed)) {
+        --i;
+        more += place_digit(s->where[i]);
+        s->where[i] = (char)('0' + (int)(more % 10u));
+        more /= 10u;
+    }
+    s->off = off;
+    if ((more != 0u) || (s->placed == 0u)) {
+        cfi_place_anew(s, name, off); /* a digit more, or none that fits */
+    }
+    at->file = s->where;
+    at->line = 0;
+    at->col  = 0;
+}
 
 /* The same for a text reader, with its lines: the whole document, or a stream's
    window of UTF-8. The reader's pointers are good until it asks for more. */

@@ -338,6 +338,7 @@ gets reopened every six months.
 | [D-316](decisions/D-316.md) | A document's lists as related tables | adds to D-315 | Built |
 | [D-317](decisions/D-317.md) | A database, or a script of SQL, as a document | adds to D-315, D-316 | Built |
 | [D-318](decisions/D-318.md) | Documents and SQL held together, and COPY | adds to D-315, D-317 | Built |
+| [D-319](decisions/D-319.md) | What every writer and every binary reader does for each value is shared | adds to D-309 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

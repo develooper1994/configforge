@@ -15,6 +15,7 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_text.h"
 
@@ -340,6 +341,25 @@ size_t cfi_window_skip(cfi_window* w, cf_u64 n) {
         got += here;
     }
     return got;
+}
+
+void cfi_place_anew(cfi_place* at, const char* name, size_t off) {
+    if (at->placed == 0u) {
+        /* What every place begins with, written once. */
+        static const char tail[] = ", byte ";
+        const size_t      room   = sizeof(at->where) - 1u - (sizeof(tail) - 1u) - 20u;
+        size_t            n      = strlen(name);
+
+        if (n > room) {
+            n = room;
+        }
+        (void)memcpy(at->where, name, n);
+        (void)memcpy(&at->where[n], tail, sizeof(tail) - 1u);
+        at->placed = n + (sizeof(tail) - 1u);
+    }
+    at->off = off;
+    at->n   = at->placed + cf_u64_to_text((cf_u64)off, &at->where[at->placed],
+                                          sizeof at->where - at->placed);
 }
 
 void cfi_view_fill(cfi_view* v, cf_u64 n) {

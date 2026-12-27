@@ -3029,34 +3029,33 @@
 - be_decode 235-240
 - be_decode_stream 244-254
 `lib/serialize/src/binscan.c`
-- cfi_bin_blob 19-32
-- cfi_bin_feed 35-50
-- cfi_bin_fail 53-61
-- cfi_bin_over 63-69
-- cfi_bin_deep 71-77
-- cfi_bin_refused 79-89
-- cfi_bin_unrecorded 91-96
-- cfi_bin_fits 98-112
-- bin_gather 115-127
-- cfi_bin_text 129-152
-- bin_place 154-173
-- cfi_bin_emit 175-184
-- cfi_bin_real 187-210
-- cfi_bin_marker 213-227
-- cfi_bin_fail_u 229-235
-- cfi_bin_next 237-245
-- cfi_bin_big 247-261
-- cfi_bin_work 266-274
-- cfi_bin_share 278-288
-- cfi_bin_levels 292-301
-- seen_room 306-334
-- cfi_seen_keep 336-355
-- cfi_seen_get 357-366
-- cfi_bin_end 369-375
+- cfi_bin_blob 19-33
+- cfi_bin_feed 36-52
+- cfi_bin_fail 55-63
+- cfi_bin_over 65-71
+- cfi_bin_deep 73-79
+- cfi_bin_refused 81-91
+- cfi_bin_unrecorded 93-98
+- cfi_bin_fits 100-114
+- bin_gather 117-129
+- cfi_bin_text 131-158
+- cfi_bin_emit 160-169
+- cfi_bin_real 172-195
+- cfi_bin_marker 198-212
+- cfi_bin_fail_u 214-220
+- cfi_bin_next 222-230
+- cfi_bin_big 232-246
+- cfi_bin_work 251-259
+- cfi_bin_share 263-273
+- cfi_bin_levels 277-286
+- seen_room 291-319
+- cfi_seen_keep 321-340
+- cfi_seen_get 342-351
+- cfi_bin_end 354-360
 `lib/serialize/src/binscan_internal.h`
-- struct cfi_bin 24-36
-- struct cfi_seen_at 116-119
-- struct cfi_seen 121-128
+- struct cfi_bin 24-35
+- struct cfi_seen_at 115-118
+- struct cfi_seen 120-127
 `lib/serialize/src/blob.c`
 - cf_blob_mem 23-30
 - feed_mem_read 36-47
@@ -3217,62 +3216,63 @@
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
-- struct cbor_scan 54-69
-- struct cbor_head 74-81
-- cbor_left 87-89
-- cbor_at 91-93
-- cbor_fail 96-101
-- cbor_short 104-110
-- cbor_kind 113-133
-- cbor_head_read 137-193
-- cbor_place 196-215
-- cbor_refused 218-227
-- cbor_emit 229-238
-- cbor_long 241-250
-- cbor_definite 254-269
-- cbor_chunk_ok 272-279
-- cbor_chunks 285-314
-- cbor_take 318-334
-- cbor_gathered 338-374
-- cbor_string 379-435
-- cbor_text 438-443
-- cbor_text_value 445-474
-- cbor_float 480-512
-- cbor_count 520-531
-- cbor_counted 535-550
-- cbor_recount 555-559
-- cbor_enter 563-572
-- cbor_close 574-583
-- cbor_stray 585-589
-- cbor_key_wrong 592-602
-- cbor_key_head 605-614
-- cbor_key 617-624
-- cbor_key_alone 627-631
-- cbor_map 633-679
-- cbor_array 681-711
-- cbor_value 714-781
-- cbor_tagged 787-853
-- cbor_item 856-865
-- cbor_top 868-904
-- cbor_document 907-924
-- cbor_decode_with 927-953
-- cbor_decode_in 956-963
-- cbor_decode 965-967
-- cbor_decode_stream 971-989
-- cfi_cbor_projection_pilot 996-1000
-- cfi_cbor_decode_insitu 1004-1010
-- cbor_lazy_scan 1019-1027
-- cbor_lazy_bytes 1030-1036
-- cbor_lazy_string 1039-1060
-- cbor_lazy_name 1063-1073
-- cbor_lazy_next 1076-1094
-- cbor_lazy_enter 1097-1112
-- cbor_lazy_item 1115-1141
-- cfi_cbor_lazy_index 1143-1180
-- cfi_cbor_lazy_named 1182-1213
-- cfi_cbor_lazy_name 1215-1238
-- cfi_cbor_lazy_value 1240-1266
-- cfi_cbor_decode_writeback 1271-1274
+- struct cbor_scan 54-68
+- struct cbor_head 73-80
+- cbor_left 86-88
+- cbor_at 90-92
+- cbor_fail 95-100
+- cbor_short 103-109
+- cbor_kind 112-132
+- cbor_head_more 136-176
+- cbor_head_near 179-197
+- cbor_head_read 200-202
+- cbor_refused 205-214
+- cbor_emit 216-225
+- cbor_long 228-237
+- cbor_definite 241-256
+- cbor_chunk_ok 259-266
+- cbor_chunks 272-301
+- cbor_take 305-321
+- cbor_gathered 325-361
+- cbor_string 366-422
+- cbor_text 425-430
+- cbor_text_value 432-461
+- cbor_float 467-499
+- cbor_count 507-518
+- cbor_counted 522-537
+- cbor_recount 542-546
+- cbor_enter 550-559
+- cbor_close 561-570
+- cbor_stray 572-576
+- cbor_key_wrong 579-589
+- cbor_key_head 592-601
+- cbor_key 604-611
+- cbor_key_alone 614-618
+- cbor_map 620-666
+- cbor_array 668-698
+- cbor_value 701-769
+- cbor_tagged 775-841
+- cbor_item 844-853
+- cbor_top 856-892
+- cbor_document 895-912
+- cbor_decode_with 915-941
+- cbor_decode_in 944-951
+- cbor_decode 953-955
+- cbor_decode_stream 959-977
+- cfi_cbor_projection_pilot 984-988
+- cfi_cbor_decode_insitu 992-998
+- cbor_lazy_scan 1007-1015
+- cbor_lazy_bytes 1018-1024
+- cbor_lazy_string 1027-1048
+- cbor_lazy_name 1051-1061
+- cbor_lazy_next 1064-1082
+- cbor_lazy_enter 1085-1100
+- cbor_lazy_item 1103-1129
+- cfi_cbor_lazy_index 1131-1168
+- cfi_cbor_lazy_named 1170-1201
+- cfi_cbor_lazy_name 1203-1226
+- cfi_cbor_lazy_value 1228-1254
+- cfi_cbor_decode_writeback 1259-1262
 `lib/serialize/src/cbor_emit.c`
 - cbor_put 33-42
 - cbor_put_head 46-60
@@ -4699,49 +4699,55 @@
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
 `lib/serialize/src/window.c`
-- utf8_len 32-46
-- utf8_could_finish 51-71
-- window_place_of 74-87
-- window_check 92-124
-- cfi_window_open 130-146
-- cfi_window_utf8 148-150
-- window_make_room 157-184
-- cfi_window_peek 186-220
-- cfi_window_take 222-235
-- cfi_window_mark 237-239
-- cfi_window_rewind 241-255
-- cfi_window_failed 257-259
-- cfi_window_place 261-264
-- cfi_window_too_long 266-277
-- cfi_window_sink 283-300
-- cfi_window_gather 302-324
-- cfi_window_skip 326-343
-- cfi_view_fill 345-359
-- cfi_view_ended 361-368
-- cfi_view_gather 370-382
-- cfi_text_open 388-395
-- cfi_text_stream 397-413
-- text_move 416-425
-- cfi_text_more 427-445
-- text_gather 448-481
-- cfi_text_hold 483-507
-- text_skip_comment 510-538
-- cfi_text_comment 540-559
-- cfi_text_skip_more 561-612
+- utf8_len 33-47
+- utf8_could_finish 52-72
+- window_place_of 75-88
+- window_check 93-125
+- cfi_window_open 131-147
+- cfi_window_utf8 149-151
+- window_make_room 158-185
+- cfi_window_peek 187-221
+- cfi_window_take 223-236
+- cfi_window_mark 238-240
+- cfi_window_rewind 242-256
+- cfi_window_failed 258-260
+- cfi_window_place 262-265
+- cfi_window_too_long 267-278
+- cfi_window_sink 284-301
+- cfi_window_gather 303-325
+- cfi_window_skip 327-344
+- cfi_place_anew 346-363
+- cfi_view_fill 365-379
+- cfi_view_ended 381-388
+- cfi_view_gather 390-402
+- cfi_text_open 408-415
+- cfi_text_stream 417-433
+- text_move 436-445
+- cfi_text_more 447-465
+- text_gather 468-501
+- cfi_text_hold 503-527
+- text_skip_comment 530-558
+- cfi_text_comment 560-579
+- cfi_text_skip_more 581-632
 `lib/serialize/src/window_internal.h`
-- cfi_streamed 16-23
-- struct cfi_gather 26-29
-- struct cfi_view 40-48
-- cfi_view_left 50-52
-- cfi_view_at 55-57
-- cfi_view_has 64-69
-- struct cfi_text 81-94
-- cfi_text_offset 106-108
-- cfi_text_col 110-114
-- cfi_text_failed 117-119
-- cfi_text_short 122-126
-- typedef cfi_text_ends 134
-- cfi_text_skip 148-153
+- cfi_streamed 17-24
+- struct cfi_gather 27-30
+- struct cfi_view 41-49
+- cfi_view_left 51-53
+- cfi_view_at 56-58
+- cfi_view_has 65-70
+- cfi_view_utf8 74-86
+- struct cfi_place 97-102
+- cfi_place_none 104-108
+- place_digit 113-117
+- cfi_place_at 121-150
+- struct cfi_text 154-167
+- cfi_text_offset 179-181
+- cfi_text_col 183-187
+- cfi_text_failed 190-192
+- cfi_text_short 195-199
+- typedef cfi_text_ends 207
+- cfi_text_skip 221-226
 `lib/serialize/src/xml.c`
 - struct xml_name 93-96
 - struct xml_slot 102-106

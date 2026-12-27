@@ -7584,7 +7584,7 @@ CF_API void cfi_window_open(cfi_window* w, cf_feed* feed, char* buf, size_t cap,
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_open` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L130).
+Implementation: [`cfi_window_open` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L131).
 
 ```c
 CF_API void cfi_window_utf8(cfi_window* w);
@@ -7592,7 +7592,7 @@ CF_API void cfi_window_utf8(cfi_window* w);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_utf8` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L148).
+Implementation: [`cfi_window_utf8` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L149).
 
 From here on, a byte the feed gives that is not UTF-8 fails the window
 with cf_encoding_check's message and place; a sequence cut between two
@@ -7605,7 +7605,7 @@ CF_API size_t cfi_window_peek(cfi_window* w, const char** p, size_t want);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_peek` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L186).
+Implementation: [`cfi_window_peek` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L187).
 
 At least `want` bytes at *p when the feed has them and the buffer holds
 them, else as many as it has: fewer means the end of the input, a
@@ -7618,7 +7618,7 @@ CF_API size_t cfi_window_mark(const cfi_window* w);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_take` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L222), [`cfi_window_mark` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L237).
+Implementation: [`cfi_window_take` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L223), [`cfi_window_mark` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L238).
 
 Past n bytes of the last peek's.
 
@@ -7628,7 +7628,7 @@ CF_NODISCARD CF_API cf_bool cfi_window_rewind(cfi_window* w, size_t mark);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_rewind` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L241).
+Implementation: [`cfi_window_rewind` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L242).
 
 Back to a mark; CF_FALSE, and nothing moved, when its bytes are gone.
 
@@ -7638,7 +7638,7 @@ CF_NODISCARD CF_API cf_bool cfi_window_failed(const cfi_window* w);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_failed` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L257).
+Implementation: [`cfi_window_failed` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L258).
 
 Whether a read failed or a byte was refused; `err` says which.
 
@@ -7648,7 +7648,7 @@ CF_API void cfi_window_place(const cfi_window* w, cf_u32* line, cf_u32* col);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_place` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L261).
+Implementation: [`cfi_window_place` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L262).
 
 The line and column, from 1, of the next byte.
 
@@ -7658,7 +7658,7 @@ CF_NODISCARD CF_API cf_bool cfi_window_too_long(cfi_window* w);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_too_long` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L266).
+Implementation: [`cfi_window_too_long` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L267).
 
 The refusal of a value or a look-back longer than the window, at the
 next byte (its first), with CF_REASON_BUDGET. Returns CF_FALSE.

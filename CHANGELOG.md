@@ -3,11 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## Unreleased
+## 2.12.0 — unreleased
 
 ### Changed
 
-- The writers of every text format copy runs of bytes, not a byte at a time, and find what they escape with the readers' scans: texts are written 14 to 16 times as fast as JSON and 60 to 75 times as YAML and TOML, records 2.9, 7 and 8 times, numbers 1.1 to 1.5 times; the bytes written are the same (P-20)
+- The writers of every text format copy runs of bytes, not a byte at a time, and find what they escape with the readers' scans: texts are written 14 to 16 times as fast as JSON and 60 to 75 times as YAML and TOML, records 2.9, 7 and 8 times, numbers 1.1 to 1.5 times; the bytes written are the same (P-20, D-319)
+- The binary formats are read faster: CBOR 1.3 to 2 times where values are small, MessagePack, BSON, UBJSON, Smile, Ion, Avro and bencode by 6 to 23% (P-20, D-319)
 - `cf_sink_write` takes bytes that lie in the sink's own buffer: they are read before they are written
 
 ## 2.11.0 — 2026-12-27

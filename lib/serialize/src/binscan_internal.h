@@ -31,8 +31,7 @@ typedef struct cfi_bin {
     cfi_gather         text;      /* a stream's string longer than its window */
     cfi_gather         key;       /* and its keys */
     size_t             shared;    /* what cfi_bin_share has counted */
-    size_t placed; /* how much of `where` every place has, 0 before the first */
-    char   where[CF_PATH_MAX + 32];
+    cfi_place          place;
 } cfi_bin;
 
 /* Over a whole document; `unnamed` is what a blob with no name is called. */
