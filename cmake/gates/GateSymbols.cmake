@@ -102,13 +102,17 @@ endforeach()
 #
 # A shared library also holds what the toolchain links into every one of
 # them - crtbegin's completed.0, __dso_handle, __TMC_END__ - which are
-# mutable and are not this library's. They are named here rather than
-# matched by pattern, so anything else in .data still fails.
+# mutable and are not this library's. So are __cpu_model and
+# __cpu_features2, in which libgcc keeps what the processor can do: its
+# constructor writes them before main, and __builtin_cpu_supports reads
+# them (lib/text). They are named here rather than matched by pattern, so
+# anything else in .data still fails.
 set(shared FALSE)
 if(LIB MATCHES "\\.(so|dylib)(\\.[0-9.]+)?$")
   set(shared TRUE)
 endif()
-set(toolchain_globals completed.0 completed.1 __dso_handle __TMC_END__)
+set(toolchain_globals completed.0 completed.1 __dso_handle __TMC_END__
+                      __cpu_model __cpu_features2)
 find_program(OBJDUMP_EXE objdump)
 if(COMPILER STREQUAL "TinyCC")
   message("symbol gate: mutable-global check skipped: tcc places const "
