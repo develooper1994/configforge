@@ -178,3 +178,13 @@ maintainer asks whether MSVC gains what GCC and Clang do, after the list above.
 Claude-Platform writes the scans for AVX-512, on top of `612b6a31`, and has asked that
 `lib/text/src/wide.c`, `vector_internal.h` and the tests of the scans be left alone until its
 branch is posted in issue 151; it is then taken into this one.
+
+## Memory checkers, looked at on 2026-12-27
+
+Dr. Memory 2.6.0 (September 2023, its newest release) was tried on Linux at the
+maintainer's wish. It ends with SIGFPE inside libc before the program starts, on a
+program of one line too, where Valgrind is right in each of seven known cases. It is
+not taken. Windows is where a checker is missing: a job of the full tier that builds
+with MSVC's `/fsanitize=address` and runs the unit tests, to be added with 2.12.0's
+pull request. It does not find reads of memory that was never written; Valgrind on
+Linux does.
