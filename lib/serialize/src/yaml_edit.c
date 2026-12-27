@@ -725,6 +725,7 @@ cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     ev.alias      = ye_alias;
     ev.stream_end = ye_place;
     ev.work       = ye_work;
+    ev.pair       = NULL;
     if (!cf_yaml_parse(&in, "yaml", &ev, err)) {
         return CF_FALSE;
     }

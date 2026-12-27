@@ -422,7 +422,10 @@ typedef struct cf_codec {
        An encoder writes the names it is given and remembers none: each
        name comes once in its table, and for TOML and INI a table's
        values before its tables, and for XML "#text", then its "xmlns" and
-       "xmlns:p", before the rest of its table. cf_dom_write sees to them. */
+       "xmlns:p", before the rest of its table. For CSV and TSV the list "rows"
+       begins with a list of the columns' names, and each record then has every
+       column in that order, null for a field of nothing. cf_dom_write sees to
+       them. */
     cf_bool (*encoder)(cf_sink* out, void* state, cf_doc_sink* sink);
     size_t encoder_state_size;
 

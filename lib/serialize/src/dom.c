@@ -12,6 +12,8 @@
  * header written twice, the tables of one name at the top as one.
  */
 
+#include "codecs_internal.h"
+#include "csv_internal.h"
 #include "configforge/cf_dom.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
@@ -459,6 +461,193 @@ static cf_bool dom_put(cf_doc_sink* s, const cf_dom_node* n) {
     return s->scalar(s->ctx, n->name, n->nlen, &n->u.value, n->textual, &n->at);
 }
 
+#if CF_WITH_CSV && CF_WITH_EMIT
+/* ------------------------------------------------------------------ *
+ * A list of tables as a table's text (CSV, TSV): its columns first
+ * ------------------------------------------------------------------ */
+
+typedef struct dom_columns {
+    const cf_dom_node** list; /* a member of each name, in the order first met */
+    size_t              n;
+    size_t              cap;
+    size_t*             seen; /* by the name's hash, one more than its place */
+    size_t              room;
+    size_t              seed;
+} dom_columns;
+
+/* The place in c->seen of the name of m, or of the 0 where it would be. */
+static size_t dom_column_at(const dom_columns* c, const cf_dom_node* m) {
+    size_t at = cf_text_hash(c->seed, m->name, m->nlen) & (c->room - 1u);
+
+    while ((c->seen[at] != 0u) && !dom_same_name(c->list[c->seen[at] - 1u], m)) {
+        at = (at + 1u) & (c->room - 1u);
+    }
+    return at;
+}
+
+/* Room for twice the columns. */
+static cf_bool dom_columns_grow(dom_columns* c, cf_arena* ar) {
+    const size_t        cap = (c->cap == 0u) ? 16u : (c->cap * 2u);
+    const cf_dom_node** list =
+        (const cf_dom_node**)cf_arena_alloc(ar, cap * sizeof *list);
+    size_t* seen = (size_t*)cf_arena_calloc(ar, cap * 2u * sizeof *seen);
+    size_t  i;
+
+    if ((list == NULL) || (seen == NULL)) {
+        return CF_FALSE;
+    }
+    for (i = 0u; i < c->n; ++i) {
+        list[i] = c->list[i];
+    }
+    c->list = list;
+    c->seen = seen;
+    c->cap  = cap;
+    c->room = cap * 2u;
+    for (i = 0u; i < c->n; ++i) {
+        c->seen[dom_column_at(c, c->list[i])] = i + 1u;
+    }
+    return CF_TRUE;
+}
+
+/* Every name of the records. NULL, or what is wrong with *bad. */
+static const char* dom_columns_of(dom_columns* c, cf_arena* ar, const cf_dom_node* rows,
+                                  const cf_dom_node** bad) {
+    const cf_dom_node* r;
+    const cf_dom_node* m;
+
+    for (r = rows->first; r != NULL; r = r->next) {
+        size_t i = 0u;
+
+        *bad = r;
+        if (r->kind != CF_DOM_TABLE) {
+            return "a record that is not a table";
+        }
+        for (m = r->first; m != NULL; m = m->next) {
+            *bad = m;
+            if (m->kind != CF_DOM_SCALAR) {
+                return "a table or a list inside a record";
+            }
+            if (m->u.value.type == CF_TYPE_NULL) {
+                return "a null";
+            }
+            if (m->extra) {
+                return "a name twice in one record";
+            }
+            if ((i >= c->n) || !dom_same_name(c->list[i], m)) {
+                size_t at;
+
+                if ((c->n == c->cap) && !dom_columns_grow(c, ar)) {
+                    return "";
+                }
+                at = dom_column_at(c, m);
+                if (c->seen[at] == 0u) {
+                    c->list[c->n] = m;
+                    ++c->n;
+                    c->seen[at] = c->n;
+                }
+            }
+            ++i;
+        }
+    }
+    *bad = rows;
+    return (c->n == 0u) ? "no record with a value, so there are no columns" : NULL;
+}
+
+/* One record: a value for each column, null for one that it lacks. */
+static const cf_dom_node* dom_record(cf_doc_sink* s, const dom_columns* c,
+                                     const cf_dom_node* r, const cf_dom_node** cells) {
+    const cf_dom_node* m;
+    cf_value           none;
+    size_t             i = 0u;
+
+    (void)memset(&none, 0, sizeof none);
+    none.type = CF_TYPE_NULL;
+    (void)memset((void*)cells, 0, c->n * sizeof *cells);
+    for (m = r->first; m != NULL; m = m->next) {
+        if ((i < c->n) && dom_same_name(c->list[i], m)) {
+            cells[i] = m;
+        } else {
+            cells[c->seen[dom_column_at(c, m)] - 1u] = m;
+        }
+        ++i;
+    }
+    if (!s->begin_table(s->ctx, NULL, 0)) {
+        return r;
+    }
+    for (i = 0u; i < c->n; ++i) {
+        const cf_dom_node* const n = (cells[i] != NULL) ? cells[i] : c->list[i];
+
+        if (!s->scalar(s->ctx, n->name, n->nlen,
+                       (cells[i] != NULL) ? &n->u.value : &none, CF_FALSE, NULL)) {
+            return n;
+        }
+    }
+    return s->end(s->ctx) ? NULL : r;
+}
+
+/* The tree, whose one member is the list, into the writer of `c`. */
+static cf_bool dom_write_rows(const cf_dom* d, cf_doc_sink* s, const cf_codec* c,
+                              cf_error* err) {
+    const cf_dom_node*  rows = d->root->first;
+    const cf_dom_node*  bad  = rows;
+    const cf_dom_node*  r;
+    const cf_dom_node** cells;
+    const char*         why;
+    dom_columns         cols;
+    size_t              i;
+    cf_bool             ok;
+
+    (void)memset(&cols, 0, sizeof cols);
+    cols.seed = cf_text_seed(d);
+    if ((rows == NULL) || (rows->next != NULL) || (rows->kind != CF_DOM_ARRAY) ||
+        (rows->nlen != (sizeof CSV_ROWS - 1u)) ||
+        (memcmp(rows->name, CSV_ROWS, rows->nlen) != 0)) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
+                           "%s holds one list of tables, named '" CSV_ROWS
+                           "', and nothing beside it",
+                           c->name);
+        cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
+        return CF_FALSE;
+    }
+    why   = dom_columns_of(&cols, d->ar, rows, &bad);
+    cells = (why == NULL)
+                ? (const cf_dom_node**)cf_arena_alloc(d->ar, cols.n * sizeof *cells)
+                : NULL;
+    if ((why != NULL) && (*why != '\0')) {
+        (void)cf_error_set(
+            err, CF_E_SOURCE, NULL, c->name, "'%S': %s, which %s cannot hold",
+            (bad->name != NULL) ? bad->name : CSV_ROWS,
+            (bad->name != NULL) ? bad->nlen : (sizeof CSV_ROWS - 1u), why, c->name);
+        cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
+        return CF_FALSE;
+    }
+    if (cells == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, c->name,
+                            "no room for the columns of the table");
+    }
+    ok = (s->begin_table(s->ctx, NULL, 0) &&
+          s->begin_array(s->ctx, rows->name, rows->nlen) &&
+          s->begin_array(s->ctx, NULL, 0))
+             ? CF_TRUE
+             : CF_FALSE;
+    for (i = 0u; ok && (i < cols.n); ++i) {
+        cf_value v;
+
+        cf_value_text(&v, cols.list[i]->name, cols.list[i]->nlen);
+        ok = s->scalar(s->ctx, NULL, 0, &v, CF_FALSE, NULL);
+    }
+    ok = (ok && s->end(s->ctx)) ? CF_TRUE : CF_FALSE;
+    for (r = rows->first; ok && (r != NULL); r = r->next) {
+        ok = (dom_record(s, &cols, r, cells) == NULL) ? CF_TRUE : CF_FALSE;
+    }
+    if (!ok || !s->end(s->ctx) || !s->end(s->ctx)) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, c->name,
+                            "the '%s' encoder refused the document", c->name);
+    }
+    return CF_TRUE;
+}
+#endif
+
 /* What the format being written asks of the order. */
 typedef enum dom_form { DOM_AS_READ, DOM_TOML, DOM_INI, DOM_XML } dom_form;
 
@@ -665,6 +854,11 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
         return cf_error_set(err, CF_E_MEMORY, NULL, c->name, "the '%s' encoder refused",
                             c->name);
     }
+#if CF_WITH_CSV && CF_WITH_EMIT
+    if ((c == &cf_codec_csv) || (c == &cf_codec_tsv)) {
+        return dom_write_rows(dom, &sink, c, err);
+    }
+#endif
     if (strcmp(c->name, "toml") == 0) {
         form = DOM_TOML;
     } else if (strcmp(c->name, "ini") == 0) {

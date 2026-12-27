@@ -445,3 +445,10 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Y-83 | A null as absence | 2fbd4274 | Y-asked.md |
 | Y-84 | Relations within each table of a list or a map | c9a92e1b | Y-asked.md |
 | P-19 | One load, faster than every other library's | 7758d49d | P-measured.md |
+| Q-7 | CSV and TSV, read and written | 50fa801f | Q-sql.md |
+| Q-6 | The settings inside an HTML page | 0f62fc77 | Q-sql.md |
+| Q-1 | A result of `query` in every format that is written | 7e6adfbd | Q-sql.md |
+| Q-2 | A document as a script of SQL, by its nodes | 9a2e1721 | Q-sql.md |
+| Q-3 | A document as related tables | 2e5d759f | Q-sql.md |
+| Q-4 | A database, or a script of SQL, as a document | 88ed6c4c | Q-sql.md |
+| Q-5 | Both ways of SQL held together, and COPY | 05313408 | Q-sql.md |

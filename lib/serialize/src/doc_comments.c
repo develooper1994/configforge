@@ -366,6 +366,7 @@ static cf_bool dc_yaml_cut(dc_cut* c, cf_error* err) {
     ev.alias      = dc_alias;
     ev.stream_end = dc_place;
     ev.work       = dc_work;
+    ev.pair       = NULL;
     cf_blob_mem(&in, c->p, c->n, NULL);
     if (!cf_yaml_parse(&in, "yaml", &ev, err)) {
         return CF_FALSE;

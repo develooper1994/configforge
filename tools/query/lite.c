@@ -207,9 +207,9 @@ static int lite_next(void* state, q_batch* out, char* err, size_t cap) {
         }
         return 2;
     }
-    if (++s->rows > Q_MAX_ROWS) {
+    if (++s->rows > lim->source_rows) {
         (void)cf_fmt(err, cap, "%s/%s: more than %d rows, the limit of a source",
-                     s->e->locator, s->e->table, (int)Q_MAX_ROWS);
+                     s->e->locator, s->e->table, (int)lim->source_rows);
         return 2;
     }
     for (i = 0; i < s->count; ++i) {

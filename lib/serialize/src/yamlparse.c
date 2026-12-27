@@ -1794,6 +1794,7 @@ static CF_NOINLINE cf_bool yp_pairs(yp* y, int m) {
         size_t            vlen;
         size_t            k = 0u;
         yp_place          at;
+        cf_yp_pair        pair;
 
         if ((klen == 0u) || (klen > (size_t)YP_KEY_MAX) || ((klen + 1u) >= y->cap) ||
             ((y->end - kend) < 4) || (kend[0] != ':') || (kend[1] != ' ')) {
@@ -1818,6 +1819,28 @@ static CF_NOINLINE cf_bool yp_pairs(yp* y, int m) {
             return CF_TRUE;
         }
         at = yp_here(y, key);
+        if (y->ev->pair != NULL) {
+            pair.key  = key;
+            pair.nkey = klen;
+            pair.val  = y->buf;
+            pair.nval = vlen;
+            pair.line = at.line;
+            pair.ckey = (unsigned)(at.off - at.ls) + 1u;
+            pair.cval = pair.ckey + (unsigned)klen + 2u;
+            pair.okey = at.off;
+            pair.oval = at.off + klen + 2u;
+            (void)memcpy(y->buf, val, vlen);
+            y->buf[vlen] = '\0';
+            y->style     = 0;
+            y->p         = next - 1;
+            if (!y->ev->pair(y->ev->ctx, &pair)) {
+                return CF_FALSE;
+            }
+            y->p = next;
+            yp_line(y);
+            y->p = next + in;
+            continue;
+        }
         (void)memcpy(y->buf, key, klen);
         y->buf[klen] = '\0';
         y->p         = kend;

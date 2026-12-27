@@ -50,11 +50,9 @@ The rules every card here keeps:
 
 ## Not tried yet
 
-None of these is a card. Each is measured first and kept only for a number.
+None of these is a card (many cores is one: P-21-m). Each is measured first and kept only for a number.
 
 * A PGO recipe for packagers. The code relies on no such option.
-* Splitting a document of independent records (JSON Lines, CBOR sequences)
-  across threads, with deterministic order and measured memory.
 * Scratch memory reused across many small documents, with a cap on what is
   kept and the wiping of a configuration's memory preserved.
 * Skipping the construction, never the validation, of what a consumer does not

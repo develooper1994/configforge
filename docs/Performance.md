@@ -1067,6 +1067,35 @@ What each does by itself:
 
 <!-- bench:static:end -->
 
+## Documents and SQL
+
+One list of 200,000 records of six members, 29.4 MB of JSON, both ways (Q-5):
+wall time and the most memory of a process, the best of three runs, each with
+its start. Intel Xeon at 2.1 GHz, a shared virtual machine, GCC, Release;
+sqlite3 3.45.1, sqlite-utils 4.4, DuckDB 2.0.1 held to one thread.
+
+| From | To | By | Seconds | Peak MiB |
+| --- | --- | --- | ---: | ---: |
+| JSON | script | `configforge convert --to sql` | 0.76 | 323 |
+| JSON | script, `COPY` | `configforge convert --to sql --copy` | 0.73 | 323 |
+| JSON | SQLite database | `configforge convert`, then `sqlite3` | 1.18 | 307 |
+| JSON | SQLite database | `sqlite-utils insert` | 2.71 | 163 |
+| JSON | DuckDB database | DuckDB `read_json` | 0.64 | 252 |
+| SQLite database | JSON | `configforge query --document` | 1.01 | 319 |
+| SQLite database | JSON | `sqlite3 -json` | 0.32 | 14 |
+| SQLite database | JSON | `sqlite-utils rows` | 1.89 | 30 |
+| script | JSON | `configforge query --document` | 1.44 | 337 |
+| script | JSON | `sqlite3 -json` on a database in memory | 0.84 | 22 |
+
+They do not do the same work. `sqlite3 -json` writes each row as it comes, for one
+table, and gives a boolean as 0 or 1; DuckDB takes a type for each column from a
+sample of the rows. ConfigForge holds the whole document, checks that each value
+comes back as it was, and says what does not.
+
+Where it is behind, callgrind says why: a node of the tree is 176 bytes that are
+set to zero twice, a string of JSON is written a byte at a time where it could go a
+run at a time, and SQLite is asked for each column under a lock. The card P-20 has them.
+
 ## Many files
 
 A thousand configuration files of 200 to 4096 bytes, the `conf.d` case

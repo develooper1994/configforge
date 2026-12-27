@@ -53,6 +53,19 @@ typedef struct cf_yp_node {
     size_t to;
 } cf_yp_node;
 
+/* A mapping's entry that is one plain word each side, on one line: "port: 80". */
+typedef struct cf_yp_pair {
+    const char* key; /* in the document: no NUL behind it */
+    size_t      nkey;
+    const char* val; /* with a NUL; lives until the call returns */
+    size_t      nval;
+    unsigned    line; /* 1-based */
+    unsigned    ckey; /* the column of each, 1-based */
+    unsigned    cval;
+    size_t      okey; /* and the byte offset, from 0 */
+    size_t      oval;
+} cf_yp_pair;
+
 typedef struct cf_yp_events {
     void* ctx;
     cf_bool (*document)(void* ctx, unsigned line, unsigned col);
@@ -63,6 +76,8 @@ typedef struct cf_yp_events {
     /* Room the parser keeps until it returns: a scalar's decoded text.
        NULL when there is none to lend. */
     void* (*work)(void* ctx, size_t n);
+    /* Such an entry in place of the two nodes that it is, or NULL to be given those. */
+    cf_bool (*pair)(void* ctx, const cf_yp_pair* e);
 } cf_yp_events;
 
 /* Reads the whole document. False with `err` set - "file:line:col: what"

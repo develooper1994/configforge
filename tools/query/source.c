@@ -339,9 +339,9 @@ static void table_name(cf_sink* out, const q_entry* e) {
 
 /* A staged value's bytes, charged to the staging budget. */
 static int charge(q_budget* b, size_t n, const q_entry* e, char* err, size_t cap) {
-    if (n > Q_STAGING_BYTES - b->staged) {
+    if (n > b->lim->staging - b->staged) {
         (void)cf_fmt(err, cap, "%s: staging over %zu bytes, the limit of the run",
-                     e->locator, Q_STAGING_BYTES);
+                     e->locator, b->lim->staging);
         return 2;
     }
     b->staged += n;
@@ -420,12 +420,22 @@ static const q_provider* provider_of(const q_entry* e) {
     return &q_provider_documents;
 }
 
-int q_relate(sqlite3* db, const q_entry* e, q_budget* b, q_staged* s, char* err,
-             size_t cap) {
+int q_make(sqlite3* db, const q_entry* e, const q_relation_desc* d, char* err,
+           size_t cap) {
     stage_ctx c;
     char*     sql;
     int       rc;
 
+    c.e = e;
+    c.d = d;
+    sql = sql_of(create_sql, &c);
+    rc  = exec(db, sql, err, cap);
+    free(sql);
+    return rc;
+}
+
+int q_relate(sqlite3* db, const q_entry* e, q_budget* b, q_staged* s, char* err,
+             size_t cap) {
     s->e = e;
     s->p = provider_of(e);
     if (s->p == NULL) {
@@ -438,12 +448,7 @@ int q_relate(sqlite3* db, const q_entry* e, q_budget* b, q_staged* s, char* err,
         s->p->open(&s->state, e, b, &s->d, err, cap) != 0) {
         return 2;
     }
-    c.e = e;
-    c.d = &s->d;
-    sql = sql_of(create_sql, &c);
-    rc  = exec(db, sql, err, cap);
-    free(sql);
-    return rc;
+    return q_make(db, e, &s->d, err, cap);
 }
 
 int q_fill(sqlite3* db, q_staged* s, const q_scan* want, q_budget* b, char* err,

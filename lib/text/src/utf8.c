@@ -58,11 +58,25 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
     return k;
 }
 
-/* The bytes below 0x80 that begin at p, two words at a time while they last:
-   most documents are nothing else. */
-static size_t utf8_ascii(const char* p, size_t n) {
-    size_t i = 0u;
+#ifdef VECTOR_BYTES
+#define UTF8_ASCII_STEP ((size_t)64u)
+#endif
 
+/* The bytes below 0x80 that begin at p, by 64 with vectors and then two words at a time
+   while they last: most documents are nothing else. */
+CF_IN_PLACE size_t utf8_ascii_from(const char* p, size_t n, size_t i) {
+#ifdef VECTOR_BYTES
+    while ((i != 0u) && ((n - i) >= UTF8_ASCII_STEP)) {
+        const vector low =
+            vector_or(vector_or(vector_load(&p[i]), vector_load(&p[i + 16u])),
+                      vector_or(vector_load(&p[i + 32u]), vector_load(&p[i + 48u])));
+
+        if (vector_mask(vector_below(low, 0u)) != 0u) {
+            break; /* the words find where */
+        }
+        i += UTF8_ASCII_STEP;
+    }
+#endif
     while (((n - i) >= (2u * WORD_BYTES)) &&
            (((word_load(&p[i]) | word_load(&p[i + WORD_BYTES])) & WORD_TOP) == 0u)) {
         i += 2u * WORD_BYTES;
@@ -83,6 +97,35 @@ static size_t utf8_ascii(const char* p, size_t n) {
         ++i;
     }
     return i;
+}
+
+#ifdef VECTOR_WIDE
+#define UTF8_ASCII_LONG ((size_t)256u)
+
+/* Apart, so that a short text pays for nothing of the call. */
+static CF_NOINLINE size_t utf8_ascii_long(const char* p, size_t n) {
+    const size_t i = 2u * WORD_BYTES;
+
+    return utf8_ascii_from(p, n, i + cfi_wide_ascii(&p[i], n - i));
+}
+#endif
+
+static size_t utf8_ascii(const char* p, size_t n) {
+    size_t i = 0u;
+
+#ifdef VECTOR_BYTES
+    /* The first two words are asked alone: a run between two letters is often short. */
+    if ((n >= UTF8_ASCII_STEP) &&
+        (((word_load(p) | word_load(&p[WORD_BYTES])) & WORD_TOP) == 0u)) {
+#ifdef VECTOR_WIDE
+        if ((n >= UTF8_ASCII_LONG) && vector_wide()) {
+            return utf8_ascii_long(p, n);
+        }
+#endif
+        i = 2u * WORD_BYTES;
+    }
+#endif
+    return utf8_ascii_from(p, n, i);
 }
 
 /* The length of the sequence that begins at p, whose first byte is not below
@@ -211,6 +254,12 @@ CF_INLINE vector utf8_wrong(const char* p, vector v) {
 static size_t utf8_steps(const char* p, size_t at, size_t n) {
     size_t i = at;
 
+#ifdef VECTOR_WIDE
+    if (vector_wide()) {
+        i = cfi_wide_utf8(p, at, n);
+        n = i; /* the blocks are its, and what follows here is for both */
+    }
+#endif
     while ((n - i) >= UTF8_STEP) {
         const vector a = vector_load(&p[i]);
         const vector b = vector_load(&p[i + 16u]);

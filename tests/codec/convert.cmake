@@ -4,6 +4,7 @@
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DCBOR=ON|OFF
 #   -DMSGPACK=ON|OFF  -DBSON=ON|OFF  -DUBJSON=ON|OFF  -DSMILE=ON|OFF
+#   -DCSV=ON|OFF
 
 cmake_minimum_required(VERSION 3.10)
 
@@ -855,4 +856,24 @@ if(TOML)
   cv_has("${cv_out}" "d = 2020-01-02\ns = \"2020-01-02\"\nn = nan\n")
   cv_case(bare_toml_json 0 "" convert bare.toml --to json)
   cv_has("${cv_out}" "\"d\": \"2020-01-02\"")
+endif()
+
+# D-312: a table of records and the list it is on the other side.
+if(CSV)
+  file(WRITE ${WORK}/s.csv "name,port\nweb,80\ndb,\n")
+  cv_case(csv_json 0 "carries no types" convert s.csv --to json --rows services --compact --out s.json)
+  file(READ ${WORK}/s.json cv_out)
+  cv_has("${cv_out}" "{\"services\":[{\"name\":\"web\",\"port\":\"80\"},{\"name\":\"db\"}]}")
+  cv_case(csv_back 0 "" convert s.json --to tsv --rows services)
+  cv_has("${cv_out}" "name\tport\nweb\t80\ndb\t\n") # CMake drops the CR
+  cv_case(csv_no_list 2 "no list named 'rows', which csv" convert s.json --to csv)
+  cv_case(csv_no_such 2 "no list named 'x'" convert s.json --to csv --rows x)
+  cv_case(csv_two 2 "--rows names the list between" convert s.csv --to tsv --rows x)
+  cv_case(csv_neither 2 "--rows names the list between" convert s.json --to json5 --rows x)
+  file(WRITE ${WORK}/l.json "{\"rows\":[{\"a\":1,\"b\":[1]},{\"a\":null}],\"z\":1}")
+  cv_case(csv_left 0 "z: .*rows.0.b: .*rows.1.a: " convert l.json --to csv)
+  cv_has("${cv_out}" "a\n1\n\n")
+  cv_case(csv_strict 1 "z: " convert l.json --to csv --strict)
+  file(WRITE ${WORK}/long.csv "a,b\n1,2,3\n")
+  cv_case(csv_refused 1 "long.csv:2:5: a record of more fields" convert long.csv --to json)
 endif()

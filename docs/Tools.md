@@ -331,7 +331,7 @@ configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres] [--shape records|nodes] [--table <name>] [--copy] [--key <table>=<column>]... [--ref <table>.<column>=<table>.<column>]...
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
@@ -546,6 +546,86 @@ A document written in its own format keeps what stood without quotes so:
 YAML's `true` and TOML's date come out as they were, and a `"true"` in quotes
 stays in quotes. `configforge convert` is the same command as
 `configforge codec convert`.
+
+A CSV or TSV file is one list of records, which has no name in it: the
+document it is read as has them under `rows`, and that is the list one is
+written from. `--rows <key>` names another on the side that is not CSV or
+TSV. A list, a table or a null in a record is left out by name, as is
+whatever stands beside the list:
+
+```console
+$ configforge convert services.csv --to toml --rows services
+codec convert: note: csv carries no types, so its values are written to toml as text
+services = [{ name = "web", port = "80" }, { name = "db" }]
+```
+
+#### To a script of SQL
+
+`--to sql` writes each list of tables of the document as a table, and what is
+nested in a record as columns or as a table of its own (D-316). Of
+
+```json
+{"orders": [{"no": "A1", "ship": {"city": "Ankara"}, "items": [{"sku": "x", "n": 2}, {"sku": "y", "n": 1}]}]}
+```
+
+`configforge convert orders.json --to sql --key orders=no` makes
+
+```sql
+CREATE TABLE "orders" ("_pos" BIGINT NOT NULL, "no" TEXT NOT NULL PRIMARY KEY, "ship.city" TEXT);
+CREATE TABLE "orders.items" ("_id" INTEGER PRIMARY KEY, "_parent" TEXT NOT NULL REFERENCES "orders" ("no"), "_pos" BIGINT NOT NULL, "sku" TEXT, "n" BIGINT, UNIQUE ("_parent", "_pos"));
+```
+
+and their rows. A table in a record is columns named by their path, a list is a
+table whose `_parent` is the key of the row that holds it, a list of scalars has
+its one column `value`, and `_pos` is the place in the list. `--key` names a
+record's own key, an integer or a text that every record has and no two share;
+without one `_id` is made. `--ref` makes a foreign key of a value that names
+another list's record, and every such value has to be there; nothing is guessed
+from a name. `--table` names the table when the document has one list, as a CSV
+file has, whose table is else called as the file.
+
+A column has one type, which all its values have. What the tables could not give
+back is exit 1, with its path, and `--shape nodes` holds it: a member that is no
+list of tables, a column of two types (integers and reals too), a null where
+other records have no such member, an empty table, a list in a list, a number
+past 64 bits, two names that differ in case alone and a -0.0 (both in SQLite
+only). The order of a record's members is not kept.
+
+`--copy`, with `--dialect postgres`, writes the rows as `COPY ... FROM stdin` in
+place of `INSERT`, which the server reads several times as fast. `psql` reads
+such a script; most drivers do not.
+
+`--to sql --shape nodes` writes a script that makes one table of the
+document's nodes, and nothing of a document is lost in it (D-315):
+
+```console
+$ printf '{"port": 80, "tags": ["a"]}' | configforge convert - --as json --to sql --shape nodes --table app
+BEGIN;
+...
+CREATE TABLE "app" ("seq" INTEGER PRIMARY KEY, "path" TEXT NOT NULL, "type" TEXT NOT NULL, "value");
+INSERT INTO "app" VALUES
+(0,'','table',NULL),
+(1,'port','int',80),
+(2,'tags','array',NULL),
+(3,'tags[0]','string','a');
+COMMIT;
+```
+
+`path` and `type` are those of [`configforge query`](#configforge-query)'s
+node view, but a type is what this command reads: INI's `port = 8080` is a
+text. The table has the file's stem for its name, or `--table`. `--dialect` is
+`sqlite`, the default, whose `value` has each scalar in its own type, or
+`postgres`, whose `value` is text. A boolean is 1 or 0, and an integer past 64
+bits, or a number of more digits than a double has, is its digits as text. The
+tables `_configforge` and `_configforge_columns` say what the script made.
+
+The whole script is one transaction, and a table that is there already stops
+it. Nothing is written to a database: the script is a text, to be read and
+then run. A NaN, or a text with a NUL byte, is exit 1 with its path. In the
+`sqlite` dialect a number that an older SQLite would read a last place wrong
+(up to 3.45 at the least, some three in 10,000) is written as an exact
+quotient with the number beside it, and a carriage return, which the `sqlite3`
+program drops at the end of a line, through `replace`.
 
 ### Combining and splitting documents
 
@@ -1251,9 +1331,13 @@ it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)).
 
 ```text
 configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
-                  [--format table|json|csv] [--emit-sql standard]
+                  [--format table|json|csv|<format>] [--name <key>]
+                  [--emit-sql standard]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
                   [--pushdown on|off] [--explain] [--stats]
+configforge query --document --source <what> --format <format>
+                  [--nest <table>.<column>]...
+                  [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
 ```
 
 The first argument is a file of SQL when a file of that name exists, and
@@ -1266,6 +1350,15 @@ unless the entry names it; a SQLite table by its own name, and a PostgreSQL
 one by its schema and its name. `\,` is a comma
 inside an entry; an empty entry, and two entries with one name, are exit 2.
 A statement reads at least one `--source` or one [`source()`](#source).
+
+`--format` takes the name of any format that is written and has a list of
+tables: the rows are such a list, one table a row, the columns in the
+statement's order. `--name <key>` puts the list under a key; TOML, XML and
+BSON, whose top is a table, need it, and `table`, `csv` and `tsv` have no
+place for it. What a format cannot hold is exit 2 with nothing printed, never
+a changed value: a NULL in TOML, XML or another format without null (`COALESCE`
+or a `WHERE` says what is meant), a BLOB, two columns of one name, and in XML a
+list of no row or of one, which would not read back as a list.
 
 A document is the table of its nodes, `(path, type, value, present)`, one
 row a node in document order: `path` is reversible (the root is empty, a
@@ -1285,6 +1378,46 @@ tables: one row a member, its columns every member's scalar keys in order
 of first appearance, NULL where a member lacks one. A container in a
 scalar column or a record key containing NUL is refused, with its path.
 SQLite STRICT `ANY` columns keep their stored value types.
+
+### A database as a document
+
+`--document` takes no statement: it writes every table of its one source as one
+document (D-317). The source is `sqlite:<db>`, a database opened read-only;
+`sql:<file>`, a script of SQL; `postgres:<profile>/<schema>`, a schema; or entries
+that are tables, `sqlite:<db>/<table>` and `postgres:<profile>/<schema>.<table>`.
+
+A script or a database that [`convert --to sql`](#to-a-script-of-sql) made gives
+back the document it was made of, in either shape and any format that holds it;
+only the order of a record's members is not kept by the related tables. Rows
+that were added, changed or taken away since are in the document as they are.
+What was recorded beside the tables is checked: a table or a column that is
+recorded and not there, or there and not recorded, is exit 2.
+
+Any other database is a list for each table, its rows in the order of the
+primary key, else of the row's number. A foreign key is the plain value it is,
+until `--nest` puts the rows in the row that they name:
+
+```text
+$ configforge query --document --source sqlite:company.db --format json --nest emp.dept
+{"dept": [{"id": 1, "name": "a", "emp": [{"id": 3, "name": "Ada"}]}, ...
+```
+
+`--nest <table>.<column>` takes a column that is a foreign key of its own, which
+the table then does without. A row whose key is NULL or names no row, a table
+nested twice, tables that are in each other, and a list whose name the rows
+have already are exit 2: no row is lost and none is there twice. A column
+declared `BOOLEAN` that holds nothing but 0, 1 and NULL is of booleans. Views
+and triggers are not data: a line on standard error counts those there are. A
+virtual table is refused. What the format cannot hold
+is exit 2, as for a statement: a NULL in TOML, a BLOB anywhere, text that is
+not UTF-8.
+
+A script is read by SQLite, in a database in memory, and only makes tables and
+indexes and fills them; any other statement is refused by its line. So the
+dialect is SQLite's, `.dump` of its shell included; a script for PostgreSQL is
+run there first and read with `postgres:`. All tables are read in one
+transaction. The limits are 10,000,000 rows, 1 GiB of values or of script,
+1 GiB of SQLite's heap and 10 minutes, and the three flags lower them.
 
 ### PostgreSQL
 

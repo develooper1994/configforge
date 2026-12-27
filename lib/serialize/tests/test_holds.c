@@ -27,9 +27,9 @@ static void check(int ok, const char* what) {
     }
 }
 
-static const char* const g_writers[] = {"ini",    "json",  "json5",   "toml",
-                                        "yaml",   "cbor",  "msgpack", "bson",
-                                        "ubjson", "smile", "xml"};
+static const char* const g_writers[] = {"ini",  "json",    "json5", "toml",   "yaml",
+                                        "cbor", "msgpack", "bson",  "ubjson", "smile",
+                                        "xml",  "csv",     "tsv"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
@@ -97,6 +97,12 @@ static void test_caps(void) {
         if (strcmp(g_writers[i], "xml") == 0) {
             /* An array is its name repeated: of tables, but neither empty
                nor in another (D-308). */
+            check((holds & (CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
+                            CF_HOLDS_NESTED_ARRAYS)) == CF_HOLDS_TABLE_ARRAYS,
+                  what);
+        } else if (strcmp(g_writers[i], "csv") == 0 ||
+                   strcmp(g_writers[i], "tsv") == 0) {
+            /* The one list is of tables, and names its columns (D-312). */
             check((holds & (CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
                             CF_HOLDS_NESTED_ARRAYS)) == CF_HOLDS_TABLE_ARRAYS,
                   what);

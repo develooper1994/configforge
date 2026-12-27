@@ -470,7 +470,7 @@ After the features above (the maintainer, 2026-11-24):
   [Scorecard review](Scorecard.md) records each published check, the release
   workflow change and the settings that remain with the maintainer (P-14).
 
-### 2.11.0: the settings inside an HTML page (accepted by the maintainer, 2026-12-26; card Q-6)
+### 2.11.0: the settings inside an HTML page (accepted by the maintainer, 2026-12-26; built, D-313)
 
 A page is not a configuration: `<p>a <b>b</b></p>` is mixed content, which has no
 key (D-23), so reading HTML as XML is read would refuse nearly every page. What a
@@ -488,7 +488,13 @@ tree of the page, HTML5's error recovery and writing are not part of it.
 Speed is measured against a reader of HTML (lexbor, gumbo) that is asked
 for the same two things.
 
-### 2.11.0 and 2.12.0: between SQL and the documents (accepted by the maintainer, 2026-12-26; cards Q-1 to Q-5)
+### 2.11.0: tables as CSV and TSV (asked for by the maintainer, 2026-12-26; built, D-312)
+
+Two formats of one reader and one writer, for documents that are a table. A field of
+nothing is a key that is absent, `""` is the empty text, and every value is a text, so
+that a file comes back as it was. Fast by the vector scans there are.
+
+### 2.11.0 and 2.12.0: between SQL and the documents (accepted by the maintainer, 2026-12-26; done)
 
 SQL is a bridge and not one more document format: a document is a tree, SQL is
 tables. `configforge query` (D-246) stays read-only, and no part of this writes to a
@@ -499,7 +505,7 @@ written, not only `table`, `json` and `csv`, straight from the rows. A format wi
 list at its top (TOML, XML) needs a name for it. A value that the format cannot hold,
 such as NULL in TOML, is an error that names its row and column.
 
-**2.12.0, a document as SQL.** `convert --to sql` writes a script of `CREATE TABLE`
+**A document as SQL (in 2.11.0 too, since 2026-12-26).** `convert --to sql` writes a script of `CREATE TABLE`
 and `INSERT` in one transaction, for `--dialect sqlite` or `postgres`; the reader of
 it runs it, the tool does not. Two shapes:
 

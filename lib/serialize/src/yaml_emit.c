@@ -278,12 +278,20 @@ static cf_bool yaml_enc_end(void* ctx) {
     if (yaml_compact(e)) {
         if (e->depth > 1 || !e->empty[1]) {
             cf_sink_putc(e->out, e->is_seq[e->depth] ? ']' : '}');
+        } else if (e->is_seq[1]) {
+            cf_sink_puts(e->out, "[]");
+        } else {
+            /* an empty table: nothing, as below */
         }
         --e->depth; /* no line feed after the root, as JSON's (D-242) */
         return CF_TRUE;
     }
     if (e->depth > 1 && e->empty[e->depth]) {
         cf_sink_puts(e->out, e->is_seq[e->depth] ? " []\n" : " {}\n");
+    } else if (e->empty[e->depth] && e->is_seq[e->depth]) {
+        cf_sink_puts(e->out, "[]\n"); /* a list is no empty document */
+    } else {
+        /* a member has been written, or it is an empty document */
     }
     /* An empty document is nothing at all, which the reader takes as an
        empty configuration: its own `{}` it refused as a single value. */

@@ -14,9 +14,11 @@ cf_component(
   base
   SOURCES
   src/utf8.c
+  src/wide.c
   src/hex.c
   src/hash.c
   src/plain.c
+  src/marks.c
   src/encoding.c
   src/place.c
   src/escape.c
@@ -27,9 +29,11 @@ cf_component(
   src/regex.c
   SERIALIZE_SOURCES
   src/utf8.c
+  src/wide.c
   src/hex.c
   src/hash.c
   src/plain.c
+  src/marks.c
   src/encoding.c
   src/place.c
   src/escape.c

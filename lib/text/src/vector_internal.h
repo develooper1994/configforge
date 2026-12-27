@@ -270,6 +270,42 @@ CF_INLINE size_t vector_last(unsigned m) {
 }
 #endif
 
+/* Thirty-two bytes at once, for long runs (wide.c): AVX2, which not every x86-64
+   processor has, so it is asked of the one that the program runs on. The compiler's own
+   question reads a word that its runtime made before main, and asks whether the system
+   keeps the registers too. CF_NO_AVX2 leaves it out. MSVC has no such way here. */
+#if defined(VECTOR_SSE2) && CF_HAVE_AVX2_ASKED && !defined(CF_NO_AVX2)
+#define VECTOR_WIDE 1
+
+/* The bytes that a scan by sixteen looks at itself before it asks for more. */
+#define VECTOR_LONG ((size_t)128u)
+
+CF_INLINE cf_bool vector_wide(void) {
+    return (__builtin_cpu_supports("avx2") != 0) ? CF_TRUE : CF_FALSE;
+}
+
+/* Sixty-four, inside cfi_wide_utf8: AVX-512, on a processor that has VBMI2 too.
+   Those before it slow down for registers of this width, and stay with AVX2.
+   CF_NO_AVX512 leaves it out, and so does a build that is not optimized, where each
+   register is kept on the stack: 2.4 KB of it. */
+#if CF_HAVE_AVX512_ASKED && !defined(CF_NO_AVX512) && defined(__OPTIMIZE__)
+#define VECTOR_WIDEST 1
+
+CF_INLINE cf_bool vector_widest(void) {
+    return ((__builtin_cpu_supports("avx512bw") != 0) &&
+            (__builtin_cpu_supports("avx512vbmi2") != 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+#endif
+
+size_t cfi_wide_plain(const char* p, size_t n, char quote);
+size_t cfi_wide_plain_ascii(const char* p, size_t n, char quote);
+size_t cfi_wide_markup(const char* p, size_t n, char other);
+size_t cfi_wide_ascii(const char* p, size_t n);
+size_t cfi_wide_utf8(const char* p, size_t at, size_t n);
+#endif
+
 #endif
 
 #endif
