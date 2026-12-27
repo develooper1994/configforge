@@ -71,6 +71,11 @@ size_t      cf_text_utf8_encode(cf_u32 cp, char out[4]);
 
 static unsigned long g_seed = 1ul;
 
+/* Under Valgrind one place in so many of a long text, and one pair of bytes: it looks
+   for a read outside a text, which hangs on the length and on where a scan stops, and
+   every length is there. Each run without it, the sanitizers' too, has all of them. */
+static size_t g_thin = 1u;
+
 static unsigned next(unsigned below) {
     g_seed = ((g_seed * 1103515245ul) + 12345ul) & 0x7FFFFFFFul;
     return (unsigned)(g_seed >> 8) % below;
@@ -170,7 +175,8 @@ static void each_byte(const char* run, size_t k, const char* what) {
             t[at] = run[at % k];
         }
         bad += !agree(t, n);
-        for (at = 0; at < n; ++at) {
+        at = (n < 40u) ? 0u : next((unsigned)g_thin);
+        for (; at < n; at += (n < 40u) ? 1u : g_thin) {
             const char was = t[at];
             unsigned   b;
 
@@ -201,7 +207,7 @@ static void far(const char* run, size_t k, const char* what) {
         t[at] = run[at % k];
     }
     bad += !agree(t, n);
-    for (at = 900u; at < n; at += 1u + next(5u)) {
+    for (at = 900u; at < n; at += (1u + next(5u)) * g_thin) {
         const char was = t[at];
 
         t[at] = (char)g_edges[next((unsigned)sizeof g_edges)];
@@ -284,7 +290,7 @@ static void each_pair(void) {
     unsigned            more;
 
     for (at = 0; at < (sizeof places / sizeof places[0]); ++at) {
-        for (pair = 0x8000u; pair <= 0xFFFFu; ++pair) {
+        for (pair = 0x8000u; pair <= 0xFFFFu; pair += (unsigned)g_thin) {
             for (more = 0; more < 3u; ++more) {
                 size_t end = places[at];
 
@@ -305,6 +311,9 @@ static void each_pair(void) {
 }
 
 int main(void) {
+    if (getenv("CF_UNDER_VALGRIND") != NULL) {
+        g_thin = 7u;
+    }
     each_byte("a", 1u, "a run of letters, each byte at each place");
     each_byte(" ", 1u, "a run of blanks, each byte at each place");
     each_byte("\n  ", 3u, "lines of blanks, each byte at each place");
