@@ -1203,7 +1203,8 @@ static cf_bool cv_run_rows(const cv_tree* t, const cf_codec* c, cf_sink* out,
             /* Most records have their names in the columns' order. */
             const cv_node* n = next;
 
-            if (n == NULL || n->nlen != col->nlen ||
+            /* One left out has another of its name after it, or none. */
+            if (n == NULL || n->left_out || n->nlen != col->nlen ||
                 memcmp(n->name, col->name, n->nlen) != 0) {
                 n = cv_look(t, r, col->name, col->nlen);
             }

@@ -43,6 +43,25 @@ if(WINDOWS AND NOT "${PLATFORM}" STREQUAL "none")
   list(APPEND platform_libs -lws2_32)
 endif()
 
+# A format that a build has unless told otherwise, the source tree's own defaults have
+# too: they are what the amalgamation is compiled by.
+file(STRINGS "${SRC}/cmake/ConfigForgeOptions.cmake" options
+     REGEX "^option\\(CF_WITH_[A-Z0-9_]+ .* ON\\)")
+file(READ "${SRC}/lib/port/include/configforge/cf_build_options.h" defaults)
+file(READ "${SRC}/cmake/templates/cf_build_options.h.in" given)
+list(LENGTH options count)
+if(count LESS 30)
+  message(FATAL_ERROR "amalgamation gate: ${count} options are read, not all")
+endif()
+foreach(line IN LISTS options)
+  string(REGEX REPLACE "^option\\((CF_WITH_[A-Z0-9_]+) .*" "\\1" option "${line}")
+  if(given MATCHES "#define ${option} "
+     AND NOT defaults MATCHES "#define ${option} (1|CF_WITH_[A-Z]+)\n")
+    message(FATAL_ERROR "amalgamation gate: ${option} is ON by default, and "
+                        "lib/port/include/configforge/cf_build_options.h does not say so")
+  endif()
+endforeach()
+
 find_package(
   Python3
   COMPONENTS Interpreter
