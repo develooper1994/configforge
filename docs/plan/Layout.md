@@ -7,7 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.13.0}: documents as a database, in the maintainer's order: Q-11, Q-12.
+1. {2.13.0}: documents as a database, in the maintainer's order: Q-12.
 2. {2.14.0}: speed, what 2.12.0 does not have of it: P-20.
 
 2.11.0 and 2.12.0 have no card left: what is to do before their releases is in

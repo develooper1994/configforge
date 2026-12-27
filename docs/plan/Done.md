@@ -455,3 +455,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-8 | `UPDATE` of a document, its comments kept | b7b18b58 | Q-data.md |
 | Q-9 | Many files as one table | 02f04b61 | Q-data.md |
 | Q-10 | JSON Lines | 347de73e | Q-data.md |
+| Q-11 | `--jobs` where a command checks many files | a413cbde | Q-data.md |

@@ -36,6 +36,7 @@ set(cf_codec_scripts
     detect
     check
     dump
+    jobs
     packed
     recode
     schema

@@ -28,6 +28,7 @@ add_executable(
   sql_records.c
   value_arg.c
   ../args.c
+  ../jobs.c
   ../node_path.c
   ../out_file.c)
 set_source_files_properties(
@@ -69,6 +70,19 @@ configforge_apply_hardening(configforge_codec_packed)
 configforge_apply_analysis(configforge_codec_packed)
 target_link_libraries(configforge_codec PRIVATE configforge_codec_packed
                                                 configforge_serialize)
+# codec check --jobs: threads of the program's own (Q-11). CF_SINGLE_THREADED is the
+# library's promise about itself, and takes them out too.
+if(NOT CF_SINGLE_THREADED)
+  if(WIN32)
+    target_compile_definitions(configforge_codec PRIVATE CF_TOOL_WIN32_THREADS=1)
+  else()
+    find_package(Threads QUIET)
+    if(CMAKE_USE_PTHREADS_INIT)
+      target_compile_definitions(configforge_codec PRIVATE CF_TOOL_PTHREADS=1)
+      target_link_libraries(configforge_codec PRIVATE Threads::Threads)
+    endif()
+  endif()
+endif()
 if(MINGW)
   target_link_libraries(configforge_codec PRIVATE -municode) # args.c has wmain
 endif()

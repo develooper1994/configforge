@@ -5336,9 +5336,9 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 39-47
-- usage 49-149
-- codec_command 151-215
-- tool_main 217-219
+- usage 49-150
+- codec_command 152-216
+- tool_main 218-220
 `tools/codec/codec.h`
 - struct codec_schema 82-89
 - enum codec_packing 115-119
@@ -5443,19 +5443,25 @@
 - struct cv_node 20-41
 - struct cv_tree 44-61
 `tools/codec/detect.c`
-- ignore_value_text 18-23
-- keep_table 28-33
-- keep_scalar 35-44
-- keep_end 46-49
-- lend_text 51-53
-- lend_work 55-57
-- check_strict_json 60-74
-- read_stdin 87-122
-- codec_named 124-141
-- codec_read 143-202
-- codec_detect 204-243
-- ck_usage 245-249
-- codec_check 251-342
+- ignore_value_text 20-25
+- keep_table 30-35
+- keep_scalar 37-46
+- keep_end 48-51
+- lend_text 53-55
+- lend_work 57-59
+- check_strict_json 62-76
+- read_stdin 89-124
+- codec_named 126-143
+- codec_read 145-204
+- codec_detect 206-245
+- ck_usage 247-251
+- struct ck_run 255-267
+- ck_holds 269-279
+- ck_job 284-307
+- ck_file 310-337
+- ck_jobs 340-358
+- ck_args 361-400
+- codec_check 402-437
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-48
@@ -5579,14 +5585,16 @@
 `tools/codec/packed.c`
 - pk_find 21-30
 - pk_shown 33-40
-- codec_unpack 42-92
-- pk_packer 94-99
-- codec_pack_method 101-123
-- codec_pack 125-140
-- pk_named 146-166
-- codec_pack_method 168-183
-- codec_pack 186-192
-- codec_unpack 194-202
+- codec_is_packed 42-46
+- codec_unpack 48-98
+- pk_packer 100-105
+- codec_pack_method 107-129
+- codec_pack 131-146
+- pk_named 152-172
+- codec_pack_method 174-189
+- codec_pack 192-198
+- codec_is_packed 200-204
+- codec_unpack 206-214
 `tools/codec/pairs.c`
 - struct pr_row 25-28
 - pr_missing 50-58
@@ -6495,6 +6503,17 @@
 - start 387-400
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
+`tools/jobs.c`
+- struct jobs 31-41
+- take 44-62
+- work 64-70
+- begin 73-76
+- begin 78-81
+- tool_jobs_threaded 86-88
+- tool_jobs_processors 90-106
+- tool_jobs_run 108-166
+`tools/jobs.h`
+- typedef tool_job 14
 `tools/node_path.c`
 - bare_key 11-26
 - q_path_put 28-59
