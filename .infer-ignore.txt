@@ -141,16 +141,6 @@ BUFFER_OVERRUN_L2 lib/config/src/core/fields.c fields_refuse
 BUFFER_OVERRUN_L2 lib/config/src/core/fields.c field_too_many
 BUFFER_OVERRUN_L2 lib/config/src/core/fields.c field_refused
 
-# s->placed is at most sizeof s->where - 1 - 20 (the lines above it cut the
-# name to `room`), and the longest offset has 20 digits; Infer has no bound
-# for a field.
-BUFFER_OVERRUN_L2 lib/serialize/src/binscan.c bin_place
-
-# t holds 64 bytes: a sign, at most 20 digits, 'e', and a sign and at most 19
-# digits. Infer's summary of cf_u64_to_text says "up to its cap", not "up to
-# 20".
-BUFFER_OVERRUN_L2 lib/serialize/src/ion.c ion_decimal
-
 # pb_named sets both members before its loop and pb_text both of what it
 # returns; Infer loses them in the struct that is returned by value.
 PULSE_UNINITIALIZED_VALUE lib/serialize/src/protobuf.c pb_define
@@ -235,3 +225,76 @@ PULSE_UNINITIALIZED_VALUE lib/serialize/src/yamlparse.c yp_words
 # the `n` it is given; Infer takes them for apart where `n` is 0, and its loop is not
 # entered there.
 INTEGER_OVERFLOW_L1 lib/config/src/core/validate.c expand_decode
+
+# cfi_place_anew (lib/serialize/src/window.c) cuts the name so that it, the seven
+# bytes of ", byte ", twenty digits and the end are the 544 of `where`, and there are
+# eight bytes before the last digit's end, for the seven and one digit are; Infer's
+# summary of cf_u64_to_text says "up to its cap", not "up to 20", and has no lower
+# bound for what it returns.
+BUFFER_OVERRUN_L2 lib/serialize/src/avro.c av_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/avro.c av_decode_stream
+BUFFER_OVERRUN_L2 lib/serialize/src/bencode.c be_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/bencode.c be_decode_stream
+BUFFER_OVERRUN_L2 lib/serialize/src/bplist.c bp_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/bson.c bs_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/bson.c bs_decode_stream
+BUFFER_OVERRUN_L2 lib/serialize/src/bson.c cfi_bson_decode_writeback
+BUFFER_OVERRUN_L2 lib/serialize/src/capnp.c cfi_capnp_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/cbor.c cfi_cbor_lazy_value
+BUFFER_OVERRUN_L2 lib/serialize/src/flatbuffers.c cfi_flatbuffers_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/ion.c ion_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/ion.c ion_decode_stream
+BUFFER_OVERRUN_L2 lib/serialize/src/msgpack.c mp_decode_stream
+BUFFER_OVERRUN_L2 lib/serialize/src/msgpack.c mp_decode_with
+BUFFER_OVERRUN_L2 lib/serialize/src/protobuf.c cfi_protobuf_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/smile.c sm_decode_stream
+BUFFER_OVERRUN_L2 lib/serialize/src/smile.c sm_decode_with
+BUFFER_OVERRUN_L2 lib/serialize/src/thrift.c cfi_thrift_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/ubjson.c ub_decode_stream
+BUFFER_OVERRUN_L2 lib/serialize/src/ubjson.c ub_decode_with
+INTEGER_OVERFLOW_L1 lib/serialize/src/cbor.c cfi_cbor_lazy_value
+
+# cfi_sink_copy (lib/serialize/src/sink_internal.h) asks how long the text is
+# before it reads: past 16 bytes a memmove of its length, under that its first and
+# last eight, four or one, which lie within it. Infer joins the lengths of every
+# literal of one caller and pairs the longest's branch with the shortest's size.
+BUFFER_OVERRUN_L1 lib/config/src/diag/report.c cf_report_key_write
+BUFFER_OVERRUN_L1 lib/config/src/diag/report.c cfi_report_reads
+BUFFER_OVERRUN_L1 lib/config/src/diag/report.c schema_annotations
+BUFFER_OVERRUN_L1 lib/config/src/diag/report.c schema_command
+BUFFER_OVERRUN_L1 lib/config/src/diag/report.c schema_commands
+BUFFER_OVERRUN_L1 lib/config/src/diag/report.c schema_object
+BUFFER_OVERRUN_L1 lib/config/src/diag/report.c schema_relations
+BUFFER_OVERRUN_L1 lib/config/src/diag/report.c schema_scalar
+BUFFER_OVERRUN_L1 lib/config/src/diag/usage.c cf_usage
+BUFFER_OVERRUN_L1 lib/config/src/diag/usage.c put_arguments
+BUFFER_OVERRUN_L2 lib/config/src/diag/usage.c put_arguments
+BUFFER_OVERRUN_L1 lib/serialize/src/ini_edit.c ie_put
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c cf_report_key_write
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c report_definition
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_annotations
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_command
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_commands
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_object
+BUFFER_OVERRUN_L2 lib/config/src/diag/report.c schema_relations
+BUFFER_OVERRUN_L2 lib/config/src/diag/usage.c cf_usage
+BUFFER_OVERRUN_L2 lib/serialize/src/ini_edit.c ie_put
+
+# cf_f64_to_text (lib/numeric/src/numeric.c) writes in place where the caller has
+# 48 bytes or more, and f64_layout ends within them (.eva-accepted.txt has the sum);
+# cf_i64_to_text by words where it has more than 24, a sign and 24 of them. Infer
+# takes the largest cap of any caller for this one's.
+BUFFER_OVERRUN_L2 lib/config/src/bridge/expr.c cfi_expr_eval
+BUFFER_OVERRUN_L2 lib/config/src/core/define.c fp_walk
+BUFFER_OVERRUN_L2 lib/config/src/core/keyspace.c cfi_ks_digest_add
+BUFFER_OVERRUN_L2 lib/config/src/diag/diff.c diff_put_value
+BUFFER_OVERRUN_L2 lib/config/src/diag/explain.c explain_value
+BUFFER_OVERRUN_L2 lib/serialize/src/blob.c cfi_sink_value
+
+# f64_power and f64_mul_wide set both members of what they return; Infer loses
+# them in the struct that is returned by value (as pb_named above).
+PULSE_UNINITIALIZED_VALUE lib/numeric/src/numeric.c gen_digits_product
+
+# z >> 6 has 58 bits, nine sevens at most, and the ten bytes begin with `at` 9;
+# Infer has no bound for the rounds.
+BUFFER_OVERRUN_L2 lib/serialize/src/smile_emit.c sm_put_vint

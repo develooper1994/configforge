@@ -278,7 +278,7 @@ size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
         buf[--at] = (char)('0' + (int)(low % 10u));
         low       = low / 10u;
     }
-    buf[--at] = (char)('0' + (int)low);
+    buf[at - 1u] = (char)('0' + (int)low);
     return n;
 }
 
