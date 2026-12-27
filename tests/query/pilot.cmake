@@ -308,6 +308,23 @@ foreach(format IN LISTS written)
 endforeach()
 file(REMOVE "${WORK}/rows.out")
 
+# Unbuffered output can fail during a write while the later flush succeeds.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "/dev/full")
+  find_program(query_stdbuf stdbuf)
+  if(query_stdbuf)
+    execute_process(
+      COMMAND "${query_stdbuf}" -o0 "${QUERY}" "${ROWS}" ${REG}
+              --format json --name n
+      WORKING_DIRECTORY "${WORK}"
+      OUTPUT_FILE "/dev/full"
+      ERROR_VARIABLE err
+      RESULT_VARIABLE rc)
+    if(NOT "${rc}" STREQUAL "2" OR NOT err MATCHES "cannot write the result")
+      message(FATAL_ERROR "unbuffered query output: expected a write error, got ${rc}\n${err}")
+    endif()
+  endif()
+endif()
+
 q_run(no_list 2 "${ROWS}" ${REG} --format ini)
 expect(no_list "${q_err}" "ini has no list of tables|'ini' is no format")
 q_refused(name_csv "--name: a csv file has no name for its rows" "${ROWS}"
