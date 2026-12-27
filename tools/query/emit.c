@@ -295,7 +295,16 @@ static void relation(cf_sink* out, const q_relation* r) {
         member(out, "type", t->type[i]);
         cf_sink_putc(out, '}');
     }
-    cf_sink_puts(out, "]}");
+    cf_sink_puts(out, "]");
+    if (t->file != NULL) {
+        cf_sink_puts(out, ", \"files\": [");
+        for (i = 0; i < t->files; ++i) {
+            cf_sink_puts(out, (i == 0) ? "" : ", ");
+            cf_sink_json_string(out, t->file[i], strlen(t->file[i]));
+        }
+        cf_sink_putc(out, ']');
+    }
+    cf_sink_putc(out, '}');
 }
 
 /* The statement, "---", the manifest: relations in order of appearance, a

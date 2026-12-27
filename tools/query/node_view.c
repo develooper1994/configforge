@@ -173,6 +173,7 @@ static cf_bool qv_add(qv_ctx* c, const char* name, size_t n, q_type type,
     }
     row->parent = parent;
     row->type   = type;
+    row->bare   = CF_FALSE;
     if (value != NULL) {
         row->value = *value;
     } else {
@@ -297,6 +298,7 @@ static cf_bool qv_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     if (!qv_add(c, name, n, type, &val, &row)) {
         return CF_FALSE;
     }
+    c->v->rows[row].bare = (type == Q_STRING) ? textual : CF_FALSE;
     if (type == Q_STRING && memchr(val.u.t.p, '\0', val.u.t.n) != NULL) {
         return qv_fail(c, "a text with a NUL byte", c->v->rows[row].path);
     }
@@ -362,18 +364,24 @@ static int read_bytes(const char* file, const char* from, size_t most, cf_arena*
     return 0;
 }
 
-/* The document at `from` through its reader into the view. Every text a row
-   has is the view's own, so nothing of the document is kept. */
-static int qv_read(qv_ctx* c, const cf_codec* codec, const char* from, char* err,
-                   size_t cap) {
+/* The document `in`, or the one at `from` where that is NULL, through its reader into
+   the view. Every text a row has is the view's own, so nothing of the document is kept.
+ */
+static int qv_read(qv_ctx* c, const cf_codec* codec, const cf_blob* in,
+                   const char* from, char* err, size_t cap) {
     cf_doc_sink sink;
     cf_blob     blob;
     cf_error    e = CF_ERROR_INIT;
-    int rc = read_bytes(c->file, from, c->lim->doc_bytes, c->work, &blob, err, cap);
 
-    if (rc != 0) {
-        return rc;
+    if (in != NULL) {
+        blob = *in;
+    } else if (read_bytes(c->file, from, c->lim->doc_bytes, c->work, &blob, err, cap) !=
+               0) {
+        return 2;
+    } else {
+        /* read */
     }
+    c->v->read = blob.n;
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = qv_table;
@@ -513,8 +521,9 @@ static cf_bool qv_join(q_view* v) {
     return ok;
 }
 
-int q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
-                const q_limits* lim, char* err, size_t cap) {
+static int view_from(q_view* v, const char* file, const cf_blob* in,
+                     const char* open_as, size_t budget, const q_limits* lim, char* err,
+                     size_t cap) {
     const cf_codec* codec = cf_codec_by_path(file);
     qv_ctx*         c;
     int             rc;
@@ -537,7 +546,7 @@ int q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
         c->file   = file;
         c->budget = budget;
         c->lim    = lim;
-        rc        = qv_read(c, codec, (open_as != NULL) ? open_as : file, err, cap);
+        rc        = qv_read(c, codec, in, (open_as != NULL) ? open_as : file, err, cap);
         v->held   = c->held;
         if (rc == 0 && !qv_join(v)) {
             (void)cf_fmt(err, cap, "no room to read '%s'", file);
@@ -550,6 +559,16 @@ int q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
         free(c);
     }
     return rc;
+}
+
+int q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
+                const q_limits* lim, char* err, size_t cap) {
+    return view_from(v, file, NULL, open_as, budget, lim, err, cap);
+}
+
+int q_view_of(q_view* v, const char* file, const cf_blob* in, size_t budget,
+              const q_limits* lim, char* err, size_t cap) {
+    return view_from(v, file, in, NULL, budget, lim, err, cap);
 }
 
 void q_view_free(q_view* v) {

@@ -1,8 +1,8 @@
 """Make scripts/buildenv/<name>-requirements.txt from scripts/buildenv/<name>.in.
 
-usage: python3 scripts/buildenv/requirements-lock.py semgrep|tools|cmakelang...
+usage: python3 scripts/buildenv/requirements-lock.py semgrep|tools|cmakelang|duckdb...
 
-Three lists, each installed by setup.sh (or dev-setup.sh) with
+Four lists, each installed by setup.sh, dev-setup.sh or CI with
 `pip install --require-hashes --no-deps -r`, so that a package is the very
 file whose SHA-256 is written here and OpenSSF Scorecard's PinnedDependencies
 finds every pip install pinned by hash:
@@ -11,6 +11,7 @@ finds every pip install pinned by hash:
              shellcheck, ruff, actionlint, codespell)
   semgrep    semgrep and everything it needs
   cmakelang  cmake-format, for macOS (Ubuntu packages it)
+  duckdb     DuckDB, for the test codec.duckdb in CI
 
 pip-compile cannot make the semgrep list: semgrep 1.186.0 pins mcp, the
 opentelemetry packages and wcmatch to versions with known vulnerabilities
@@ -30,7 +31,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BS = chr(92)
-STEMS = ("semgrep", "tools", "cmakelang")
+STEMS = ("semgrep", "tools", "cmakelang", "duckdb")
 
 
 def info(name, version=None):

@@ -39,6 +39,12 @@ static const char* pk_shown(const char* path, const char* method, cf_arena* ar) 
     return p;
 }
 
+cf_bool codec_is_packed(const char* path, const cf_blob* blob) {
+    return (pk_find(NULL, 0, path) != NULL || pk_find(blob->p, blob->n, NULL) != NULL)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
                  const char** inner, const char** method) {
     const cf_unpacker* by_name = pk_find(NULL, 0, path);
@@ -189,6 +195,12 @@ int codec_pack(const char* method, cf_arena* ar, const char** p, size_t* n) {
     (void)p;
     (void)n;
     return 0;
+}
+
+cf_bool codec_is_packed(const char* path, const cf_blob* blob) {
+    (void)path;
+    (void)blob;
+    return CF_FALSE;
 }
 
 int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,

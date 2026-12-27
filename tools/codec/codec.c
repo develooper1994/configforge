@@ -4,7 +4,7 @@
  *     configforge codec formats [--format text|markdown]
  *     configforge codec pairs [--format text|markdown]
  *     configforge codec detect <file> [--no-unpack]
- *     configforge codec check <file>... [--as <format>] [--no-unpack]
+ *     configforge codec check <file>... [--as <format>] [--no-unpack] [--jobs <n>]
  *     configforge codec dump <file> [--as <format>] [--no-unpack]
  *     configforge codec textconv <file> [--as <format>]
  *     configforge codec convert <file> --to <format> [--as F] [--out F]
@@ -60,6 +60,7 @@ static int usage(void) {
         "  configforge codec detect <file> [--no-unpack]\n",
         "                                 the format of a file, and how it was told\n",
         "  configforge codec check <file>... [--as <format>] [--no-unpack]\n",
+        "                          [--jobs <n>]\n",
         "                                 whether each file is well formed\n",
         "  configforge codec dump <file> [--as <format>] [--no-unpack]\n",
         "                                 every value and table, with its place\n",

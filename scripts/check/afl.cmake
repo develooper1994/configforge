@@ -43,6 +43,9 @@ function(run_reader name)
     # The documents of the formats it takes, as tests/fuzz gives libFuzzer.
     file(GLOB found "${fuzzdir}/seed_json" "${fuzzdir}/seed_json5"
          "${fuzzdir}/seed_cbor")
+  elseif(reader STREQUAL "jsonl_lines")
+    # Against the lines read one by one: the seeds of the reader itself.
+    file(GLOB found "${fuzzdir}/seed_jsonl" "${fuzzdir}/seed_jsonl_utf8")
   elseif(reader STREQUAL "protobuf")
     # seed_protobuf_set is the schema's own reader's.
     file(GLOB found "${fuzzdir}/seed_protobuf_[0-9]*")

@@ -97,6 +97,8 @@ int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_fla
 
 /* Whether a document of `c` is one table, a list of records under "rows": CSV, TSV. */
 cf_bool cv_is_table(const cf_codec* c);
+/* Or its one list of tables, "rows": those and JSON Lines. */
+cf_bool cv_is_rows(const cf_codec* c);
 /* The list called `name` is the one such a target is written from, or the one that was
    read has that name: just one of the two is a table. 0, or 2 with `err` set. */
 int cv_rows(cv_tree* t, const char* name, const cf_codec* from, const cf_codec* to,

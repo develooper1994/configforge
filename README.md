@@ -116,7 +116,7 @@ The library has its own reader for each format below; there is nothing to instal
 
 | | Read and write | Read | With your schema, read |
 | --- | --- | --- | --- |
-| Text | JSON, JSON5/JSONC, TOML, YAML, INI, XML, CSV, TSV | `.properties`, `.env`, HCL, HOCON, HTML, KDL, XML plist | |
+| Text | JSON, JSON Lines, JSON5/JSONC, TOML, YAML, INI, XML, CSV, TSV | `.properties`, `.env`, HCL, HOCON, HTML, KDL, XML plist | |
 | Binary | CBOR, MessagePack, BSON, UBJSON, Smile | Ion, bencode, Avro, binary plist, TLV (a layout in C) | Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto |
 
 `.properties` and TLV can also be edited in place. SQLite is a source and a store
@@ -147,7 +147,8 @@ server.host  127.0.0.1
 server.port  9100
 ```
 
-`query` needs a build with `-DCF_WITH_SQLITE=ON`. `configforge doctor lint` reads
+`query` changes a file too, with its comments kept: `"update app set value = 9200 where
+path = 'server.port'" --source app=app.toml --write`. It needs a build with `-DCF_WITH_SQLITE=ON`. `configforge doctor lint` reads
 the reports of running programs and finds the settings that can never win
 ([Doctor](docs/Doctor.md)). Every command: [The tools](docs/Tools.md).
 

@@ -198,8 +198,17 @@ static void test_objects(void) {
     one_refused("62 00 61", "a length of 2 units of two bytes, 2 bytes are left");
     one_refused("5f 51 61", "a count that is no integer");
     one_refused("5f 13 ff ff ff ff ff ff ff ff", "a length of 18446744073709551615");
-    one_refused("33 41 c0 00 00 00 00 00 00",
-                "byte 13: a date, which a configuration has");
+    one_text("33 00 00 00 00 00 00 00 00", "2001-01-01T00:00:00Z", "a date");
+    one_text("33 41 c0 00 00 00 00 00 00", "2018-01-05T18:48:32Z", "2^29 seconds on");
+    one_text("33 bf e0 00 00 00 00 00 00", "2000-12-31T23:59:59.5Z", "half before");
+    one_text("33 bf f0 00 00 00 00 00 00", "2000-12-31T23:59:59Z", "one before");
+    one_text("33 3f ef ff ff ff ff ff ff", "2001-01-01T00:00:01Z", "nearly a second");
+    one_text("33 bf ef ff ff ff ff ff ff", "2000-12-31T23:59:59Z", "and before");
+    one_text("33 00 00 00 00 00 00 00 01", "2001-01-01T00:00:00Z", "nearly none");
+    one_refused("33 7f f8 00 00 00 00 00 00", "a date outside the years 0 to 9999");
+    one_refused("33 42 80 00 00 00 00 00 00", "a date outside the years 0 to 9999");
+    one_refused("33 42 60 00 00 00 00 00 00", "a date outside the years 0 to 9999");
+    one_refused("33 00 00", "ends inside");
     one_refused("41 00", "data, which a configuration has no type for");
     one_refused("80 01", "a UID, which a configuration has no type for");
     one_refused("c1 01", "a set, which a configuration has no type for");

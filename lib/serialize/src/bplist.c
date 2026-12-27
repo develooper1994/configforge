@@ -12,9 +12,10 @@
  * the strings to as many times the document's, as YAML's aliases are. An object inside
  * itself is refused.
  *
- * Dates, data, UIDs and sets are refused by name. Every value is placed by the byte its
- * object starts at, "<name>, byte <n>", counted from 0. A string of ASCII is a slice of
- * the document; one of UTF-16 is made UTF-8 in the sink's work storage.
+ * A date is its text (D-326). Data, UIDs and sets are refused by name. Every value is
+ * placed by the byte its object starts at, "<name>, byte <n>", counted from 0. A string
+ * of ASCII is a slice of the document; one of UTF-16 is made UTF-8 in the sink's work
+ * storage.
  */
 
 #include "codecs_internal.h"
@@ -312,9 +313,7 @@ static cf_bool bp_int(bp_scan* s, size_t start, unsigned k, cf_value* v) {
 static const char* bp_foreign(unsigned marker) {
     const char* what = NULL;
 
-    if (marker == 0x33u) {
-        what = "a date, which a configuration has no type for";
-    } else if ((marker >> 4) == 4u) {
+    if ((marker >> 4) == 4u) {
         what = "data, which a configuration has no type for";
     } else if ((marker >> 4) == 8u) {
         what = "a UID, which a configuration has no type for";
@@ -324,6 +323,53 @@ static const char* bp_foreign(unsigned marker) {
         /* none of those */
     }
     return what;
+}
+
+/* A date: the seconds since 2001 as a double, read by its bits, so that a build without
+   reals has it too. To the microsecond, which is what the double holds of our time. */
+static cf_bool bp_date(bp_scan* s, size_t start, const char* name, size_t nlen) {
+    const cf_u64 one  = 1u;
+    cf_u64       bits = 0u;
+    cf_u64       m;
+    cf_u64       micro;
+    cf_i64       whole;
+    unsigned     e;
+    unsigned     shift;
+
+    if (!cfi_bin_big(&s->b, start, 8u, &bits)) {
+        return CF_FALSE;
+    }
+    e = (unsigned)(bits >> 52) & 0x7FFu;
+    m = (bits & ((one << 52) - 1u)) | (one << 52);
+    if (e > 1063u) { /* 2^41 seconds and more, or none at all */
+        return cfi_bin_fail(&s->b, start, CF_REASON_NUMBER_RANGE,
+                            "a date outside the years 0 to 9999");
+    }
+    shift = 1075u - e;
+    whole = (shift < 64u) ? (cf_i64)(m >> shift) : 0;
+    if (shift < 64u) {
+        m &= (one << shift) - 1u;
+    }
+    /* The fraction in 43 bits, so that a million of it is below 2^63. */
+    if (shift > 43u) {
+        m     = ((shift - 43u) < 64u) ? (m >> (shift - 43u)) : 0u;
+        shift = 43u;
+    }
+    micro = ((m * 1000000u) + (one << (shift - 1u))) >> shift;
+    if ((bits >> 63) != 0u) {
+        whole = -whole;
+        if (micro != 0u) {
+            --whole;
+            micro = 1000000u - micro;
+        }
+    } else if (micro == 1000000u) {
+        ++whole;
+        micro = 0u;
+    } else {
+        /* as it is */
+    }
+    return cfi_bin_datetime(&s->b, start, whole + 978307200, (cf_u32)micro * 1000u,
+                            name, nlen);
 }
 
 /* The object at `start`, its marker read, as the value of `name`. */
@@ -340,6 +386,9 @@ static cf_bool bp_value(bp_scan* s, size_t start, unsigned marker, const char* n
     }
     if ((kind == 0x0Au) || (kind == 0x0Du)) {
         return bp_begin(s, start, marker, name, nlen);
+    }
+    if (marker == 0x33u) {
+        return bp_date(s, start, name, nlen);
     }
     if ((marker == 0x22u) || (marker == 0x23u)) {
         cf_u64 bits = 0u;

@@ -6,12 +6,12 @@
  * float 32 and float 64, strings, false, true and nil (null).
  *
  * What a configuration cannot hold is refused by name, never guessed at:
- * bin 8/16/32 (a byte string), every ext and fixext type with the
- * timestamp (-1) among them, the byte 0xc1 that MessagePack never uses, a
- * map key that is not a string, and a uint 64 past the 64-bit signed
- * range. An integer is read from its shortest form or a longer one, as
- * CBOR's heads are. Infinity and NaN are the text "inf", "-inf" and "nan",
- * typed by the contract as TOML's are (D-62). A later duplicate key wins.
+ * bin 8/16/32 (a byte string), every ext and fixext type but the
+ * timestamp (-1), which is its text (D-326), the byte 0xc1 that MessagePack never uses,
+ * a map key that is not a string, and a uint 64 past the 64-bit signed range. An
+ * integer is read from its shortest form or a longer one, as CBOR's heads are. Infinity
+ * and NaN are the text "inf", "-inf" and "nan", typed by the contract as TOML's are
+ * (D-62). A later duplicate key wins.
  *
  * Every value is placed by the byte it starts at, "<name>, byte <n>",
  * counted from 0. Strings and keys are slices of the document.
@@ -330,10 +330,38 @@ static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name
     return mp_close(s);
 }
 
-/* An extension (ext 8/16/32, fixext 1 to 16): refused by its type, which
-   is read first, so the message names it. */
-static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b) {
-    cf_u64 len;
+/* The extension that the specification has itself: seconds in 4 bytes, nanoseconds in
+   30 bits before seconds in 34, or 4 bytes of the one and 8 of the other. */
+static cf_bool mp_timestamp(mp_scan* s, size_t start, size_t len, const char* name,
+                            size_t nlen) {
+    cf_u64 ns      = 0u;
+    cf_u64 seconds = 0u;
+
+    if ((len == 12u) && !cfi_bin_big(&s->b, start, 4u, &ns)) {
+        return CF_FALSE;
+    }
+    if (!cfi_bin_big(&s->b, start, (len == 4u) ? 4u : 8u, &seconds)) {
+        return CF_FALSE;
+    }
+    if (len == 8u) {
+        ns      = seconds >> 34;
+        seconds = seconds & (((cf_u64)1u << 34) - 1u);
+    }
+    if (ns > 999999999u) {
+        return cfi_bin_fail(&s->b, start, CF_REASON_SYNTAX,
+                            "a timestamp of a second's nanoseconds and more");
+    }
+    return cfi_bin_datetime(&s->b, start,
+                            ((seconds >> 63) != 0u) ? (-(cf_i64)(~seconds) - 1)
+                                                    : (cf_i64)seconds,
+                            (cf_u32)ns, name, nlen);
+}
+
+/* An extension (ext 8/16/32, fixext 1 to 16): the timestamp, or refused by its type,
+   which is read first, so the message names it. */
+static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b, const char* name,
+                      size_t nlen) {
+    cf_u64 len  = 0u;
     cf_u64 type = 0u;
 
     if ((b >= 0xC7u) && (b <= 0xC9u)) {
@@ -342,9 +370,17 @@ static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b) {
         if (!mp_arg(s, start, widths[b - 0xC7u], &len)) {
             return CF_FALSE;
         }
+    } else {
+        /* d4 to d8 alone come here; the mask says it to an analyzer. */
+        static const cf_u64 lengths[8] = {1u, 2u, 4u, 8u, 16u, 0u, 0u, 0u};
+
+        len = lengths[(b - 0xD4u) & 7u];
     }
     if (!mp_arg(s, start, 1, &type)) {
         return CF_FALSE;
+    }
+    if ((type == 0xFFu) && ((len == 4u) || (len == 8u) || (len == 12u))) {
+        return mp_timestamp(s, start, (size_t)len, name, nlen);
     }
     (void)cf_error_set(
         s->b.err, CF_E_SOURCE, NULL, s->b.name,
@@ -472,7 +508,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
     default:
         break;
     }
-    return mp_ext(s, start, b); /* c7 to c9, d4 to d8: what is left */
+    return mp_ext(s, start, b, name, nlen); /* c7 to c9, d4 to d8: what is left */
 }
 
 /* The document, its bytes at s->b.v.p. */

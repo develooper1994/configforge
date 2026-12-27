@@ -10,7 +10,7 @@
 
 #include <stdio.h>
 
-typedef enum sq_dialect { SQ_SQLITE, SQ_POSTGRES } sq_dialect;
+typedef enum sq_dialect { SQ_SQLITE, SQ_POSTGRES, SQ_DUCKDB } sq_dialect;
 
 /* An INSERT carries at most so many rows. */
 #define SQ_ROWS 500u

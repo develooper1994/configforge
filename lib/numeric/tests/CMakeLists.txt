@@ -1,5 +1,5 @@
 cf_component_tests(numeric)
-cf_unit_tests(test_numeric)
+cf_unit_tests(test_numeric test_datetime)
 # fesetround, which the library itself never calls.
 if(UNIX)
   target_link_libraries(test_numeric PRIVATE m)

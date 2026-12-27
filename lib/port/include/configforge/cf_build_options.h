@@ -39,6 +39,12 @@
 #ifndef CF_WITH_JSON
 #define CF_WITH_JSON 1
 #endif
+#ifndef CF_WITH_JSONL
+#define CF_WITH_JSONL CF_WITH_JSON
+#endif
+#if CF_WITH_JSONL && !CF_WITH_JSON
+#error "CF_WITH_JSONL needs CF_WITH_JSON"
+#endif
 #ifndef CF_WITH_TOML
 #define CF_WITH_TOML 1
 #endif

@@ -46,7 +46,7 @@ function(same a b)
 endfunction()
 
 set(doc ${DATA}/sql-nodes.json)
-foreach(dialect sqlite postgres)
+foreach(dialect sqlite postgres duckdb)
   sq(0 - ${doc} --to sql --shape nodes --dialect ${dialect} --out ${dialect}.sql)
   same(${WORK}/${dialect}.sql ${DATA}/sql-nodes.${dialect}.sql)
 endforeach()
@@ -97,7 +97,7 @@ endif()
 
 # The options and what they go with.
 sq(2 "--shape is records or nodes" ${doc} --to sql --shape x)
-sq(2 "--dialect is sqlite or postgres" ${doc} --to sql --shape nodes --dialect x)
+sq(2 "--dialect is sqlite, postgres or duckdb" ${doc} --to sql --shape nodes --dialect x)
 sq(2 "no compact form" ${doc} --to sql --shape nodes --compact)
 sq(2 "are for --to sql" ${doc} --to json --table t)
 sq(2 "no format called 'sql'|unknown|'sql'" ${WORK}/sqlite.sql --as sql --to json)
@@ -114,7 +114,7 @@ endif()
 set(doc ${DATA}/sql-records.json)
 set(related --key people=id --key orders=no --ref orders.buyer=people.id --ref
             people.boss=people.id)
-foreach(dialect sqlite postgres)
+foreach(dialect sqlite postgres duckdb)
   sq(0 - ${doc} --to sql ${related} --dialect ${dialect} --out ${dialect}.sql)
   same(${WORK}/${dialect}.sql ${DATA}/sql-records.${dialect}.sql)
 endforeach()
@@ -142,6 +142,10 @@ no("a\\[1\\]\\.b: is an empty list, and other"
 no("a\\[0\\]\\.b: a number of more digits" "{\"a\": [{\"b\": 18446744073709551615}]}")
 no("a\\[0\\]\\.b: -0\\.0, whose sign" "{\"a\": [{\"b\": -0.0}]}")
 no("a\\[0\\]\\._pos: _id, _pos and _parent are" "{\"a\": [{\"_pos\": 1}]}")
+no("'(B|b)': another name differs from it in case alone, and DuckDB"
+   "{\"a\": [{\"b\": 1, \"B\": 1}]}" --dialect duckdb)
+no("a\\[0\\]\\._ID: _id, _pos and _parent are" "{\"a\": [{\"_ID\": 1}]}" --dialect duckdb)
+sq(2 "--copy is for --dialect postgres" no.json --to sql --copy --dialect duckdb)
 foreach(name ctid xmin cmin xmax cmax tableoid)
   no("a\\[0\\]\\.${name}: a column of PostgreSQL's own has that name${nodes}"
      "{\"a\": [{\"${name}\": 1}]}" --dialect postgres)

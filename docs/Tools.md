@@ -83,7 +83,7 @@ the program's exit code.
 | `configforge-diff` | Compares two documents by value. | [below](#configforge-diff) |
 | `configforge-doctor` | Reads provenance reports: `explain`, `dump`, `lint`, `diff`, `history`, `blame`, `import-*`. | [Doctor](Doctor.md) |
 | `configforge-codec` | The serialization library's own program: `formats`, `detect`, `check`, `dump`, `textconv`, `convert`, `format` and `recode`, on documents and never on a configuration. | [below](#configforge-codec) |
-| `configforge-query` | One read-only SQL statement over documents and SQLite tables; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
+| `configforge-query` | One SQL statement over documents and SQLite tables, read or, for a document, `UPDATE`d; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
 | `configforge-gen` | The contract's own program: `configforge gen --schema` writes a JSON Schema contract as C, `configforge gen check` holds files to it, `configforge gen schema --from` drafts one from a sample file, `configforge gen hover` writes it again with a report's origins in its hover text. | [below](#configforge-gen) |
 
 ## configforge diff
@@ -325,13 +325,13 @@ configforge codec formats [--format text|markdown]
                                the built-in codecs and their kind
 configforge codec detect <file> [--no-unpack]
                                the format of a file, and how it was told
-configforge codec check <file>... [--as <format>] [--no-unpack]
+configforge codec check <file>... [--as <format>] [--no-unpack] [--jobs <n>]
                                whether each file is well formed
 configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres] [--shape records|nodes] [--table <name>] [--copy] [--key <table>=<column>]... [--ref <table>.<column>=<table>.<column>]...
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd] [--rows <key>] [--dialect sqlite|postgres|duckdb] [--shape records|nodes] [--table <name>] [--copy] [--key <table>=<column>]... [--ref <table>.<column>=<table>.<column>]...
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
@@ -375,6 +375,13 @@ message on standard error, so that a person or a script filters by the reason
 and not by the words of a message: `  reason: depth (warning, CWE-674)` (the
 reason's name, its severity, and its weakness when it defends one). It is
 printed whenever the refusal has a reason, and standard output is unchanged.
+
+**Many files.** `check --jobs <n>` reads its files on `n` threads, 0 for as many as
+there are processors and 64 at most; without the option it is one (D-323). The
+output and the exit code are the same whatever `n` is, in the order of the
+files. On 4 cores it is 3.8 times as fast, over 1000 small files as over 40 of 10
+MiB, and as many files as threads are in memory at once. Standard input,
+compressed files and a run with `--schema` stay on one thread.
 
 **Compressed files.** In a build with `CF_WITH_COMPRESS`, `detect`, `check` and
 `dump` unpack a gzip, zstd, xz or lz4 file first, as a configuration's sources do
@@ -547,11 +554,12 @@ YAML's `true` and TOML's date come out as they were, and a `"true"` in quotes
 stays in quotes. `configforge convert` is the same command as
 `configforge codec convert`.
 
-A CSV or TSV file is one list of records, which has no name in it: the
-document it is read as has them under `rows`, and that is the list one is
-written from. `--rows <key>` names another on the side that is not CSV or
-TSV. A list, a table or a null in a record is left out by name, as is
-whatever stands beside the list:
+A CSV, TSV or JSON Lines file is one list of records, which has no name in it:
+the document it is read as has them under `rows`, and that is the list one is
+written from. `--rows <key>` names another on the side that is none of the
+three. What stands beside the list is left out by name. A record of JSON Lines
+holds what a JSON object does; from one of CSV or TSV a list, a table and a null
+are left out by name:
 
 ```console
 $ configforge convert services.csv --to toml --rows services
@@ -588,8 +596,13 @@ A column has one type, which all its values have. What the tables could not give
 back is exit 1, with its path, and `--shape nodes` holds it: a member that is no
 list of tables, a column of two types (integers and reals too), a null where
 other records have no such member, an empty table, a list in a list, a number
-past 64 bits, two names that differ in case alone and a -0.0 (both in SQLite
-only). The order of a record's members is not kept.
+past 64 bits, two names that differ in case alone (in SQLite and DuckDB) and a -0.0 (in
+SQLite). The order of a record's members is not kept.
+
+`--dialect duckdb` writes a script that DuckDB runs (D-324). DuckDB cannot add a
+foreign key to a table that is there, so what `--ref` named is held in the
+document and is not in the script, which a note says. The way back is DuckDB's
+own: `COPY (SELECT ...) TO 'out.csv'`, which `convert` reads.
 
 `--copy`, with `--dialect postgres`, writes the rows as `COPY ... FROM stdin` in
 place of `INSERT`, which the server reads several times as fast. `psql` reads
@@ -615,7 +628,7 @@ COMMIT;
 node view, but a type is what this command reads: INI's `port = 8080` is a
 text. The table has the file's stem for its name, or `--table`. `--dialect` is
 `sqlite`, the default, whose `value` has each scalar in its own type, or
-`postgres`, whose `value` is text. A boolean is 1 or 0, and an integer past 64
+`postgres` or `duckdb`, whose `value` is text. A boolean is 1 or 0, and an integer past 64
 bits, or a number of more digits than a double has, is its digits as text. The
 tables `_configforge` and `_configforge_columns` say what the script made.
 
@@ -1327,11 +1340,12 @@ language is written here, because it would not be tested.
 
 ## configforge query
 
-One read-only SQL statement over documents read by ConfigForge's own
+One SQL statement over documents read by ConfigForge's own
 readers and tables of SQLite and PostgreSQL, with no JSON in between
 (D-246). Built only with `CF_WITH_SQLITE` (the `full` profile turns it on),
 from the sqlite3 the library's build found; the library gains nothing from
-it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)).
+it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)). A statement
+only reads, but for [`UPDATE`](#update) of a document.
 
 ```text
 configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
@@ -1339,6 +1353,8 @@ configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
                   [--emit-sql standard]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
                   [--pushdown on|off] [--explain] [--stats]
+configforge query "UPDATE <name> SET <column> = <value>[, ...] [WHERE ...]"
+                  --source <entry> [--write]
 configforge query --document --source <what> --format <format>
                   [--nest <table>.<column>]...
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
@@ -1348,7 +1364,7 @@ The first argument is a file of SQL when a file of that name exists, and
 the statement itself otherwise. An entry is
 `[name=|schema.name=]<file>[#<selector>]`, a document read by the reader
 its name picks, `[name=|schema.name=]sqlite:<db>/<table>`, a table of a
-database opened read-only, or
+database opened to be read, or
 `[name=|schema.name=]postgres:<profile>/<schema>.<table>`. A document's table is named by its file's stem
 unless the entry names it; a SQLite table by its own name, and a PostgreSQL
 one by its schema and its name. `\,` is a comma
@@ -1358,7 +1374,7 @@ A statement reads at least one `--source` or one [`source()`](#source).
 `--format` takes the name of any format that is written and has a list of
 tables: the rows are such a list, one table a row, the columns in the
 statement's order. `--name <key>` puts the list under a key; TOML, XML and
-BSON, whose top is a table, need it, and `table`, `csv` and `tsv` have no
+BSON, whose top is a table, need it, and `table`, `csv`, `tsv` and `jsonl` have no
 place for it. What a format cannot hold is exit 2 with nothing printed, never
 a changed value: a NULL in TOML, XML or another format without null (`COALESCE`
 or a `WHERE` says what is meant), a BLOB, two columns of one name, and in XML a
@@ -1382,6 +1398,88 @@ tables: one row a member, its columns every member's scalar keys in order
 of first appearance, NULL where a member lacks one. A container in a
 scalar column or a record key containing NUL is refused, with its path.
 SQLite STRICT `ANY` columns keep their stored value types.
+
+### Many files as one table
+
+An entry whose file name has a `*` or a `?` is every file that matches, as one
+table with a first column `file` (D-321). Where do the hosts differ?
+
+```text
+$ configforge query "SELECT name, min(port) AS least, max(port) AS most FROM t
+    GROUP BY name HAVING min(port) <> max(port)" --source "t=hosts/*.yaml#services"
+name  least  most
+web   80     81
+```
+
+Quote it, so that the shell leaves it alone. The entry needs a name. `*` is any
+run of characters and `?` one; both stand in the last part of the path only,
+case counts on every system, and a name that begins with a dot is not found.
+The rows come file by file, by the bytes of the names. The columns are those of
+all the files, NULL where a file has none, and a column has one type over all of
+them. No match, a file that does not read and one without the selector are exit
+2 with the file's name. The limits of a source hold for its files together, and
+a directory may hold 4096.
+
+### UPDATE
+
+A document's values are changed where they are, every comment, quote and blank
+line around them as it was (D-320):
+
+```text
+$ configforge query "UPDATE s SET port = 8081 WHERE name = 'web'" --source s=app.yaml#services
+services[0].port: 8080 -> 8081
+$ configforge query "UPDATE s SET port = 8081 WHERE name = 'web'" --source s=app.yaml#services --write
+services[0].port: 8080 -> 8081
+```
+
+Without `--write` nothing is written, and exit 1 says that something would
+change. With it the file is replaced whole or not at all, and not when another
+program wrote it meanwhile. Without a selector the table is the node view, and
+one value is set by its path:
+
+```sh
+configforge query "UPDATE app SET value = 8081 WHERE path = 'server.port'" --source app.toml --write
+```
+
+* A value is a number, a string, `TRUE`, `FALSE` or `NULL`. A column of the
+  records keeps its one type; a whole number in a column of reals is a real.
+* One `--source`: a document in a format that `codec set`
+  [edits](#editing-a-document), or [a table](#a-table-of-a-database).
+* Refused with exit 2 and the file as it was: a member that a chosen row does
+  not have, a NULL in TOML, a name with a dot in it, a string for a date of TOML,
+  a string that INI would read back as a number, `INSERT` and `DELETE`.
+* The run's limits hold: the editor reads the document again for each change, so
+  thousands of changes in a large file can run past the time.
+
+### A table of a database
+
+The same statement changes a table of SQLite or PostgreSQL:
+
+```sh
+$ configforge query "UPDATE s SET port = 8081 WHERE name = 'web'" --source s=sqlite:app.db/services
+s[1].port: 8080 -> 8081
+```
+
+A row is named by its primary key (`s["web", 2]` for one of two columns), or by
+its number in a SQLite table. Without `--write` the database is opened to be read
+and exit 1 says that something would change. With it every row is changed in one
+transaction, or none is.
+
+* The rows are the ones `SELECT` gives for the same `WHERE`.
+* A PostgreSQL profile has to say `write = true`, and the table needs a primary
+  key. A view is refused.
+* A value the column would not give back as it was given is refused before
+  anything is changed: a real for an integer, a text for a number, a text longer
+  than `varchar(n)`. So is a column of a type that is not read, such as `numeric`
+  in PostgreSQL.
+* What the database refuses (a constraint, a lock held past the run's time, a row
+  that another session changed meanwhile) is exit 2 with its message and the
+  row's name, and nothing is changed.
+* A column that the database computes is refused, without `--write` too.
+* Triggers and foreign keys run, as for any program, and may change more than the
+  lines show; standard error says how many triggers the table has and, for SQLite,
+  how many changes came with the ones shown.
+* `INSERT` and `DELETE` are refused.
 
 ### A database as a document
 
@@ -1451,13 +1549,14 @@ password_env = STOCK_PASSWORD
 | Key | What it is |
 | --- | --- |
 | `host`, `port` | The server, one name or address; `localhost` and 5432 without them. |
-| `database`, `user` | Required. The user needs no right but to read the table. |
+| `database`, `user` | Required. The user needs no right but to read the table, and to change it for an `UPDATE`. |
 | `password_env` | The name of the environment variable that holds the password, never the password. Without it libpq looks where it always does, such as `~/.pgpass`. |
+| `write` | `true` lets an `UPDATE` with `--write` change tables through this profile. Without it nothing is written. |
 | `sslmode`, `sslrootcert` | libpq's own. Without `sslmode` a server on this machine is `prefer` and any other is `verify-full`: its certificate must be good for its name. |
 
 The password is never on the command line, in the SQL, in an export or in
-a message, and an error names the profile. The connection is read-only by
-the server's own setting, which the tool asks back before it reads. A
+a message, and an error names the profile. But for an `UPDATE` with `--write`
+the connection is read-only by the server's own setting, which the tool asks back before it reads. A
 connection that fails, a table that is not there and a scan that passes the
 run's deadline are each exit 2, never an empty table.
 
@@ -1594,6 +1693,7 @@ A relation of the manifest has:
 | `profile` | A PostgreSQL table's connection profile, by name; `null` for the rest. A manifest never holds a credential. |
 | `locator` | The file, or the whole `postgres:` entry, as it was given: a relative one is relative to the directory the export ran in. |
 | `selector` | The `#selector`, or a SQLite table; `null` for a whole document and for PostgreSQL. |
+| `files` | Only for a [pattern](#many-files-as-one-table): the files it matched, in order. |
 | `columns` | Each column's `name` and declared `type`; `""` is none, each value keeping its own. |
 
 `parameters` is empty: the tool binds none, so a statement with a

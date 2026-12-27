@@ -452,3 +452,9 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-3 | A document as related tables | 2e5d759f | Q-sql.md |
 | Q-4 | A database, or a script of SQL, as a document | 88ed6c4c | Q-sql.md |
 | Q-5 | Both ways of SQL held together, and COPY | 05313408 | Q-sql.md |
+| Q-8 | `UPDATE` of a document, its comments kept | b7b18b58 | Q-data.md |
+| Q-9 | Many files as one table | 02f04b61 | Q-data.md |
+| Q-10 | JSON Lines | 347de73e | Q-data.md |
+| Q-11 | `--jobs` where a command checks many files | a413cbde | Q-data.md |
+| Q-12 | `convert --to sql --dialect duckdb` | 79d3f0a4 | Q-data.md |
+| Q-13 | `UPDATE` of a table in SQLite and PostgreSQL | bf28fd24 | Q-data.md |

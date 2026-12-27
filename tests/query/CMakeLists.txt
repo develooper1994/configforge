@@ -39,6 +39,35 @@ add_test(
     -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/pilot.cmake)
 
+# Q-8: a document changed by UPDATE.
+add_test(
+  NAME query.update
+  COMMAND
+    ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/update_work
+    # libyaml and libfyaml read YAML with no editor beside them.
+    "-DYAML=$<AND:$<BOOL:${CF_WITH_YAML}>,$<NOT:$<OR:$<BOOL:${_CF_YAML_LIBYAML}>,$<BOOL:${_CF_YAML_LIBFYAML}>>>>"
+    -DTOML=${CF_WITH_TOML} -DJSON=${CF_WITH_JSON} -DINI=${CF_WITH_INI}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/update.cmake)
+
+# Q-13: a table of a SQLite database changed by UPDATE.
+add_test(
+  NAME query.update_db
+  COMMAND
+    ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+    -DMAKE_DB=$<TARGET_FILE:query_make_db>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/update_db_work -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/update_db.cmake)
+
+# Q-9: many files as one table.
+add_test(
+  NAME query.files
+  COMMAND
+    ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/files_work -DYAML=${CF_WITH_YAML}
+    -DTOML=${CF_WITH_TOML} -DJSON=${CF_WITH_JSON}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/files.cmake)
+
 # Q-4: a database, or a script of SQL, as a document, and the documents that
 # `convert --to sql` made a script of, back.
 add_test(

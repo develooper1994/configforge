@@ -277,6 +277,10 @@ allocation words (the default where its header says none).
 | `cf_config_ref` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_config_sizing` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_count` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_datetime_format` | `cf_numeric.h` | nothrow | distinct objects | unsafe | may |
+| `cf_datetime_from_unix` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
+| `cf_datetime_parse` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
+| `cf_datetime_to_unix` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_def_init_sized` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_default_allocator` | `cf_alloc.h` | nothrow | distinct objects | unsafe | may |
 | `cf_defs` | `configforge.h` | nothrow | distinct objects | unsafe | may |
@@ -619,7 +623,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 203, strong 148, basic 105, not yet 0
+nothrow 204, strong 151, basic 105, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

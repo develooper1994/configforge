@@ -35,6 +35,7 @@ import datetime
 import enum
 import inspect
 import pathlib
+import re
 import sys
 import types
 import typing
@@ -215,6 +216,21 @@ class _Field:
         return None
 
 
+def _iso(tp: Any) -> Callable[[str], Any]:
+    """The reader of a date, a time or both, which is Python's own. Before 3.11 it knew
+    no ``Z`` and no fraction but one of 3 or 6 digits; it holds no more than 6."""
+    def read(s: str) -> Any:
+        if tp is datetime.date:
+            if len(s) != 10:
+                raise ValueError(f"{s!r} is not a date, YYYY-MM-DD")
+            return tp.fromisoformat(s)
+        if s[-1:] in ("Z", "z"):
+            s = s[:-1] + "+00:00"
+        return tp.fromisoformat(re.sub(r"\.(\d+)", lambda m: "." + (m[1] + "00000")[:6], s))
+
+    return read
+
+
 def _element(where: str, tp: Any, f: _Field) -> None:
     """What the C contract holds for ``tp``, and the way back."""
     if typing.get_origin(tp) is Literal:
@@ -240,6 +256,8 @@ def _element(where: str, tp: Any, f: _Field) -> None:
 
         f.kind, f.unit, f.to_text = int, True, whole
         f.to_python = lambda ms: ms * _MS
+    elif tp in (datetime.datetime, datetime.date, datetime.time):
+        f.kind, f.to_python, f.to_text = str, _iso(tp), lambda v: v.isoformat()
     elif isinstance(tp, type) and issubclass(tp, pathlib.PurePath):
         f.kind, f.to_python, f.to_text = str, tp, str
     elif tp in (bool, int, float, str):
@@ -247,7 +265,7 @@ def _element(where: str, tp: Any, f: _Field) -> None:
     else:
         raise TypeError(
             f"{where}: a setting is bool, int, float, str, a Literal of texts, an Enum, "
-            f"a Path, a timedelta, a list of one of them or a dataclass, not {tp!r}")
+            f"a Path, a timedelta, a datetime, a date, a time, a list of one of them or a dataclass, not {tp!r}")
 
 
 def _hints(cls: type[Any]) -> dict[str, Any]:
@@ -511,15 +529,17 @@ def define(builder: Builder, cls: type[Any], *, under: str = "") -> Builder:
 
 
 def _back(cfg: Config, f: _Field, key: str, value: Any) -> Any:
-    """``value`` as the field's type; a duration that a timedelta does not
-    hold is the setting's error, as every other value that does not fit."""
+    """``value`` as the field's type; a duration that a timedelta does not hold
+    and a text that is no date are the setting's error, as every other value that
+    does not fit."""
     if f.to_python is None:
         return value
     try:
         return f.to_python(value)
-    except OverflowError:
+    except (OverflowError, ValueError) as e:
         place = cfg.where(key)
-        message = f"{key}: the duration is too long for a timedelta"
+        message = (f"{key}: the duration is too long for a timedelta"
+                   if isinstance(e, OverflowError) else f"{key}: {e}")
         raise Error(_CONVERT, "convert", key, place,
                     f"{place}: {message}" if place else message) from None
 

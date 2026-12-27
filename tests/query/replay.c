@@ -179,9 +179,15 @@ static int bind_relation(sqlite3* db, const q_view* v, long rel, size_t i, q_bud
     e.table = (e.kind == Q_E_SQLITE) ? dup_text(sel) : NULL;
     e.selector =
         (e.kind == Q_E_DOCUMENT && !nodes && sel != NULL) ? dup_text(sel) : NULL;
-    if (q_stage(db, &e, b, err, sizeof err) != 0) {
+    e.aliased = 1;
+    if (q_entry_expand(&e, err, sizeof err) != 0 ||
+        q_stage(db, &e, b, err, sizeof err) != 0) {
         return fail("cannot bind", err);
     }
+    while (e.files > 0u) {
+        free(e.file[--e.files]);
+    }
+    free(e.file);
     free(e.locator);
     free(e.table);
     free(e.selector);

@@ -15,6 +15,9 @@ extern const cf_codec cf_codec_ini;
 extern const cf_codec cf_codec_json;
 extern const cf_codec cf_codec_json5;
 #endif
+#if CF_WITH_JSONL
+extern const cf_codec cf_codec_jsonl;
+#endif
 #if CF_WITH_TOML
 extern const cf_codec cf_codec_toml;
 #endif

@@ -1181,6 +1181,47 @@ static void test_writeback_cbor_tags(void) {
 }
 #endif
 
+#if CF_WITH_MSGPACK || CF_WITH_BSON
+/* {"p": 1, "t": <a date>}: read as its text, and not saved over by one (D-326). */
+static void test_writeback_dates(void) {
+    static const char pack[] = "\x82\xa1p\x01\xa1t\xd6\xff\x6b\x30\xbc\x3e";
+    static const char bson[] = "\x17\0\0\0\x10p\0\1\0\0\0\x09t\0\0\0\0\0\0\0\0\0";
+    static const struct {
+        const char* path;
+        const char* bytes;
+        size_t      n;
+        const char* date;
+    } files[] = {{"cf_ov_date.msgpack", pack, sizeof pack - 1u, "2026-12-27T07:20:30Z"},
+                 {"cf_ov_date.bson", bson, sizeof bson, "1970-01-01T00:00:00Z"}};
+    cf_error      err = CF_ERROR_INIT;
+    cf_write_item edit;
+    cf_config*    c;
+    size_t        i;
+
+    set_int(&edit, "p", 2);
+    for (i = 0; i < sizeof files / sizeof files[0]; ++i) {
+        if (cf_codec_by_path(files[i].path) == NULL) {
+            continue;
+        }
+        put_bytes(files[i].path, files[i].bytes, files[i].n);
+        c = build(files[i].path, CF_TRUE, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 1, err.message);
+        if (c != NULL) {
+            check_text(cf_get_text(c, "t", ""), files[i].date, "the date is its text");
+            check(!cf_write(c, "user", &edit, 1, "t", &err) &&
+                      err.code == CF_E_CAPABILITY,
+                  "a save does not turn a date into a string");
+            has(err.message, "cannot write back a", "and says so");
+            check(memcmp(slurp(files[i].path), files[i].bytes, files[i].n) == 0,
+                  "the file is as it was");
+            cf_config_free(c);
+        }
+        cf_error_clear(&err);
+        (void)remove(files[i].path);
+    }
+}
+#endif
+
 static void test_override_encoding(void) {
     static const char          path[]  = "cf_ov_encoding.json";
     static const char          doc[]   = "{\"server\":{\"port\":9876}}\n";
@@ -1671,6 +1712,9 @@ int main(void) {
 #if CF_WITH_REAL
     test_writeback_cbor_nonfinite();
 #endif
+#endif
+#if CF_WITH_MSGPACK || CF_WITH_BSON
+    test_writeback_dates();
 #endif
 #if CF_WITH_MSGPACK && CF_WITH_REAL
     test_writeback_msgpack_nonfinite();

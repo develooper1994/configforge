@@ -1078,6 +1078,40 @@ class Loading(unittest.TestCase):
         self.assertEqual((e.exception.key, e.exception.name), ("wait", "convert"))
         self.assertIn("argv[1]: wait: the duration is too long", str(e.exception))
 
+    def test_dates_are_pythons_own(self):
+        utc = datetime.timezone.utc
+
+        @dataclasses.dataclass
+        class Job:
+            at: datetime.datetime = datetime.datetime(2026, 1, 1, tzinfo=utc)
+            day: datetime.date = datetime.date(2026, 1, 1)
+            hour: datetime.time = datetime.time(7, 30)
+            days: list[datetime.date] = dataclasses.field(default_factory=list)
+
+        s = cf.load(Job, app="app", argv=["app"])
+        self.assertEqual((s.at, s.day, s.hour), (Job.at, Job.day, Job.hour))
+        three = datetime.timezone(datetime.timedelta(hours=3))
+        for text, want in (("2026-12-27T10:20:30Z", datetime.datetime(2026, 12, 27, 10, 20, 30, 0, utc)),
+                           ("2026-12-27T10:20:30.5+03:00",
+                            datetime.datetime(2026, 12, 27, 10, 20, 30, 500000, three)),
+                           ("2026-12-27T10:20:30.123456789z",
+                            datetime.datetime(2026, 12, 27, 10, 20, 30, 123456, utc)),
+                           ("2026-12-27 10:20:30", datetime.datetime.fromisoformat("2026-12-27T10:20:30"))):
+            s = cf.load(Job, app="app", argv=["app", "--at=" + text])
+            self.assertEqual((s.at, s.at.tzinfo is None), (want, want.tzinfo is None))
+        s = cf.load(Job, app="app", argv=["app", "--day=2024-02-29", "--hour=23:59:59.25",
+                                          "--days=2026-01-02", "--days=2026-01-03"])
+        self.assertEqual((s.day, s.hour), (datetime.date(2024, 2, 29),
+                                           datetime.time(23, 59, 59, 250000)))
+        self.assertEqual(s.days, [datetime.date(2026, 1, 2), datetime.date(2026, 1, 3)])
+        for bad in ("--at=soon", "--day=2026-02-30", "--day=2026-12-27T10:00", "--day=20261227",
+                    "--hour=25:00"):
+            with self.assertRaises(cf.Error, msg=bad) as e:
+                cf.load(Job, app="app", argv=["app", bad])
+            self.assertEqual((e.exception.key, e.exception.name),
+                             (bad[2:].split("=")[0], "convert"))
+            self.assertIn("argv[1]", str(e.exception))
+
     def test_a_list_is_new_each_time(self):
         a, b = (cf.load(Whole, builder=of({"token": "t"})) for _ in range(2))
         a.hosts.append("z")

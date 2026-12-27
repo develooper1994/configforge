@@ -91,6 +91,15 @@ CF_NODISCARD cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char
                                   size_t nlen);
 #endif
 
+#if CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_ION || CF_WITH_PLIST
+/* A date as its text (D-326), and refused where the document is written back: from the
+   seconds since 1970 in UTC, or the `n` bytes at `t` that say it. */
+CF_NODISCARD cf_bool cfi_bin_datetime(cfi_bin* s, size_t start, cf_i64 seconds,
+                                      cf_u32 nanosecond, const char* name, size_t nlen);
+CF_NODISCARD cf_bool cfi_bin_date(cfi_bin* s, size_t start, const char* t, size_t n,
+                                  const char* name, size_t nlen);
+#endif
+
 /* The next byte, and the next `n`, at most 8, as a big-endian number: read past. */
 CF_NODISCARD cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c);
 CF_NODISCARD cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits);

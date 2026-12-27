@@ -130,6 +130,9 @@ int codec_read(const char* path, const char* as, codec_packing packing, cf_arena
 int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
                  const char** inner, const char** method);
 
+/* Whether codec_unpack finds the bytes compressed; says nothing (packed.c). */
+cf_bool codec_is_packed(const char* path, const cf_blob* blob);
+
 /* The method the output is packed with: `named` (--compress), else what the
    last extension of `out` names, said on stderr; NULL is none. 2 with the
    reason on stderr for a name no method of this program has (packed.c). */

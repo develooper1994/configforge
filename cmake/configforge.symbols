@@ -117,6 +117,10 @@ cf_config_free
 cf_config_ref
 cf_config_sizing
 cf_count
+cf_datetime_format
+cf_datetime_from_unix
+cf_datetime_parse
+cf_datetime_to_unix
 cf_def_init_sized
 cf_default_allocator
 cf_defs

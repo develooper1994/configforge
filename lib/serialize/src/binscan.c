@@ -191,6 +191,38 @@ cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
 }
 #endif
 
+#if CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_ION || CF_WITH_PLIST
+cf_bool cfi_bin_datetime(cfi_bin* s, size_t start, cf_i64 seconds, cf_u32 nanosecond,
+                         const char* name, size_t nlen) {
+    char        t[CF_DATETIME_TEXT_MAX];
+    cf_datetime d;
+    size_t      len;
+
+    if (!cf_datetime_from_unix(seconds, nanosecond, &d)) {
+        return cfi_bin_fail(s, start, CF_REASON_NUMBER_RANGE,
+                            "a date outside the years 0 to 9999");
+    }
+    len = cf_datetime_format(&d, t, sizeof t);
+    return cfi_bin_date(s, start, t, len, name, nlen);
+}
+
+cf_bool cfi_bin_date(cfi_bin* s, size_t start, const char* t, size_t n,
+                     const char* name, size_t nlen) {
+    cf_value v;
+
+    if (s->writeback != CF_FALSE) {
+        (void)cf_error_set(s->err, CF_E_CAPABILITY, NULL, s->name,
+                           "%s, byte %zu: cannot write back a %s date", s->name, start,
+                           s->format);
+        cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, start);
+        return CF_FALSE;
+    }
+    cf_value_text(&v, t, n);
+    return cfi_bin_emit(s, start, name, nlen, &v, CF_TRUE);
+}
+
+#endif
+
 cf_bool cfi_bin_marker(cfi_bin* s, size_t start, const char* what, char marker) {
     const unsigned char c     = (unsigned char)marker;
     const cf_bool       shown = ((c > 0x20u) && (c < 0x7Fu)) ? CF_TRUE : CF_FALSE;
