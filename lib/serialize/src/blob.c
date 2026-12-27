@@ -11,6 +11,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 #include "number_internal.h"
+#include "sink_internal.h"
 
 #include <stdarg.h>
 #include <string.h>
@@ -296,15 +297,7 @@ void cf_sink_init(cf_sink* s, char* buf, size_t cap) {
 }
 
 void cf_sink_write(cf_sink* s, const char* p, size_t n) {
-    if (s->buf != NULL) {
-        size_t i;
-        for (i = 0; i < n; ++i) {
-            if ((s->len + i + 1u) < s->cap) {
-                s->buf[s->len + i] = p[i];
-            }
-        }
-    }
-    s->len += n;
+    cfi_sink_put(s, p, n);
 }
 
 void cf_sink_putc(cf_sink* s, char c) {
@@ -312,6 +305,42 @@ void cf_sink_putc(cf_sink* s, char c) {
         s->buf[s->len] = c;
     }
     s->len += 1u;
+}
+
+void cfi_sink_value(cf_sink* out, const cf_value* v) {
+    if ((out->buf != NULL) && (out->len < out->cap) &&
+        ((out->cap - out->len) > (size_t)CF_VALUE_TEXT_MAX)) {
+        out->len += cf_value_to_text(v, &out->buf[out->len], CF_VALUE_TEXT_MAX);
+    } else {
+        char         tmp[CF_VALUE_TEXT_MAX];
+        const size_t len = cf_value_to_text(v, tmp, sizeof tmp);
+
+        cf_sink_write(out, tmp, len);
+    }
+}
+
+void cfi_sink_indent(cf_sink* out, size_t levels) {
+    static const char blanks[] = "                ";
+    size_t            left     = levels * 2u;
+
+    if ((out->buf != NULL) && (out->len < out->cap) &&
+        ((out->cap - out->len) > (left + 16u))) {
+        size_t at = out->len;
+
+        /* Sixteen at a time, the last of them past what is asked for. */
+        out->len += left;
+        while (at < out->len) {
+            (void)memcpy(&out->buf[at], blanks, 16u);
+            at += 16u;
+        }
+        return;
+    }
+    while (left != 0u) {
+        const size_t some = (left < 16u) ? left : 16u;
+
+        cf_sink_write(out, blanks, some);
+        left -= some;
+    }
 }
 
 void cf_sink_puts(cf_sink* s, const char* z) {
@@ -350,65 +379,96 @@ cf_bool cf_sink_overflowed(const cf_sink* s) {
     return ((s->buf != NULL) && ((s->len + 1u) > s->cap)) ? CF_TRUE : CF_FALSE;
 }
 
-/* What JSON escapes, as data (D-102): the quote and the backslash, the
-   five letters, and every other control character as backslash, u and
-   four digits. DEL and everything from 0x80 up goes as it is. */
-static size_t json_escape_byte(unsigned char c, char esc[6]) {
-    static const char hex[] = "0123456789abcdef";
+/* What JSON escapes, as data (D-102): the letter behind the backslash for each byte
+   below 0x60, or a dash for one that goes as it is, as DEL and everything from 0x60 up
+   does. A `u` has four digits behind it. */
+CF_INLINE char json_letter(char c) {
+    static const char   letters[] = "uuuuuuuubtnufruu"
+                                    "uuuuuuuuuuuuuuuu"
+                                    "--\"-------------"
+                                    "----------------"
+                                    "----------------"
+                                    "------------\\---";
+    const unsigned char at        = (unsigned char)c;
 
-    esc[0] = '\\';
-    switch (c) {
-    case '"':
-    case '\\':
-        esc[1] = (char)c;
-        break;
-    case '\b':
-        esc[1] = 'b';
-        break;
-    case '\f':
-        esc[1] = 'f';
-        break;
-    case '\n':
-        esc[1] = 'n';
-        break;
-    case '\r':
-        esc[1] = 'r';
-        break;
-    case '\t':
-        esc[1] = 't';
-        break;
-    default:
-        esc[1] = 'u';
-        esc[2] = '0';
-        esc[3] = '0';
-        esc[4] = hex[c >> 4];
-        esc[5] = hex[c & 0x0fu];
+    if (at < 0x60u) {
+        return letters[at];
+    }
+    return '-';
+}
+
+/* The bytes of one character, six at most: to[1] is written even where it is one. */
+CF_INLINE size_t json_byte(char* to, char c) {
+    static const char hex[]  = "0123456789abcdef";
+    const char        letter = json_letter(c);
+
+    to[0] = c;
+    if (letter != '-') {
+        to[0] = '\\';
+    }
+    to[1] = letter;
+    if (letter == 'u') {
+        to[2] = '0';
+        to[3] = '0';
+        to[4] = hex[(unsigned char)c >> 4];
+        to[5] = hex[(unsigned char)c & 0x0fu];
         return 6u;
     }
-    return 2u;
+    return (letter == '-') ? 1u : 2u;
+}
+
+/* Behind an escape so many bytes are written one by one before the next scan: where
+   escapes stand close, the scan's start would cost more. */
+#define JSON_CLOSE 3u
+
+/* A string of n bytes at `to`, where six for each and the quotes have room. */
+static size_t json_string_at(char* to, const char* p, size_t n) {
+    size_t i    = 0u;
+    size_t o    = 1u;
+    size_t left = 0u;
+
+    to[0] = '"';
+    while (i < n) {
+        if (left == 0u) {
+            const size_t k = cf_text_plain(&p[i], n - i, '"');
+
+            cfi_sink_copy(&to[o], &p[i], k);
+            i += k;
+            o += k;
+            left = JSON_CLOSE;
+        } else {
+            const size_t len = json_byte(&to[o], p[i]);
+
+            o += len;
+            ++i;
+            left = (len == 1u) ? (left - 1u) : JSON_CLOSE;
+        }
+    }
+    to[o] = '"';
+    return o + 1u;
 }
 
 void cf_sink_json_string(cf_sink* out, const char* p, size_t n) {
-    size_t i;
-    size_t first = 0;
+    size_t i     = 0u;
+    size_t first = 0u;
 
+    if ((out->buf != NULL) && (out->len < out->cap) &&
+        (((out->cap - out->len) / 6u) > (n + 1u))) {
+        out->len += json_string_at(&out->buf[out->len], p, n);
+        return;
+    }
     cf_sink_putc(out, '"');
-    for (i = 0; i < n; ++i) {
-        unsigned char c = (unsigned char)p[i];
+    while (i < n) {
+        i += cf_text_plain(&p[i], n - i, '"');
+        if ((i < n) && ((unsigned char)p[i] != 0x7Fu)) {
+            char         esc[6];
+            const size_t len = json_byte(esc, p[i]);
 
-        /* A control byte (this takes in \b, \f, \n, \r and \t), a quote or
-           a backslash. */
-        if ((c < 0x20u) || (c == 0x22u) || (c == 0x5cu)) {
-            char   esc[6];
-            size_t len;
-
-            if (i > first) {
-                cf_sink_write(out, &p[first], i - first);
-            }
-            len = json_escape_byte(c, esc);
+            cf_sink_write(out, &p[first], i - first);
             cf_sink_write(out, esc, len);
             first = i + 1u;
         }
+        ++i;
     }
     if (n > first) {
         cf_sink_write(out, &p[first], n - first);
@@ -417,9 +477,6 @@ void cf_sink_json_string(cf_sink* out, const char* p, size_t n) {
 }
 
 void cf_sink_json_value(cf_sink* out, const cf_value* v) {
-    char   tmp[CF_VALUE_TEXT_MAX];
-    size_t len;
-
     switch (v->type) {
     case CF_TYPE_TEXT:
         cf_sink_json_string(out, v->u.t.p, v->u.t.n);
@@ -432,11 +489,13 @@ void cf_sink_json_value(cf_sink* out, const cf_value* v) {
         break;
     case CF_TYPE_INT:
     case CF_TYPE_REAL:
-        len = cf_value_to_text(v, tmp, sizeof tmp);
         if (cfi_value_nonfinite(v)) {
+            char         tmp[CF_VALUE_TEXT_MAX];
+            const size_t len = cf_value_to_text(v, tmp, sizeof tmp);
+
             cf_sink_json_string(out, tmp, len); /* JSON has no number for it */
         } else {
-            cf_sink_write(out, tmp, len);
+            cfi_sink_value(out, v);
         }
         break;
     }

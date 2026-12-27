@@ -24,6 +24,7 @@
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 #include "xml_internal.h"
+#include "sink_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -193,7 +194,7 @@ static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
         case '$': /* "${" is written "$${": one '$' more, before it */
             if (refs && i + 1u < n && p[i + 1u] == '{') {
                 cf_sink_write(out, p + from, i - from);
-                cf_sink_putc(out, '$');
+                cfi_sink_putc(out, '$');
                 from = i;
             }
             as = NULL;
@@ -213,11 +214,11 @@ static void xe_escape(cf_sink* out, const char* p, size_t n, cf_bool attr,
 
 static void xe_attribute(cf_sink* out, const char* name, size_t n, const char* p,
                          size_t len, cf_bool refs) {
-    cf_sink_putc(out, ' ');
-    cf_sink_write(out, name, n);
+    cfi_sink_putc(out, ' ');
+    cfi_sink_put(out, name, n);
     cf_sink_puts(out, "=\"");
     xe_escape(out, p, len, CF_TRUE, refs);
-    cf_sink_putc(out, '"');
+    cfi_sink_putc(out, '"');
 }
 
 /* The attribute put at the mark, what follows it moved up. A buffer too short
@@ -310,17 +311,18 @@ static void xe_add(xml_enc* e, const char* name, size_t n, const char* p, size_t
 /* A new line at the indentation of an element with `level` above it. */
 static void xe_line(xml_enc* e, unsigned level) {
     if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
-        cf_sink_putc(e->out, '\n');
-        for (; level > 0u; --level) {
-            cf_sink_puts(e->out, "  ");
-        }
+        cfi_sink_putc(e->out, '\n');
+        cfi_sink_indent(e->out, level);
     }
 }
 
-static void xe_tag(xml_enc* e, const char* open, const char* name, size_t n) {
-    cf_sink_puts(e->out, open);
-    cf_sink_write(e->out, name, n);
-    cf_sink_putc(e->out, '>');
+static void xe_tag(xml_enc* e, cf_bool end, const char* name, size_t n) {
+    cfi_sink_putc(e->out, '<');
+    if (end) {
+        cfi_sink_putc(e->out, '/');
+    }
+    cfi_sink_put(e->out, name, n);
+    cfi_sink_putc(e->out, '>');
 }
 
 /* A frame, with a name of its own where `name` is not NULL. */
@@ -407,7 +409,7 @@ static cf_bool xe_table(void* ctx, const char* name, size_t n) {
         e->is[top + 1u] |= XE_ASKS;
     }
     xe_line(e, e->level);
-    xe_tag(e, "<", name, n);
+    xe_tag(e, CF_FALSE, name, n);
     ++e->level;
     return CF_TRUE;
 }
@@ -461,7 +463,7 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     } else {
         len = cf_value_to_text(v, tmp, sizeof tmp);
     }
-    if (!xe_chars(p, len)) {
+    if ((p != tmp) && !xe_chars(p, len)) {
         return CF_FALSE;
     }
 
@@ -506,9 +508,13 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         return CF_FALSE;
     }
     xe_line(e, e->level);
-    xe_tag(e, "<", name, n);
-    xe_escape(e->out, p, len, CF_FALSE, refs);
-    xe_tag(e, "</", name, n);
+    xe_tag(e, CF_FALSE, name, n);
+    if (p == tmp) {
+        cf_sink_write(e->out, p, len); /* a number or a boolean */
+    } else {
+        xe_escape(e->out, p, len, CF_FALSE, refs);
+    }
+    xe_tag(e, CF_TRUE, name, n);
     e->is[top] |= XE_HOLDS;
     xe_count(e, top);
     return CF_TRUE;
@@ -555,11 +561,11 @@ static cf_bool xe_end(void* ctx) {
     } else {
         /* declarations alone, which have no text to give, or an empty document */
     }
-    xe_tag(e, "</", name, n);
+    xe_tag(e, CF_TRUE, name, n);
     if (top != 0u) {
         xe_count(e, top - 1u);
     } else if ((e->head.flags & CF_ENCODE_COMPACT) == 0u) {
-        cf_sink_putc(e->out, '\n');
+        cfi_sink_putc(e->out, '\n');
     } else {
         /* every other case needs nothing */
     }

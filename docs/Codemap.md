@@ -2871,21 +2871,22 @@
 - cf_ref_get 62-80
 - cf_cmp_bytes 94-130
 - cf_cmp_ascii_ci 132-147
-- cf_u64_to_text 153-196
-- cf_i64_to_text 198-221
-- struct cf_fmt_out 230-234
-- cf_put 236-241
-- cf_puts_n 244-251
-- cf_put_hex 253-267
-- cf_vformat 269-381
-- cf_vfmt 383-390
-- cf_fmt 392-405
-- cf_fmt_append 407-429
-- fmt_control 433-446
-- fmt_put_shown 449-464
-- cfi_fmt_shown 466-494
-- cfi_text_plain 496-503
-- cf_port_description 509-519
+- u64_digits 155-177
+- cf_u64_to_text 179-216
+- cf_i64_to_text 218-241
+- struct cf_fmt_out 250-254
+- cf_put 256-261
+- cf_puts_n 264-271
+- cf_put_hex 273-287
+- cf_vformat 289-401
+- cf_vfmt 403-410
+- cf_fmt 412-425
+- cf_fmt_append 427-449
+- fmt_control 453-466
+- fmt_put_shown 469-484
+- cfi_fmt_shown 486-514
+- cfi_text_plain 516-523
+- cf_port_description 529-539
 `lib/serialize/include/configforge/cf_docedit.h`
 - #define CONFIGFORGE_CF_DOCEDIT_H 29
 - enum cf_doc_op 43-51
@@ -2913,32 +2914,32 @@
 - struct cf_feed 61-66
 - struct cf_feed_memory 70-74
 - struct cf_sink 129-133
-- #define CF_SINK_TEXT_LENT 189
-- struct cf_doc_sink 195-248
-- typedef cfi_toml_observer 255
-- typedef cfi_toml_position_fn 256
-- struct cf_codec 409-448
-- #define CF_ENCODER_STATE_MAX 454
-- struct cf_encoder_head 462-464
-- #define CFI_ENCODE_TEXT_WRITEBACK 467
-- #define CFI_ENCODE_LONG_KEYS 470
-- #define CFI_TEXTUAL_NUMBER 475
-- struct cfi_window 566-582
-- typedef cfi_compose_leaf_fn 634
-- struct cf_tlv_tag_more 765-769
-- #define CF_TLV_TAG_MORE_INIT 772
-- struct cf_tlv_tag 778-797
-- struct cf_tlv_layout 802-822
-- #define CF_TLV_LAYOUT_INIT 824
-- #define cf_tlv_codec 843
-- struct cf_codec_schema 885-896
-- #define CF_CODEC_SCHEMA_INIT 898
-- #define cf_schema_codec 915
-- struct cf_compose 919-928
-- #define CF_COMPOSE_INIT 930
-- #define cf_codec_compose 942
-- enum cf_detect_how 961-967
-- struct cf_detect 972-976
+- #define CF_SINK_TEXT_LENT 190
+- struct cf_doc_sink 196-249
+- typedef cfi_toml_observer 256
+- typedef cfi_toml_position_fn 257
+- struct cf_codec 410-449
+- #define CF_ENCODER_STATE_MAX 455
+- struct cf_encoder_head 463-465
+- #define CFI_ENCODE_TEXT_WRITEBACK 468
+- #define CFI_ENCODE_LONG_KEYS 471
+- #define CFI_TEXTUAL_NUMBER 476
+- struct cfi_window 572-588
+- typedef cfi_compose_leaf_fn 640
+- struct cf_tlv_tag_more 771-775
+- #define CF_TLV_TAG_MORE_INIT 778
+- struct cf_tlv_tag 784-803
+- struct cf_tlv_layout 808-828
+- #define CF_TLV_LAYOUT_INIT 830
+- #define cf_tlv_codec 849
+- struct cf_codec_schema 891-902
+- #define CF_CODEC_SCHEMA_INIT 904
+- #define cf_schema_codec 921
+- struct cf_compose 925-934
+- #define CF_COMPOSE_INIT 936
+- #define cf_codec_compose 948
+- enum cf_detect_how 967-973
+- struct cf_detect 978-982
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -3057,39 +3058,43 @@
 - struct cfi_seen_at 116-119
 - struct cfi_seen 121-128
 `lib/serialize/src/blob.c`
-- cf_blob_mem 22-29
-- feed_mem_read 35-46
-- cf_feed_mem 48-59
-- feed_file_read 62-77
-- feed_file_read 79-86
-- cf_feed_file 89-97
-- cfi_feed_open 100-109
-- cfi_feed_close 111-114
-- cfi_feed_open 116-120
-- cfi_feed_close 123-125
-- cf_blob_skip_bom 128-134
-- cf_text_is_utf8 136-138
-- cf_blob_arena 140-145
-- cf_blob_arena_done 149-153
-- cfi_blob_rest 171-244
-- cf_blob_file 246-269
-- cfi_blob_rest 273-277
-- cf_blob_file 279-284
-- cf_sink_init 292-296
-- cf_sink_write 298-308
-- cf_sink_putc 310-315
-- cf_sink_puts 317-321
-- cf_sink_fmt 323-341
-- cf_sink_terminate 343-347
-- cf_sink_overflowed 349-351
-- json_escape_byte 356-389
-- cf_sink_json_string 391-417
-- cf_sink_json_value 419-443
-- literal_digits 448-469
-- literal_pass 472-509
-- cfi_sink_literal 511-514
-- cfi_sink_text_refs 517-530
-- cf_loc_text 540-569
+- cf_blob_mem 23-30
+- feed_mem_read 36-47
+- cf_feed_mem 49-60
+- feed_file_read 63-78
+- feed_file_read 80-87
+- cf_feed_file 90-98
+- cfi_feed_open 101-110
+- cfi_feed_close 112-115
+- cfi_feed_open 117-121
+- cfi_feed_close 124-126
+- cf_blob_skip_bom 129-135
+- cf_text_is_utf8 137-139
+- cf_blob_arena 141-146
+- cf_blob_arena_done 150-154
+- cfi_blob_rest 172-245
+- cf_blob_file 247-270
+- cfi_blob_rest 274-278
+- cf_blob_file 280-285
+- cf_sink_init 293-297
+- cf_sink_write 299-301
+- cf_sink_putc 303-308
+- cfi_sink_value 310-320
+- cfi_sink_indent 322-344
+- cf_sink_puts 346-350
+- cf_sink_fmt 352-370
+- cf_sink_terminate 372-376
+- cf_sink_overflowed 378-380
+- json_letter 385-398
+- json_byte 401-418
+- json_string_at 425-449
+- cf_sink_json_string 451-477
+- cf_sink_json_value 479-502
+- literal_digits 507-528
+- literal_pass 531-568
+- cfi_sink_literal 570-573
+- cfi_sink_text_refs 576-589
+- cf_loc_text 599-628
 `lib/serialize/src/bplist.c`
 - struct bp_level 43-48
 - struct bp_scan 50-62
@@ -3360,15 +3365,15 @@
 - tsv_decode 496-498
 - csv_decode_stream 502-520
 `lib/serialize/src/csv_emit.c`
-- csv_form 28-56
-- csv_put_text 58-87
-- csv_enc_table 89-104
-- csv_enc_array 106-119
-- csv_enc_scalar 121-157
-- csv_enc_end 159-175
-- csv_begin 177-193
-- cfi_csv_encoder 195-197
-- cfi_tsv_encoder 199-201
+- csv_form 29-57
+- csv_put_text 59-88
+- csv_enc_table 90-105
+- csv_enc_array 107-120
+- csv_enc_scalar 122-155
+- csv_enc_end 157-173
+- csv_begin 175-191
+- cfi_csv_encoder 193-195
+- cfi_tsv_encoder 197-199
 `lib/serialize/src/csv_internal.h`
 - enum csv_at 19-27
 - struct csv_enc 29-36
@@ -3766,23 +3771,23 @@
 - ie_name_ok 253-274
 - cfi_ini_edit 276-316
 `lib/serialize/src/ini_emit.c`
-- ini_blank 33-35
-- ini_name_bytes 39-52
-- cfi_ini_key_ok 56-71
-- cfi_ini_segment_ok 74-76
-- ini_enc_push 78-94
-- ini_compact 96-98
-- ini_enc_header 102-115
-- ini_enc_table 120-126
-- ini_enc_array 131-145
-- ini_text_form 155-172
-- ini_text_form_long 175-201
-- ini_name_eq 205-233
-- ini_put_value 235-251
-- cfi_ini_put_value 253-256
-- ini_enc_scalar 258-295
-- ini_enc_end 297-309
-- cfi_ini_encoder 311-328
+- ini_blank 34-36
+- ini_name_bytes 40-53
+- cfi_ini_key_ok 57-72
+- cfi_ini_segment_ok 75-77
+- ini_enc_push 79-95
+- ini_compact 97-99
+- ini_enc_header 103-116
+- ini_enc_table 121-127
+- ini_enc_array 132-146
+- ini_text_form 156-173
+- ini_text_form_long 176-202
+- ini_name_eq 206-215
+- ini_put_value 217-231
+- cfi_ini_put_value 233-236
+- ini_enc_scalar 238-275
+- ini_enc_end 277-289
+- cfi_ini_encoder 291-308
 `lib/serialize/src/ini_internal.h`
 - struct ini_enc 21-35
 - typedef ini_enc_fits 38
@@ -3903,17 +3908,17 @@
 - je_add_after 313-340
 - cfi_json_edit 342-384
 `lib/serialize/src/json_emit.c`
-- js_indent 27-36
+- js_indent 28-36
 - js_sep 38-46
 - js_name 48-53
 - js_enc_open 55-75
 - js_enc_table 77-87
 - js_enc_array 89-91
 - js5_native_number 94-103
-- cfi_json_put_value 105-125
-- js_enc_scalar 127-152
-- js_enc_end 154-173
-- cfi_json_encoder 175-192
+- cfi_json_put_value 105-121
+- js_enc_scalar 123-148
+- js_enc_end 150-169
+- cfi_json_encoder 171-188
 `lib/serialize/src/json_internal.h`
 - struct js_enc 17-26
 - typedef js_enc_fits 29
@@ -4221,6 +4226,10 @@
 - cf_schema_codec_sized 208-259
 `lib/serialize/src/schema_internal.h`
 - struct cfi_schema_order 75-78
+`lib/serialize/src/sink_internal.h`
+- cfi_sink_copy 16-46
+- cfi_sink_put 49-56
+- cfi_sink_putc 59-64
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51
@@ -4591,21 +4600,21 @@
 - te_add 529-574
 - cfi_toml_edit 576-611
 `lib/serialize/src/toml_emit.c`
-- toml_quote 48-63
-- toml_name_ok 67-69
-- cfi_toml_put_name 72-83
-- toml_enc_dotted 88-98
-- toml_compact 100-102
-- toml_key_fits 107-119
-- toml_enc_lead 124-158
-- toml_enc_open_inline 160-175
-- toml_enc_table 177-207
-- toml_enc_array 209-211
-- toml_radix 216-242
-- cfi_toml_put_value 244-260
-- toml_enc_scalar 262-310
-- toml_enc_end 312-333
-- cfi_toml_encoder 335-350
+- toml_quote 49-71
+- toml_name_ok 75-77
+- cfi_toml_put_name 80-91
+- toml_enc_dotted 96-106
+- toml_compact 108-110
+- toml_key_fits 115-127
+- toml_enc_lead 132-166
+- toml_enc_open_inline 168-183
+- toml_enc_table 185-215
+- toml_enc_array 217-219
+- toml_radix 224-250
+- cfi_toml_put_value 252-272
+- toml_enc_scalar 274-322
+- toml_enc_end 324-345
+- cfi_toml_encoder 347-362
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 23-36
 - typedef toml_enc_fits 39
@@ -4826,32 +4835,32 @@
 - xml_decode 2346-2350
 - cfi_xml_name_ok 2355-2358
 `lib/serialize/src/xml_emit.c`
-- xe_blank 47-49
-- xe_trimmed 51-53
-- xe_chars 56-81
-- xe_name 85-106
-- xe_owner 111-114
-- xe_declared 117-129
-- xe_known 132-137
-- xe_settled 141-149
-- cfi_xml_declares 151-156
-- xe_escape 160-212
-- xe_attribute 214-221
-- xe_insert 225-252
-- xe_turn 254-263
-- xe_settle 267-282
-- xe_add 287-308
-- xe_line 311-318
-- xe_tag 320-324
-- xe_push 327-335
-- xe_room 338-341
-- xe_declare 345-377
-- xe_table 380-413
-- xe_array 415-431
-- xe_count 434-438
-- xe_scalar 440-515
-- xe_end 517-567
-- cfi_xml_encoder 569-586
+- xe_blank 48-50
+- xe_trimmed 52-54
+- xe_chars 57-82
+- xe_name 86-107
+- xe_owner 112-115
+- xe_declared 118-130
+- xe_known 133-138
+- xe_settled 142-150
+- cfi_xml_declares 152-157
+- xe_escape 161-213
+- xe_attribute 215-222
+- xe_insert 226-253
+- xe_turn 255-264
+- xe_settle 268-283
+- xe_add 288-309
+- xe_line 312-317
+- xe_tag 319-326
+- xe_push 329-337
+- xe_room 340-343
+- xe_declare 347-379
+- xe_table 382-415
+- xe_array 417-433
+- xe_count 436-440
+- xe_scalar 442-521
+- xe_end 523-573
+- cfi_xml_encoder 575-592
 `lib/serialize/src/xml_internal.h`
 - struct xml_enc 23-42
 - typedef xml_enc_fits 45
@@ -4949,20 +4958,20 @@
 - ye_tag_of 675-681
 - cfi_yaml_edit 683-759
 `lib/serialize/src/yaml_emit.c`
-- yaml_quote 40-67
-- yaml_reserved 71-82
-- cfi_yaml_put_key 85-102
-- yaml_compact 104-106
-- yaml_lead_flow 112-126
-- yaml_lead 131-153
-- yaml_enc_open 155-171
-- yaml_enc_table 173-175
-- yaml_enc_array 177-179
-- yaml_write_plain 184-205
-- cfi_yaml_put_value 208-233
-- yaml_enc_scalar 235-270
-- yaml_enc_end 272-300
-- cfi_yaml_encoder 302-317
+- yaml_quote 41-100
+- yaml_reserved 104-115
+- cfi_yaml_put_key 118-135
+- yaml_compact 137-139
+- yaml_lead_flow 145-159
+- yaml_lead 164-184
+- yaml_enc_open 186-202
+- yaml_enc_table 204-206
+- yaml_enc_array 208-210
+- yaml_write_plain 215-236
+- cfi_yaml_put_value 239-263
+- yaml_enc_scalar 265-300
+- yaml_enc_end 302-330
+- cfi_yaml_encoder 332-347
 `lib/serialize/src/yaml_internal.h`
 - struct yaml_enc 24-30
 - typedef yaml_enc_fits 33

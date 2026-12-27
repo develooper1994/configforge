@@ -10,6 +10,7 @@
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 #include "json_internal.h"
+#include "sink_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -25,19 +26,18 @@
    bracket has been accounted for, which is why there is one function
    and not two. */
 static void js_indent(js_enc* e) {
-    int i;
     if ((e->head.flags & CF_ENCODE_COMPACT) != 0u) {
         return;
     }
-    cf_sink_putc(e->out, '\n');
-    for (i = 0; i <= e->depth; ++i) {
-        cf_sink_puts(e->out, "  ");
+    cfi_sink_putc(e->out, '\n');
+    if (e->depth >= 0) {
+        cfi_sink_indent(e->out, (size_t)e->depth + 1u);
     }
 }
 
 static void js_sep(js_enc* e) {
     if (e->depth >= 0 && e->depth <= JS_MAX_DEPTH && e->need_comma[e->depth]) {
-        cf_sink_putc(e->out, ',');
+        cfi_sink_putc(e->out, ',');
     }
     js_indent(e);
     if (e->depth >= 0 && e->depth <= JS_MAX_DEPTH) {
@@ -67,7 +67,7 @@ static cf_bool js_enc_open(js_enc* e, const char* name, size_t n, char brace) {
         js_sep(e);
     }
     js_name(e, name, n);
-    cf_sink_putc(e->out, brace);
+    cfi_sink_putc(e->out, brace);
     e->depth             = level;
     e->need_comma[level] = 0;
     e->brace[level]      = brace;
@@ -80,7 +80,7 @@ static cf_bool js_enc_table(void* ctx, const char* name, size_t n) {
         e->depth         = 0;
         e->need_comma[0] = 0;
         e->brace[0]      = '{';
-        cf_sink_putc(e->out, '{');
+        cfi_sink_putc(e->out, '{');
         return CF_TRUE;
     }
     return js_enc_open(e, name, n, '{');
@@ -103,9 +103,6 @@ static cf_bool js5_native_number(const char* p, size_t n) {
 }
 
 void cfi_json_put_value(cf_sink* out, const cf_value* v) {
-    char   tmp[CF_VALUE_TEXT_MAX];
-    size_t len;
-
     switch (v->type) {
     case CF_TYPE_TEXT:
         cf_sink_json_string(out, v->u.t.p, v->u.t.n);
@@ -118,8 +115,7 @@ void cfi_json_put_value(cf_sink* out, const cf_value* v) {
         break;
     case CF_TYPE_INT:
     case CF_TYPE_REAL:
-        len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(out, tmp, len);
+        cfi_sink_value(out, v);
         break;
     }
 }
@@ -165,9 +161,9 @@ static cf_bool js_enc_end(void* ctx) {
     if (had_any) {
         js_indent(e);
     }
-    cf_sink_putc(e->out, (open_brace == '[') ? ']' : '}');
+    cfi_sink_putc(e->out, (open_brace == '[') ? ']' : '}');
     if (e->depth < 0 && (e->head.flags & CF_ENCODE_COMPACT) == 0u) {
-        cf_sink_putc(e->out, '\n');
+        cfi_sink_putc(e->out, '\n');
     }
     return CF_TRUE;
 }

@@ -12,6 +12,7 @@
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 #include "ini_internal.h"
+#include "sink_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -203,33 +204,14 @@ static int ini_text_form_long(const char* p, size_t n) {
 #endif /* CF_LIBC_MEMCHR_AVAILABLE */
 
 static void ini_name_eq(cf_sink* out, const char* name, size_t n, cf_bool compact) {
-    size_t m = compact ? 1u : 3u;
-    if (out->buf != NULL && out->len < out->cap) {
-        size_t left = out->cap - out->len;
-        if (n < left && m < left - n) {
-            char*  dst = out->buf + out->len;
-            size_t i;
-            /* Direct encoder callers can supply a key inside the output
-               buffer. Match cf_sink_write's forward order in that case. */
-            for (i = 0; i < n; ++i) {
-                dst[i] = name[i];
-            }
-            /* The separator byte by byte, not copied from one of two
-               literals: Infer took the longer one's length with the
-               shorter one's size (full run 50028546780). */
-            if (compact) {
-                dst[n] = '=';
-            } else {
-                dst[n]      = ' ';
-                dst[n + 1u] = '=';
-                dst[n + 2u] = ' ';
-            }
-            out->len += n + m;
-            return;
-        }
+    cfi_sink_put(out, name, n);
+    if (!compact) {
+        cfi_sink_putc(out, ' ');
     }
-    cf_sink_write(out, name, n);
-    cf_sink_puts(out, compact ? "=" : " = ");
+    cfi_sink_putc(out, '=');
+    if (!compact) {
+        cfi_sink_putc(out, ' ');
+    }
 }
 
 static void ini_put_value(cf_sink* out, const cf_value* v, int form) {
@@ -237,16 +219,14 @@ static void ini_put_value(cf_sink* out, const cf_value* v, int form) {
         /* The quotes are the only escape INI has, and what is between
            them is written as it is. */
         if (form) {
-            cf_sink_putc(out, '"');
+            cfi_sink_putc(out, '"');
         }
         cf_sink_write(out, v->u.t.p, v->u.t.n);
         if (form) {
-            cf_sink_putc(out, '"');
+            cfi_sink_putc(out, '"');
         }
     } else {
-        char   tmp[CF_VALUE_TEXT_MAX];
-        size_t len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(out, tmp, len);
+        cfi_sink_value(out, v);
     }
 }
 
@@ -290,7 +270,7 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
     }
 
     ini_put_value(e->out, v, form);
-    cf_sink_putc(e->out, '\n');
+    cfi_sink_putc(e->out, '\n');
     return CF_TRUE;
 }
 

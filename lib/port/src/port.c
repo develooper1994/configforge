@@ -150,48 +150,68 @@ int cf_cmp_ascii_ci(const char* a, size_t alen, const char* b, size_t blen) {
  * Integers
  * ------------------------------------------------------------------ */
 
+/* How many digits v has: sums and no branches where it is of 32 bits, for a list of
+   numbers of any lengths is what a processor cannot foresee. */
+static size_t u64_digits(cf_u64 v) {
+    size_t n    = 1u;
+    cf_u64 left = v;
+    cf_u32 low;
+
+    while (left > (cf_u64)0xFFFFFFFFu) {
+        left = left / (cf_u64)10000;
+        n += 4u;
+    }
+    low = (cf_u32)left;
+    n += (low >= 10u) ? 1u : 0u;
+    n += (low >= 100u) ? 1u : 0u;
+    n += (low >= 1000u) ? 1u : 0u;
+    n += (low >= 10000u) ? 1u : 0u;
+    if (low >= 100000u) {
+        n += 1u;
+        n += (low >= 1000000u) ? 1u : 0u;
+        n += (low >= 10000000u) ? 1u : 0u;
+        n += (low >= 100000000u) ? 1u : 0u;
+        n += (low >= 1000000000u) ? 1u : 0u;
+    }
+    return n;
+}
+
 size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap) {
-    char   tmp[CF_I64_DIGITS];
-    size_t at = sizeof tmp;
     cf_u32 low;
     size_t n;
+    size_t at;
 
     if ((buf == NULL) || (cap == 0u)) {
         return 0;
     }
-    if ((v < 10u) && (cap > 1u)) { /* an index, a column */
-        buf[0] = (char)('0' + (int)v);
-        buf[1] = '\0';
-        return 1;
+    n = u64_digits(v);
+    if (n >= cap) {
+        buf[0] = '\0';
+        return 0;
     }
-    /* Two digits a division, and none wider than what is left needs. */
+    /* Two digits a division from the last on, and none wider than what is left
+       needs. */
+    at      = n;
+    buf[at] = '\0';
     while (v > (cf_u64)0xFFFFFFFFu) {
         low       = (cf_u32)(v % (cf_u64)100);
         v         = v / (cf_u64)100;
-        tmp[--at] = (char)('0' + (int)(low % 10u));
-        tmp[--at] = (char)('0' + (int)(low / 10u));
+        buf[--at] = (char)('0' + (int)(low % 10u));
+        buf[--at] = (char)('0' + (int)(low / 10u));
     }
     low = (cf_u32)v;
     while (low >= 100u) {
         const cf_u32 pair = low % 100u;
 
         low       = low / 100u;
-        tmp[--at] = (char)('0' + (int)(pair % 10u));
-        tmp[--at] = (char)('0' + (int)(pair / 10u));
+        buf[--at] = (char)('0' + (int)(pair % 10u));
+        buf[--at] = (char)('0' + (int)(pair / 10u));
     }
     if (low >= 10u) {
-        tmp[--at] = (char)('0' + (int)(low % 10u));
+        buf[--at] = (char)('0' + (int)(low % 10u));
         low       = low / 10u;
     }
-    tmp[--at] = (char)('0' + (int)low);
-    n         = sizeof tmp - at;
-
-    if ((n + 1u) > cap) {
-        buf[0] = '\0';
-        return 0;
-    }
-    (void)memcpy(buf, &tmp[at], n);
-    buf[n] = '\0';
+    buf[--at] = (char)('0' + (int)low);
     return n;
 }
 

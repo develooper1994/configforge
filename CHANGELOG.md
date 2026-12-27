@@ -3,6 +3,13 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## Unreleased
+
+### Changed
+
+- The writers of every text format copy runs of bytes, not a byte at a time, and find what they escape with the readers' scans: texts are written 14 to 16 times as fast as JSON and 60 to 75 times as YAML and TOML, records 2.9, 7 and 8 times, numbers 1.1 to 1.5 times; the bytes written are the same (P-20)
+- `cf_sink_write` takes bytes that lie in the sink's own buffer: they are read before they are written
+
 ## 2.11.0 — 2026-12-27
 
 ### Added

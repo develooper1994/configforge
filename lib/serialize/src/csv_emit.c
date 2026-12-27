@@ -15,6 +15,7 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
+#include "sink_internal.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -68,21 +69,21 @@ static cf_bool csv_put_text(csv_enc* e, const char* p, size_t n, cf_bool first) 
         cf_sink_write(e->out, p, n);
         return CF_TRUE;
     }
-    cf_sink_putc(e->out, '"');
+    cfi_sink_putc(e->out, '"');
     if (form == 2) {
         const char* const end = p + n;
         const char*       q   = (const char*)memchr(p, '"', n);
 
         while (q != NULL) {
             cf_sink_write(e->out, p, (size_t)(q - p) + 1u);
-            cf_sink_putc(e->out, '"');
+            cfi_sink_putc(e->out, '"');
             p = q + 1;
             q = (const char*)memchr(p, '"', (size_t)(end - p));
         }
         n = (size_t)(end - p);
     }
     cf_sink_write(e->out, p, n);
-    cf_sink_putc(e->out, '"');
+    cfi_sink_putc(e->out, '"');
     return CF_TRUE;
 }
 
@@ -131,7 +132,7 @@ static cf_bool csv_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
             return CF_FALSE;
         }
         if (e->cols != 0u) {
-            cf_sink_putc(e->out, e->sep);
+            cfi_sink_putc(e->out, e->sep);
         }
         ++e->cols;
         return csv_put_text(e, v->u.t.p, v->u.t.n,
@@ -141,17 +142,14 @@ static cf_bool csv_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
         return CF_FALSE;
     }
     if (e->col != 0u) {
-        cf_sink_putc(e->out, e->sep);
+        cfi_sink_putc(e->out, e->sep);
     }
     ++e->col;
     if (v->type == CF_TYPE_TEXT) {
         return csv_put_text(e, v->u.t.p, v->u.t.n, CF_FALSE);
     }
     if (v->type != CF_TYPE_NULL) {
-        char         tmp[CF_VALUE_TEXT_MAX];
-        const size_t len = cf_value_to_text(v, tmp, sizeof tmp);
-
-        cf_sink_write(e->out, tmp, len);
+        cfi_sink_value(e->out, v);
     }
     return CF_TRUE;
 }
