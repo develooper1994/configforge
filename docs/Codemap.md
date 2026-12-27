@@ -5604,31 +5604,31 @@
 - sq_text 177-191
 - sq_begin 197-221
 - sq_table 223-227
-- sq_commit 229-243
-- sq_row 245-257
-- sq_data_row 259-270
-- sq_comma 272-274
-- sq_data_end 276-278
-- sq_null 280-282
-- sq_rows_end 284-293
-- sq_starts 296-312
-- sq_table_ok 314-335
-- struct sq_path 342-346
-- sq_enter 349-376
-- sq_next 380-401
-- sq_nan 404-411
-- sq_is_nan 413-415
-- sq_is_nan 417-420
-- sq_type 423-440
-- sq_probe 444-455
-- sq_near_middle 460-502
-- sq_exact 506-538
-- sq_real 543-563
-- sq_node_value 568-593
-- sq_check 596-621
-- sq_depth 623-640
-- sq_kept 642-666
-- sq_nodes 668-719
+- sq_commit 229-245
+- sq_row 247-259
+- sq_data_row 261-272
+- sq_comma 274-276
+- sq_data_end 278-280
+- sq_null 282-284
+- sq_rows_end 286-295
+- sq_starts 298-314
+- sq_table_ok 316-337
+- struct sq_path 344-348
+- sq_enter 351-378
+- sq_next 382-403
+- sq_nan 406-413
+- sq_is_nan 415-417
+- sq_is_nan 419-422
+- sq_type 425-442
+- sq_probe 446-457
+- sq_near_middle 462-504
+- sq_exact 508-540
+- sq_real 545-565
+- sq_node_value 570-595
+- sq_check 598-623
+- sq_depth 625-642
+- sq_kept 644-668
+- sq_nodes 670-721
 `tools/codec/sql_out.h`
 - enum sq_dialect 13-30
 - struct sq_records 79-85

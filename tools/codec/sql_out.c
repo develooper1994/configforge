@@ -203,7 +203,7 @@ void sq_begin(sq_out* o) {
        refuses the rest of a transaction by itself. */
     if (lite) {
         sq_puts(o, "CREATE TEMP TABLE \"_configforge_made\" (\"n\" INTEGER NOT NULL);\n"
-                   "INSERT INTO \"_configforge_made\" SELECT count(*) FROM "
+                   "INSERT INTO temp.\"_configforge_made\" SELECT count(*) FROM "
                    "main.sqlite_master WHERE type = 'table';\n");
     }
     if (!lite) {
@@ -231,13 +231,15 @@ void sq_commit(sq_out* o) {
         char num[CF_VALUE_TEXT_MAX + 1];
 
         (void)cf_fmt(num, sizeof num, "%zu", o->tables);
-        /* A table less than were made: a NULL that is refused, and all is undone. */
-        sq_puts(o, "INSERT OR ROLLBACK INTO \"_configforge_made\" SELECT CASE WHEN "
-                   "(SELECT count(*) FROM main.sqlite_master WHERE type = 'table') = "
-                   "\"n\" + ");
+        /* A table less than were made: a NULL that is refused, and all is undone. The
+           name is temp's in each, for then there may be one of the database's. */
+        sq_puts(o,
+                "INSERT OR ROLLBACK INTO temp.\"_configforge_made\" SELECT CASE WHEN "
+                "(SELECT count(*) FROM main.sqlite_master WHERE type = 'table') = "
+                "\"n\" + ");
         sq_puts(o, num);
-        sq_puts(o, " THEN 0 END FROM \"_configforge_made\";\n"
-                   "DROP TABLE \"_configforge_made\";\n");
+        sq_puts(o, " THEN 0 END FROM temp.\"_configforge_made\";\n"
+                   "DROP TABLE temp.\"_configforge_made\";\n");
     }
     sq_puts(o, "COMMIT;\n");
 }

@@ -210,14 +210,15 @@ run(${QUERY} 2 "a column of it is not recorded" --document --source sqlite:more.
 # A table that is there already is left as it was, by a program that goes on behind an
 # error too.
 file(WRITE ${WORK}/there.sql "CREATE TABLE \"sql-nodes\"(seq, path, type, value);
-INSERT INTO \"sql-nodes\" VALUES (7, 'mine', 'int', 1);\n")
+INSERT INTO \"sql-nodes\" VALUES (7, 'mine', 'int', 1);
+CREATE TABLE _configforge_made(a); INSERT INTO _configforge_made VALUES (8);\n")
 file(REMOVE ${WORK}/there.db)
 run(${MAKE_DB} 0 - there.sql there.db)
 run(${MAKE_DB} 1 "already exists" --on ${DATA}/sql-nodes.sqlite.sql there.db)
 run(${QUERY} 0 - --document --source sqlite:there.db --format json)
 string(REGEX REPLACE "[ \n]" "" out "${out}")
 equal("the table that was there"
-      "{\"sql-nodes\":[{\"seq\":7,\"path\":\"mine\",\"type\":\"int\",\"value\":1}]}")
+      "{\"sql-nodes\":[{\"seq\":7,\"path\":\"mine\",\"type\":\"int\",\"value\":1}],\"_configforge_made\":[{\"a\":8}]}")
 
 # The command line.
 set(from --document --source sql:s.sql)
