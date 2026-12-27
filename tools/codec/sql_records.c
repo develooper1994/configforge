@@ -301,9 +301,9 @@ static cf_bool sr_value(sr_ctx* c, sr_member* m, const cv_node* n) {
     case CF_TYPE_INT:
         type = SR_INT;
         break;
-#if CF_WITH_REAL
     case CF_TYPE_REAL:
         type = SR_REAL;
+#if CF_WITH_REAL
         if (n->value.u.r != n->value.u.r) {
             return sr_refuse(c, n, "a NaN, which SQL cannot hold", "");
         }
@@ -312,8 +312,8 @@ static cf_bool sr_value(sr_ctx* c, sr_member* m, const cv_node* n) {
             return sr_refuse(c, n, "-0.0, whose sign a column of SQLite loses",
                              SR_NODES);
         }
-        break;
 #endif
+        break;
     case CF_TYPE_TEXT:
         type = SR_TEXT;
         if (n->value.u.t.n != 0u &&

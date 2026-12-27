@@ -5290,14 +5290,16 @@
 - cfi_wide_ascii 133-147
 - wide_table 218-222
 - wide_upper 225-227
-- wide_wrong 231-245
-- widest_load 254-258
-- widest_all 260-262
-- widest_table 264-268
-- widest_upper 270-272
-- widest_utf8 275-305
-- cfi_wide_utf8 310-337
-- typedef cfi_wide_none 342
+- wide_pair 230-238
+- wide_due 241-246
+- wide_wrong 251-255
+- widest_load 264-268
+- widest_all 270-272
+- widest_table 274-278
+- widest_upper 280-282
+- widest_utf8 285-315
+- cfi_wide_utf8 320-347
+- typedef cfi_wide_none 352
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35
@@ -5640,16 +5642,16 @@
 - sq_next 349-370
 - sq_is_nan 373-375
 - sq_is_nan 377-380
-- sq_type 383-402
-- sq_probe 406-417
-- sq_near_middle 422-464
-- sq_exact 468-498
-- sq_real 503-523
-- sq_node_value 528-553
-- sq_check 556-581
-- sq_depth 583-600
-- sq_kept 602-626
-- sq_nodes 628-679
+- sq_type 383-400
+- sq_probe 404-415
+- sq_near_middle 420-462
+- sq_exact 466-496
+- sq_real 501-521
+- sq_node_value 526-551
+- sq_check 554-579
+- sq_depth 581-598
+- sq_kept 600-624
+- sq_nodes 626-677
 `tools/codec/sql_out.h`
 - enum sq_dialect 13-29
 - struct sq_records 74-80

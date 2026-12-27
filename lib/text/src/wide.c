@@ -226,22 +226,32 @@ WIDE CF_INLINE __m256i wide_upper(__m256i v) {
     return _mm256_and_si256(_mm256_srli_epi16(v, 4), wide_all(0x0Fu));
 }
 
-/* Not zero in each byte of the thirty-two at p that is wrong, given the three before.
- */
-WIDE CF_INLINE __m256i wide_wrong(const char* p, __m256i v, __m256i first_upper,
-                                  __m256i first_lower, __m256i second_upper) {
-    const __m256i one  = wide_load(p - 1);
-    const __m256i pair = _mm256_and_si256(
-        _mm256_and_si256(
-            _mm256_shuffle_epi8(first_upper, wide_upper(one)),
-            _mm256_shuffle_epi8(first_lower, _mm256_and_si256(one, wide_all(0x0Fu)))),
+/* What the tables say of each byte and the one before it. */
+WIDE CF_INLINE __m256i wide_pair(__m256i one, __m256i v, __m256i first_upper,
+                                 __m256i first_lower, __m256i second_upper) {
+    const __m256i low = _mm256_and_si256(one, wide_all(0x0Fu));
+
+    return _mm256_and_si256(
+        _mm256_and_si256(_mm256_shuffle_epi8(first_upper, wide_upper(one)),
+                         _mm256_shuffle_epi8(first_lower, low)),
         _mm256_shuffle_epi8(second_upper, wide_upper(v)));
-    /* The top bit, where the byte two before is E0 or more or the one three before F0.
-     */
+}
+
+/* The top bit, where the byte two before is E0 or more or the one three before F0. */
+WIDE CF_INLINE __m256i wide_due(const char* p) {
     const __m256i due =
         wide_or(wide_less(wide_load(p - 2), 0x60u), wide_less(wide_load(p - 3), 0x70u));
 
-    return wide_xor(_mm256_and_si256(due, wide_all(0x80u)), pair);
+    return _mm256_and_si256(due, wide_all(0x80u));
+}
+
+/* Not zero in each byte of the thirty-two at p that is wrong, given the three before.
+   In three parts, for each step has a place of its own on the stack where a compiler is
+   told not to optimise. */
+WIDE CF_INLINE __m256i wide_wrong(const char* p, __m256i v, __m256i first_upper,
+                                  __m256i first_lower, __m256i second_upper) {
+    return wide_xor(wide_due(p), wide_pair(wide_load(p - 1), v, first_upper,
+                                           first_lower, second_upper));
 }
 
 #ifdef VECTOR_WIDEST
