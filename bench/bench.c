@@ -2477,9 +2477,9 @@ static const char* const dname[D_COUNT] = {
 /* The formats a document exists in: the letters of the table in
    docs/plan/P-word-at-a-time.md. */
 static const char* const dhas[D_COUNT] = {
-    "JYTCIX", "JYTCIX", "JYTX",  "JYTCIX", "JYTC",   "JYTC",   "JYTCX",
-    "JYTCIX", "JYTCIX", "JYTCI", "JYTIX",  "JYTCIX", "JYTCIX", "JYTCIMBUSELNAHOKP",
-    "Y"};
+    "JYTCIXMB", "JYTCIXMB", "JYTX",     "JYTCIXMB",          "JYTCMB",
+    "JYTCMB",   "JYTCXMB",  "JYTCIXMB", "JYTCIXMB",          "JYTCIMB",
+    "JYTIX",    "JYTCIXMB", "JYTCIXMB", "JYTCIMBUSELNAHOKP", "Y"};
 
 static int doc_exists(int format, int docn) {
     return strchr(dhas[docn], fletter[format]) != NULL;
@@ -2490,7 +2490,7 @@ static int doc_exists(int format, int docn) {
 typedef struct wlvl {
     int           arr;
     unsigned long n;
-    size_t        at;   /* CBOR: where the head is */
+    size_t        at;   /* CBOR, MessagePack, BSON: where the head is */
     size_t        plen; /* the dotted path's length outside this level */
     char          key[24];
 } wlvl;
@@ -2502,6 +2502,7 @@ typedef struct wr {
     wlvl          st[WR_MAXD];
     char          path[512];
     size_t        plen;
+    size_t        type_at; /* BSON: the type of the item that is being written */
     int           inarr;   /* TOML: inside an inline array */
     int           nl_each; /* a line to an element of an array */
     int           yplain;  /* YAML: simple strings plain */
@@ -2550,6 +2551,55 @@ static void wr_ctext(wr* w, const char* s, size_t n) {
     put(&w->d, s, n);
 }
 
+/* MessagePack: a container's head with a count of four bytes, laid out as CBOR's. */
+static void wr_mp_head4(wr* w, int arr) {
+    wr_ch(w, (char)(arr ? 0xDDu : 0xDFu));
+    put_big(&w->d, 0ul, 4);
+}
+
+static void wr_mtext(wr* w, const char* s, size_t n) {
+    if (n < 32u) {
+        put1(&w->d, 0xA0u | (unsigned)n);
+    } else if (n < 256u) {
+        put1(&w->d, 0xD9u);
+        put1(&w->d, (unsigned)n);
+    } else if (n < 65536u) {
+        put1(&w->d, 0xDAu);
+        put_big(&w->d, (unsigned long)n, 2);
+    } else {
+        put1(&w->d, 0xDBu);
+        put_big(&w->d, (unsigned long)n, 4);
+    }
+    put(&w->d, s, n);
+}
+
+/* The four bytes at `at`, once what they count is known. */
+static void wr_patch(wr* w, size_t at, unsigned long v, int highest_first) {
+    int k;
+
+    for (k = 0; k < 4 && !w->d.over; ++k) {
+        w->d.p[at + (size_t)k] =
+            (char)((v >> (8 * (highest_first ? 3 - k : k))) & 0xFFu);
+    }
+}
+
+/* What a container's head waited for: its count, or BSON's length and end. */
+static void wr_filled(wr* w, const wlvl* c) {
+    if (w->fmt == F_BSON) {
+        wr_ch(w, '\0');
+        wr_patch(w, c->at, (unsigned long)(w->d.n - c->at), 0);
+    } else {
+        wr_patch(w, c->at + 1, c->n, 1);
+    }
+}
+
+/* BSON: the item's type, a byte that is before its name. */
+static void wr_type(wr* w, unsigned type) {
+    if (!w->d.over) {
+        w->d.p[w->type_at] = (char)(unsigned char)type;
+    }
+}
+
 static void wr_begin(wr* w, int fmt, size_t cap, int docn) {
     memset(w, 0, sizeof *w);
     w->d.p   = (char*)malloc(cap);
@@ -2567,6 +2617,12 @@ static void wr_begin(wr* w, int fmt, size_t cap, int docn) {
     case F_CBOR:
         w->st[0].at = w->d.n;
         wr_head4(w, 5, 0);
+        break;
+    case F_MSGPACK:
+        wr_mp_head4(w, 0);
+        break;
+    case F_BSON:
+        put_little(&w->d, 0ul);
         break;
     case F_XML:
         wr_puts(w, "<r>");
@@ -2587,14 +2643,9 @@ static void wr_end(wr* w) {
         wr_puts(w, "\n}\n");
         break;
     case F_CBOR:
-        if (!w->d.over) {
-            size_t        at = w->st[0].at;
-            unsigned long n  = w->st[0].n;
-            w->d.p[at + 1]   = (char)((n >> 24) & 0xFFu);
-            w->d.p[at + 2]   = (char)((n >> 16) & 0xFFu);
-            w->d.p[at + 3]   = (char)((n >> 8) & 0xFFu);
-            w->d.p[at + 4]   = (char)(n & 0xFFu);
-        }
+    case F_MSGPACK:
+    case F_BSON:
+        wr_filled(w, &w->st[0]);
         break;
     case F_XML:
         wr_puts(w, "</r>\n");
@@ -2656,6 +2707,23 @@ static void wr_pre(wr* w, const char* key) {
         if (!l->arr) {
             wr_ctext(w, key, strlen(key));
         }
+        break;
+    case F_MSGPACK:
+        if (!l->arr) {
+            wr_mtext(w, key, strlen(key));
+        }
+        break;
+    case F_BSON:
+        w->type_at = w->d.n;
+        wr_ch(w, '\0');
+        if (l->arr) {
+            char at[24];
+            sprintf(at, "%lu", l->n);
+            wr_puts(w, at);
+        } else {
+            wr_puts(w, key);
+        }
+        wr_ch(w, '\0');
         break;
     default:
         break;
@@ -2753,6 +2821,15 @@ static void wr_str(wr* w, const char* key, const char* s, size_t n) {
     case F_CBOR:
         wr_ctext(w, s, n);
         break;
+    case F_MSGPACK:
+        wr_mtext(w, s, n);
+        break;
+    case F_BSON:
+        wr_type(w, 0x02u);
+        put_little(&w->d, (unsigned long)n + 1ul);
+        put(&w->d, s, n);
+        wr_ch(w, '\0');
+        break;
     case F_INI:
     case F_XML:
         put(&w->d, s, n);
@@ -2775,6 +2852,62 @@ static void wr_str(wr* w, const char* key, const char* s, size_t n) {
     wr_post(w, key);
 }
 
+/* A real's eight bytes, the highest first or last. */
+static void wr_real8(wr* w, const char* tok, int highest_first) {
+    double        v = strtod(tok, NULL);
+    unsigned char b[8];
+    unsigned char t[sizeof(double)];
+    unsigned long one    = 1;
+    int           little = (*(unsigned char*)&one == 1);
+    size_t        i;
+
+    memcpy(t, &v, sizeof t);
+    for (i = 0; i < 8; ++i) {
+        b[i] = (little == highest_first) ? t[7 - i] : t[i];
+    }
+    put(&w->d, (const char*)b, 8);
+}
+
+/* An integer as MessagePack writes it, at its shortest, or as BSON's int32 or int64. */
+static void wr_int_bin(wr* w, const char* tok) {
+    static const unsigned long most[] = {0x80ul, 0x8000ul, 0x80000000ul};
+    int                        neg, k;
+    u64                        v;
+
+    parse_int(tok, &neg, &v);
+    if (w->fmt == F_BSON) {
+        k = (v.hi == 0 && v.lo < 0x80000000ul + (unsigned long)neg) ? 2 : 3;
+    } else if (v.hi == 0 && v.lo < (neg ? 33ul : 128ul)) {
+        put1(&w->d, (unsigned)((neg ? 256ul - v.lo : v.lo) & 0xFFul));
+        return;
+    } else {
+        for (k = 0; k < 3; ++k) {
+            unsigned long top = neg ? most[k] : (most[k] * 2ul - 1ul) & M32;
+            if (v.hi == 0 && v.lo <= top) {
+                break;
+            }
+        }
+        put1(&w->d, (neg ? 0xD0u : 0xCCu) + (unsigned)k);
+    }
+    if (neg) {
+        v.lo = (~v.lo + 1ul) & M32;
+        v.hi = (~v.hi + (v.lo == 0 ? 1ul : 0ul)) & M32;
+    }
+    if (w->fmt == F_BSON) {
+        wr_type(w, (k == 2) ? 0x10u : 0x12u);
+        put_little(&w->d, v.lo);
+        if (k == 3) {
+            put_little(&w->d, v.hi);
+        }
+        return;
+    }
+    if (k == 3) {
+        put_big(&w->d, v.hi, 4);
+    }
+    put_big(&w->d, v.lo & (k == 0 ? 0xFFul : (k == 1 ? 0xFFFFul : M32)),
+            k == 3 ? 4 : 1 << k);
+}
+
 /* A number or a boolean, as the text of its token. */
 static void wr_tok(wr* w, const char* key, const char* tok, int isbool) {
     wr_pre(w, key);
@@ -2782,18 +2915,8 @@ static void wr_tok(wr* w, const char* key, const char* tok, int isbool) {
         if (isbool) {
             wr_ch(w, (char)((tok[0] == 't') ? 0xF5 : 0xF4));
         } else if (is_real_token(tok)) {
-            double        v = strtod(tok, NULL);
-            unsigned char b[9];
-            unsigned char t[sizeof(double)];
-            unsigned long one    = 1;
-            int           little = (*(unsigned char*)&one == 1);
-            size_t        i;
-            memcpy(t, &v, sizeof t);
-            b[0] = 0xFB;
-            for (i = 0; i < 8; ++i) {
-                b[1 + i] = little ? t[7 - i] : t[i];
-            }
-            put(&w->d, (const char*)b, 9);
+            wr_ch(w, '\xFB');
+            wr_real8(w, tok, 1);
         } else {
             int neg;
             u64 mag;
@@ -2810,6 +2933,23 @@ static void wr_tok(wr* w, const char* key, const char* tok, int isbool) {
             } else {
                 wr_head64(w, 0, mag);
             }
+        }
+    } else if (w->fmt == F_MSGPACK || w->fmt == F_BSON) {
+        int bson = (w->fmt == F_BSON);
+        if (isbool && bson) {
+            wr_type(w, 0x08u);
+            wr_ch(w, (char)(tok[0] == 't'));
+        } else if (isbool) {
+            wr_ch(w, (char)((tok[0] == 't') ? 0xC3 : 0xC2));
+        } else if (is_real_token(tok)) {
+            if (bson) {
+                wr_type(w, 0x01u);
+            } else {
+                wr_ch(w, '\xCB');
+            }
+            wr_real8(w, tok, !bson);
+        } else {
+            wr_int_bin(w, tok);
         }
     } else {
         wr_puts(w, tok);
@@ -2910,6 +3050,13 @@ static void wr_open(wr* w, const char* key, int arr) {
         }
         ++l->n;
         break;
+    case F_MSGPACK:
+        wr_pre(w, key);
+        break;
+    case F_BSON:
+        wr_pre(w, key);
+        wr_type(w, arr ? 0x04u : 0x03u);
+        break;
     default:
         break;
     }
@@ -2926,6 +3073,12 @@ static void wr_open(wr* w, const char* key, int arr) {
     if (w->fmt == F_CBOR) {
         c->at = w->d.n;
         wr_head4(w, arr ? 4 : 5, 0);
+    } else if (w->fmt == F_MSGPACK) {
+        c->at = w->d.n;
+        wr_mp_head4(w, arr);
+    } else if (w->fmt == F_BSON) {
+        c->at = w->d.n;
+        put_little(&w->d, 0ul);
     }
 }
 
@@ -2963,12 +3116,9 @@ static void wr_close(wr* w) {
         }
         break;
     case F_CBOR:
-        if (!w->d.over) {
-            w->d.p[c->at + 1] = (char)((c->n >> 24) & 0xFFu);
-            w->d.p[c->at + 2] = (char)((c->n >> 16) & 0xFFu);
-            w->d.p[c->at + 3] = (char)((c->n >> 8) & 0xFFu);
-            w->d.p[c->at + 4] = (char)(c->n & 0xFFu);
-        }
+    case F_MSGPACK:
+    case F_BSON:
+        wr_filled(w, c);
         break;
     default:
         break;
@@ -3353,6 +3503,18 @@ static void late_error(wr* w) {
         wr_ch(w, '\x6A');
         wr_puts(w, "abc");
         ++w->st[0].n;
+        break;
+    case F_MSGPACK:
+        wr_mtext(w, "late", 4);
+        wr_ch(w, '\xAA');
+        wr_puts(w, "abc");
+        ++w->st[0].n;
+        break;
+    case F_BSON:
+        /* a text said to be longer than what is left */
+        put(&w->d, "\x02late", 6);
+        put_little(&w->d, 100ul);
+        wr_puts(w, "abc");
         break;
     default:
         break;

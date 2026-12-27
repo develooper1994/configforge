@@ -1053,19 +1053,19 @@ Each is chosen to hurt a reader. A letter says the document exists in that forma
 
 | Name | What it is | J | Y | T | C | M | B | I | X |
 | ---- | ---------- | - | - | - | - | - | - | - | - |
-| `mixed` | tables of strings, integers, reals, booleans and short arrays, as a configuration looks | J | Y | T | C |   |   | I | X |
-| `strings-plain` | strings of 64 to 4096 ASCII bytes, no escape | J | Y | T | C |   |   | I | X |
+| `mixed` | tables of strings, integers, reals, booleans and short arrays, as a configuration looks | J | Y | T | C | M | B | I | X |
+| `strings-plain` | strings of 64 to 4096 ASCII bytes, no escape | J | Y | T | C | M | B | I | X |
 | `strings-escape` | every byte of every string an escape: a line feed, a backslash, a quote, an e-acute, a character outside the first plane (a surrogate pair in JSON); entities in XML | J | Y | T |   |   |   |   | X |
-| `strings-utf8` | half the bytes non-ASCII, two-, three- and four-byte sequences mixed | J | Y | T | C |   |   | I | X |
-| `numbers-int` | integers of one to three digits, one a line or element | J | Y | T | C |   |   |   |   |
-| `numbers-edge` | the int64 limits and their neighbours, reals of 17 significant digits, the largest and smallest exponents, subnormals | J | Y | T | C |   |   |   |   |
-| `nest-deep` | tables or arrays 31 levels deep (CF_MAX_DEPTH 32 allows 31 inside the document), repeated | J | Y | T | C |   |   |   | X |
-| `array-huge` | one array of one-digit elements, as many as the size holds (INI: name[] = x lines, D-60) | J | Y | T | C |   |   | I | X |
-| `table-wide` | one table of unique short keys, as many as the size holds | J | Y | T | C |   |   | I | X |
-| `keys-prefix` | keys sharing a 200-byte prefix (under CF_KEY_MAX): quadratic time on crafted keys | J | Y | T | C |   |   | I |   |
+| `strings-utf8` | half the bytes non-ASCII, two-, three- and four-byte sequences mixed | J | Y | T | C | M | B | I | X |
+| `numbers-int` | integers of one to three digits, one a line or element | J | Y | T | C | M | B |   |   |
+| `numbers-edge` | the int64 limits and their neighbours, reals of 17 significant digits, the largest and smallest exponents, subnormals | J | Y | T | C | M | B |   |   |
+| `nest-deep` | tables or arrays 31 levels deep (CF_MAX_DEPTH 32 allows 31 inside the document), repeated | J | Y | T | C | M | B |   | X |
+| `array-huge` | one array of one-digit elements, as many as the size holds (INI: name[] = x lines, D-60) | J | Y | T | C | M | B | I | X |
+| `table-wide` | one table of unique short keys, as many as the size holds | J | Y | T | C | M | B | I | X |
+| `keys-prefix` | keys sharing a 200-byte prefix (under CF_KEY_MAX): quadratic time on crafted keys | J | Y | T | C | M | B | I |   |
 | `whitespace` | mostly blanks, newlines, indentation and comments, a value now and then | J | Y | T |   |   |   | I | X |
-| `many-tiny` | documents of 20 to 64 bytes, parsed one at a time from their own slice; measures what one parse costs to start and to end | J | Y | T | C |   |   | I | X |
-| `invalid-late` | a valid document with its one error in the last KiB: a stray ] (JSON), a tab indent (YAML), a duplicate key (TOML), a truncated last item (CBOR), a line with no = (INI), a mismatched end tag (XML); measures the time to refuse | J | Y | T | C |   |   | I | X |
+| `many-tiny` | documents of 20 to 64 bytes, parsed one at a time from their own slice; measures what one parse costs to start and to end | J | Y | T | C | M | B | I | X |
+| `invalid-late` | a valid document with its one error in the last KiB: a stray ] (JSON), a tab indent (YAML), a duplicate key (TOML), a truncated last item (CBOR, MessagePack, BSON), a line with no = (INI), a mismatched end tag (XML); measures the time to refuse | J | Y | T | C | M | B | I | X |
 | `records` | P-1's records (docs/Performance.md, Large documents): strings of 40 to 240 bytes and, once in 64 records, of 16 to 64 KiB, escapes, non-ASCII, 8 to 31 small numbers, a chain of nested tables | J | Y | T | C | M | B | I |   |
 | `yaml-aliases` | YAML alone, 1 MiB: plain entries, then aliases of aliases nine levels deep; an outcome table, not a speed row |   | Y |   |   |   |   |   |   |
 

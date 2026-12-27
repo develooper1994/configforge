@@ -156,7 +156,7 @@ bool parse_ini(const char* p, size_t n, bool s, Touch& t) {
     static const cf_codec* const codec = cf_codec_by_name("ini");
     return run(codec, "ini", p, n, s, t);
 }
-// The formats that have the document `records` alone (D-149).
+// The formats of D-149, read strictly whatever is asked.
 #define CFB_ALONE(format)                                                                \
     bool parse_##format(const char* p, size_t n, bool, Touch& t) {                       \
         static const cf_codec* const codec = cf_codec_by_name(#format);                  \
