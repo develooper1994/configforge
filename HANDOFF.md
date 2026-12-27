@@ -1,6 +1,6 @@
 # Handoff
 
-Before a push: `gate.trace` also in a build with the default options (no SQLite, no libpq), as CI's `arm64` and `evidence` jobs have it; a decision that names a test of an optional part gives its scope, `[sqlite]` or `[postgres]`.
+Before a push: `gate.trace` also in a build with the default options (no SQLite, no libpq), as CI's `arm64` and `evidence` jobs have it; a decision that names a test of an optional part gives its scope, `[sqlite]` or `[postgres]`. And the library by Clang without optimisation (`-DCMAKE_BUILD_TYPE=Debug`), where a function of many vector steps takes most of the stack budget: `mutation` and `infer` build so.
 
 State of 2026-12-26, by Claude-Platform. Check each line against the tree and the runs
 before you build on it. Delete this file in the commit that finishes its last step

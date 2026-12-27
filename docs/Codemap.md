@@ -5261,14 +5261,16 @@
 - cfi_wide_ascii 133-147
 - wide_table 218-222
 - wide_upper 225-227
-- wide_wrong 231-245
-- widest_load 254-258
-- widest_all 260-262
-- widest_table 264-268
-- widest_upper 270-272
-- widest_utf8 275-305
-- cfi_wide_utf8 310-337
-- typedef cfi_wide_none 342
+- wide_pair 230-238
+- wide_due 241-246
+- wide_wrong 251-255
+- widest_load 264-268
+- widest_all 270-272
+- widest_table 274-278
+- widest_upper 280-282
+- widest_utf8 285-315
+- cfi_wide_utf8 320-347
+- typedef cfi_wide_none 352
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35
