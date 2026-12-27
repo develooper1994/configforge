@@ -64,7 +64,6 @@ int main(int argc, char** argv) {
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b   = cf_app_builder("myapp", argc, argv); /* --key and MYAPP_KEY */
     cf_config*  cfg;
-    char        why[1024];
 
     cf_builder_read(b, "app.toml", NULL);                /* one file */
     cf_builder_int(b, "server.port", 8080, 1, 65535, 0); /* the contract */
@@ -78,6 +77,8 @@ int main(int argc, char** argv) {
     }
 
     if (cf_has(cfg, "cf.explain")) {
+        char why[1024];
+
         cf_explain(cfg, cf_get_text(cfg, "cf.explain", ""), why, sizeof why);
         fputs(why, stdout);
     } else {

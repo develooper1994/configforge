@@ -19,7 +19,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge codec check --jobs <n>` reads its files on several threads, 0 for every processor; 3.8 times as fast on 4 cores, with the same output (D-323)
 - `configforge convert --to sql --dialect duckdb` writes a script that DuckDB runs, in both shapes (D-324)
 
-## 2.12.0 — unreleased
+## 2.12.0 — 2026-12-27
 
 ### Changed
 

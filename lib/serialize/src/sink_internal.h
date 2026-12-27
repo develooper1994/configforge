@@ -82,6 +82,7 @@ CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
         return;
     }
 #endif
+    b[0] = '\0'; /* what no byte at all is written from */
     for (i = 0; i < n; ++i) {
         b[i] = (char)(unsigned char)(left & 0xFFu);
         left = left >> 8;

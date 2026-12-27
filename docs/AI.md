@@ -111,6 +111,8 @@ if (cf_changed(cfg)) { /* you ask; the library calls nothing back */
     if (next == NULL) {
         fprintf(stderr, "kept the old one: %s\n", err.message);
     } else {
+        char changes[512];
+
         cf_diff_text(cfg, next, changes, sizeof changes);
         fputs(changes, stdout);
         cf_config_free(cfg);

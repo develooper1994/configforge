@@ -21,7 +21,6 @@ int main(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* cfg;
     cf_config* next;
-    char       changes[512];
 
     save("port = 8000\n");
     cfg = load(&err);
@@ -37,6 +36,8 @@ int main(void) {
         if (next == NULL) {
             fprintf(stderr, "kept the old one: %s\n", err.message);
         } else {
+            char changes[512];
+
             cf_diff_text(cfg, next, changes, sizeof changes);
             fputs(changes, stdout);
             cf_config_free(cfg);

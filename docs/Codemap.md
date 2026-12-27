@@ -4265,9 +4265,9 @@
 - cfi_sink_put 49-56
 - cfi_sink_puts 59-61
 - cfi_sink_putc 64-69
-- cfi_sink_low 73-90
-- cfi_sink_head 94-118
-- cfi_name_bare 129-159
+- cfi_sink_low 73-91
+- cfi_sink_head 95-119
+- cfi_name_bare 130-160
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51
