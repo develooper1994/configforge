@@ -711,7 +711,7 @@ static int compare(const cf_defset* ds, const side* left, const side* right) {
             j = next_key(right, j);
         }
     }
-    return fflush(stdout) == EOF ? 2 : rc;
+    return (fflush(stdout) == EOF || ferror(stdout)) ? 2 : rc;
 }
 
 static void usage(FILE* out) {
@@ -885,7 +885,7 @@ static int drift(const cf_defset* ds, const char* format, char** files, size_t n
             rc = 1;
         }
     }
-    if (fflush(stdout) == EOF) {
+    if (fflush(stdout) == EOF || ferror(stdout)) {
         rc = 2;
         (void)fputs("diff: cannot write output\n", stderr);
     }
