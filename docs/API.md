@@ -6957,6 +6957,13 @@ itself, __builtin_clzll and __builtin_ctzll. CF_WORD_LITTLE: and the
 first byte in memory is a word's lowest, so that a scan may ask a word
 where it has to stop.
 
+### Registers wider than the target's
+
+CF_HAVE_AVX2_ASKED: a function may be compiled for AVX2 by itself, and
+__builtin_cpu_supports asks the processor the program runs on whether
+it has it. CF_HAVE_AVX512_ASKED: the same for AVX-512 with VBMI2. MSVC
+has neither.
+
 ### Atomic reference counting
 
 Snapshot acquire/release needs one atomic increment. Toolchains with

@@ -274,9 +274,7 @@ CF_INLINE size_t vector_last(unsigned m) {
    processor has, so it is asked of the one that the program runs on. The compiler's own
    question reads a word that its runtime made before main, and asks whether the system
    keeps the registers too. CF_NO_AVX2 leaves it out. MSVC has no such way here. */
-#if defined(VECTOR_SSE2) && defined(__x86_64__) && !defined(_MSC_VER) &&               \
-    !defined(CF_NO_AVX2) &&                                                            \
-    (defined(__clang__) || (CF_GNUC > 4) || ((CF_GNUC == 4) && (CF_GNUC_MINOR >= 9)))
+#if defined(VECTOR_SSE2) && CF_HAVE_AVX2_ASKED && !defined(CF_NO_AVX2)
 #define VECTOR_WIDE 1
 
 /* The bytes that a scan by sixteen looks at itself before it asks for more. */
@@ -290,8 +288,7 @@ CF_INLINE cf_bool vector_wide(void) {
    Those before it slow down for registers of this width, and stay with AVX2.
    CF_NO_AVX512 leaves it out, and so does a build that is not optimized, where each
    register is kept on the stack: 2.4 KB of it. */
-#if !defined(CF_NO_AVX512) && defined(__OPTIMIZE__) &&                                 \
-    (defined(__clang__) || (CF_GNUC >= 8))
+#if CF_HAVE_AVX512_ASKED && !defined(CF_NO_AVX512) && defined(__OPTIMIZE__)
 #define VECTOR_WIDEST 1
 
 CF_INLINE cf_bool vector_widest(void) {

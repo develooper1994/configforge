@@ -12,6 +12,7 @@
 #include "../node_path.h"
 
 #include <stdlib.h>
+#include <float.h>
 #include <string.h>
 
 #define SQ_BLOCK ((size_t)1 << 16)
@@ -273,9 +274,10 @@ static cf_bool sq_starts(const char* p, size_t n, const char* with) {
         return CF_FALSE;
     }
     for (i = 0; i < len; ++i) {
-        const char c = (p[i] >= 'A' && p[i] <= 'Z') ? (char)(p[i] - 'A' + 'a') : p[i];
+        const int c   = (int)(unsigned char)p[i];
+        const int low = (c >= 'A' && c <= 'Z') ? c + ('a' - 'A') : c;
 
-        if (c != with[i]) {
+        if (low != (int)(unsigned char)with[i]) {
             return CF_FALSE;
         }
     }
@@ -371,7 +373,9 @@ static const cv_node* sq_next(const cv_node* n, sq_path* path, size_t* lens,
 
 #if CF_WITH_REAL
 static cf_bool sq_is_nan(const cf_value* v) {
-    return (v->type == CF_TYPE_REAL && v->u.r != v->u.r) ? CF_TRUE : CF_FALSE;
+    /* No order holds for a NaN. */
+    return (v->type == CF_TYPE_REAL && !(v->u.r <= 0.0) && !(v->u.r >= 0.0)) ? CF_TRUE
+                                                                             : CF_FALSE;
 }
 #else
 static cf_bool sq_is_nan(const cf_value* v) {
@@ -471,10 +475,12 @@ static void sq_exact(sq_out* o, double r, const char* text) {
     size_t       len;
     cf_value     v;
 
-    for (; a < full; a *= 2.0) {
+    while (a < full) {
+        a *= 2.0;
         ++k;
     }
-    for (; a >= 2.0 * full; a /= 2.0) {
+    while (a >= 2.0 * full) {
+        a /= 2.0;
         --k;
     }
     cf_value_int(&v, (r < 0.0) ? -(cf_i64)a : (cf_i64)a);
@@ -503,7 +509,7 @@ void sq_real(sq_out* o, double r) {
     cf_value v;
     size_t   len;
 
-    if (r - r != 0.0) { /* an infinity: a NaN has been refused */
+    if (r > DBL_MAX || r < -DBL_MAX) { /* an infinity: a NaN has been refused */
         sq_puts(o, (r < 0.0) ? "-" : "");
         sq_puts(o, (o->dialect == SQ_SQLITE) ? "9e999" : "Infinity");
         return;
@@ -511,7 +517,7 @@ void sq_real(sq_out* o, double r) {
     cf_value_real(&v, r);
     len = cf_value_to_text(&v, text, sizeof text);
     if (strpbrk(text, ".e") == NULL) {
-        strcpy(text + len, ".0");
+        memcpy(text + len, ".0", sizeof ".0");
     }
     if (o->dialect == SQ_SQLITE && r != 0.0 && sq_near_middle(text)) {
         sq_exact(o, r, text);

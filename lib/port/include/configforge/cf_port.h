@@ -349,6 +349,26 @@ typedef int cf_bool;
 #endif
 
 /* ------------------------------------------------------------------ *
+ * Registers wider than the target's
+ *
+ * CF_HAVE_AVX2_ASKED: a function may be compiled for AVX2 by itself, and
+ * __builtin_cpu_supports asks the processor the program runs on whether
+ * it has it. CF_HAVE_AVX512_ASKED: the same for AVX-512 with VBMI2. MSVC
+ * has neither.
+ * ------------------------------------------------------------------ */
+#if (CF_GNUC > 0) && defined(__x86_64__) && !defined(_MSC_VER) &&                      \
+    (defined(__clang__) || (CF_GNUC > 4) || ((CF_GNUC == 4) && (CF_GNUC_MINOR >= 9)))
+#define CF_HAVE_AVX2_ASKED 1
+#else
+#define CF_HAVE_AVX2_ASKED 0
+#endif
+#if CF_HAVE_AVX2_ASKED && (defined(__clang__) || (CF_GNUC >= 8))
+#define CF_HAVE_AVX512_ASKED 1
+#else
+#define CF_HAVE_AVX512_ASKED 0
+#endif
+
+/* ------------------------------------------------------------------ *
  * Atomic reference counting
  *
  * Snapshot acquire/release needs one atomic increment. Toolchains with

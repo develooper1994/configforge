@@ -2843,27 +2843,31 @@
 - #define CF_HAVE_CLZ64 342
 - #define CF_WORD_LITTLE 346
 - #define CF_WORD_LITTLE 348
-- #define CF_ATOMIC_KIND 361
-- #define CF_ATOMIC_GCC_ATOMIC 364
-- #define CF_ATOMIC_KIND 365
-- #define CF_ATOMIC_GCC_SYNC 368
-- #define CF_ATOMIC_KIND 369
-- #define CF_ATOMIC_WIN32 371
-- #define CF_ATOMIC_KIND 372
-- #define CF_ATOMIC_C11 376
-- #define CF_ATOMIC_KIND 377
-- #define CF_ATOMIC_NONE 379
-- #define CF_ATOMIC_KIND 380
-- struct cf_refcount 389-391
-- cf_is_digit 413-415
-- cf_is_upper 416-418
-- cf_is_lower 419-421
-- cf_is_alpha 422-424
-- cf_is_alnum 425-427
-- cf_is_space 428-431
-- cf_to_lower 432-434
-- cf_to_upper 435-437
-- #define CF_I64_DIGITS 450
+- #define CF_HAVE_AVX2_ASKED 361
+- #define CF_HAVE_AVX2_ASKED 363
+- #define CF_HAVE_AVX512_ASKED 366
+- #define CF_HAVE_AVX512_ASKED 368
+- #define CF_ATOMIC_KIND 381
+- #define CF_ATOMIC_GCC_ATOMIC 384
+- #define CF_ATOMIC_KIND 385
+- #define CF_ATOMIC_GCC_SYNC 388
+- #define CF_ATOMIC_KIND 389
+- #define CF_ATOMIC_WIN32 391
+- #define CF_ATOMIC_KIND 392
+- #define CF_ATOMIC_C11 396
+- #define CF_ATOMIC_KIND 397
+- #define CF_ATOMIC_NONE 399
+- #define CF_ATOMIC_KIND 400
+- struct cf_refcount 409-411
+- cf_is_digit 433-435
+- cf_is_upper 436-438
+- cf_is_lower 439-441
+- cf_is_alpha 442-444
+- cf_is_alnum 445-447
+- cf_is_space 448-451
+- cf_to_lower 452-454
+- cf_to_upper 455-457
+- #define CF_I64_DIGITS 470
 `lib/port/src/port.c`
 - cf_ref_init 24-26
 - cf_ref_inc 28-42
@@ -3717,23 +3721,23 @@
 - html_wanted 312-334
 - html_value 337-360
 - html_attributes 363-405
-- html_raw_end 409-422
-- html_script_end 426-457
-- html_utf8 460-469
-- html_charset 472-499
-- html_meta 501-521
-- html_script 524-555
-- html_element 558-600
-- html_comment 603-635
-- html_page 638-672
-- html_twice 678-681
-- html_slot 684-697
-- html_keys 700-745
-- html_member_ok 749-767
-- html_refused 773-775
-- html_json 777-786
-- html_give 788-830
-- html_decode 832-848
+- html_raw_end 409-423
+- html_script_end 427-460
+- html_utf8 463-472
+- html_charset 475-502
+- html_meta 504-524
+- html_script 527-558
+- html_element 561-603
+- html_comment 606-638
+- html_page 641-675
+- html_twice 681-684
+- html_slot 687-700
+- html_keys 703-748
+- html_member_ok 752-770
+- html_refused 776-778
+- html_json 780-789
+- html_give 791-833
+- html_decode 835-851
 `lib/serialize/src/html_internal.h`
 - typedef cfi_json_member_ok 18
 `lib/serialize/src/ini.c`
@@ -5273,8 +5277,8 @@
 - vector_last 252-254
 - vector_first 258-263
 - vector_last 265-270
-- vector_wide 285-287
-- vector_widest 297-302
+- vector_wide 283-285
+- vector_widest 294-299
 `lib/text/src/wide.c`
 - wide_load 29-33
 - wide_all 35-37
@@ -5616,94 +5620,94 @@
 - sp_split 218-285
 - codec_split 287-311
 `tools/codec/sql_out.c`
-- sq_open 23-31
-- sq_close 33-36
-- sq_flush 38-44
-- sq_room 47-75
-- sq_put 77-89
-- sq_puts 91-93
-- sq_doubled 100-112
-- sq_name 114-118
-- sq_returns 123-152
-- sq_copied 156-174
-- sq_text 176-190
-- sq_begin 196-211
-- sq_commit 213-215
-- sq_row 217-229
-- sq_data_row 231-242
-- sq_comma 244-246
-- sq_data_end 248-250
-- sq_null 252-254
-- sq_rows_end 256-265
-- sq_starts 268-283
-- sq_table_ok 285-304
-- struct sq_path 311-315
-- sq_enter 318-345
-- sq_next 349-370
-- sq_is_nan 373-375
-- sq_is_nan 377-380
-- sq_type 383-400
-- sq_probe 404-415
-- sq_near_middle 420-462
-- sq_exact 466-496
-- sq_real 501-521
-- sq_node_value 526-551
-- sq_check 554-579
-- sq_depth 581-598
-- sq_kept 600-624
-- sq_nodes 626-677
+- sq_open 24-32
+- sq_close 34-37
+- sq_flush 39-45
+- sq_room 48-76
+- sq_put 78-90
+- sq_puts 92-94
+- sq_doubled 101-113
+- sq_name 115-119
+- sq_returns 124-153
+- sq_copied 157-175
+- sq_text 177-191
+- sq_begin 197-212
+- sq_commit 214-216
+- sq_row 218-230
+- sq_data_row 232-243
+- sq_comma 245-247
+- sq_data_end 249-251
+- sq_null 253-255
+- sq_rows_end 257-266
+- sq_starts 269-285
+- sq_table_ok 287-306
+- struct sq_path 313-317
+- sq_enter 320-347
+- sq_next 351-372
+- sq_is_nan 375-379
+- sq_is_nan 381-384
+- sq_type 387-404
+- sq_probe 408-419
+- sq_near_middle 424-466
+- sq_exact 470-502
+- sq_real 507-527
+- sq_node_value 532-557
+- sq_check 560-585
+- sq_depth 587-604
+- sq_kept 606-630
+- sq_nodes 632-683
 `tools/codec/sql_out.h`
 - enum sq_dialect 13-29
 - struct sq_records 74-80
 `tools/codec/sql_records.c`
-- struct sr_member 25-44
-- struct sr_row 46-50
-- struct sr_table 52-69
-- struct sr_ref 71-76
-- struct sr_ctx 78-91
-- sr_nomem 97-100
-- sr_path_of 102-115
-- sr_refuse 118-130
-- sr_refuse_name 132-136
-- sr_hash 142-151
-- sr_slots 153-176
-- sr_joined 179-199
-- sr_find 201-217
-- sr_place 220-278
-- sr_value 284-330
-- sr_table_new 332-347
-- sr_record 352-411
-- sr_list 414-451
-- sr_top 454-489
-- struct sr_name 495-498
-- sr_low 500-502
-- sr_name_order 504-517
-- sr_apart 520-535
-- sr_reserved 537-553
-- sr_names 555-607
-- sr_nulls 610-629
-- sr_cell 632-648
-- sr_order 650-663
-- sr_distinct 667-704
-- sr_named 708-736
-- sr_keys 738-770
-- sr_points 773-788
-- sr_refs 790-838
-- sr_type 844-851
-- sr_type_name 853-859
-- sr_label 862-865
-- sr_key_name 867-873
-- sr_reference 875-882
-- sr_column 884-909
-- sr_create 911-941
-- sr_alter 944-962
-- sr_about 965-984
-- sr_abouts 986-1037
-- sr_number 1039-1044
-- sr_scalar 1046-1074
-- sr_cells 1077-1093
-- sr_write 1095-1140
-- sq_tables 1142-1174
+- struct sr_member 26-45
+- struct sr_row 47-51
+- struct sr_table 53-70
+- struct sr_ref 72-77
+- struct sr_ctx 79-92
+- sr_nomem 98-101
+- sr_path_of 103-116
+- sr_refuse 119-131
+- sr_refuse_name 133-137
+- sr_hash 143-152
+- sr_slots 154-177
+- sr_joined 180-200
+- sr_find 202-218
+- sr_place 221-280
+- sr_value 286-332
+- sr_table_new 334-349
+- sr_record 354-413
+- sr_list 416-453
+- sr_top 456-491
+- struct sr_name 497-500
+- sr_low 502-504
+- sr_name_order 506-519
+- sr_apart 522-537
+- sr_reserved 539-555
+- sr_names 557-609
+- sr_nulls 612-631
+- sr_cell 634-650
+- sr_order 652-665
+- sr_distinct 669-706
+- sr_named 710-738
+- sr_keys 740-772
+- sr_points 775-791
+- sr_refs 793-841
+- sr_type 847-854
+- sr_type_name 856-862
+- sr_label 865-868
+- sr_key_name 870-876
+- sr_reference 878-885
+- sr_column 887-912
+- sr_create 914-944
+- sr_alter 947-965
+- sr_about 968-987
+- sr_abouts 989-1040
+- sr_number 1042-1047
+- sr_scalar 1049-1077
+- sr_cells 1080-1096
+- sr_write 1098-1144
+- sq_tables 1146-1178
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42
@@ -6883,43 +6887,43 @@
 - w_utf8 92-94
 - w_path 97-120
 - w_value 128-157
-- w_real 161-169
-- w_typed 173-209
-- w_type_of 211-229
-- w_add 236-241
-- w_reach 245-263
-- w_bad_cell 265-270
-- w_order_of 272-286
-- w_places 288-290
-- w_remember 294-331
-- w_list_of 334-367
-- w_row 370-426
-- w_select 429-437
-- w_without 440-460
-- w_table 462-535
-- w_tables 538-567
-- w_name 574-582
-- w_booleans 585-615
-- w_flat 617-639
-- w_named 642-663
-- w_find 665-676
-- w_col_named 678-688
-- w_nest 690-728
-- w_corrupt 737-740
-- w_recorded 743-770
-- w_word 773-777
-- w_about 780-827
-- w_part 830-860
-- w_whole 863-898
-- w_step 900-907
-- w_undo 912-975
-- struct w_open_node 978-981
-- struct w_walk 983-989
-- w_below 993-1020
-- w_node 1023-1050
-- w_node_row 1052-1123
-- w_nodes 1125-1173
-- w_tree 1179-1242
+- w_real 161-171
+- w_typed 175-211
+- w_type_of 213-231
+- w_add 238-243
+- w_reach 247-265
+- w_bad_cell 267-272
+- w_order_of 274-288
+- w_places 290-292
+- w_remember 296-333
+- w_list_of 336-369
+- w_row 372-428
+- w_select 431-439
+- w_without 442-462
+- w_table 464-537
+- w_tables 540-569
+- w_name 576-584
+- w_booleans 587-617
+- w_flat 619-641
+- w_named 644-665
+- w_find 667-678
+- w_col_named 680-690
+- w_nest 692-730
+- w_corrupt 739-742
+- w_recorded 745-772
+- w_word 775-779
+- w_about 782-829
+- w_part 832-862
+- w_whole 865-900
+- w_step 902-909
+- w_undo 914-977
+- struct w_open_node 980-983
+- struct w_walk 985-991
+- w_below 995-1022
+- w_node 1025-1052
+- w_node_row 1054-1125
+- w_nodes 1127-1175
+- w_tree 1181-1244
 `tools/query/whole.h`
 - struct w_col 20-24
 - struct w_link 27-31
