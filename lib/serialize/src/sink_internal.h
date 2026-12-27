@@ -71,6 +71,7 @@ CF_INLINE void cfi_sink_putc(cf_sink* s, char c) {
 /* The low n bytes of v, which are eight at most, the lowest first. With room for all
    eight they go as one word, what is past the n being room that is written later. */
 CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
+    cf_u64 left = v;
     char   b[8];
     size_t i;
 
@@ -82,7 +83,8 @@ CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
     }
 #endif
     for (i = 0; i < n; ++i) {
-        b[i] = (char)(unsigned char)((v >> (8u * (unsigned)i)) & 0xFFu);
+        b[i] = (char)(unsigned char)(left & 0xFFu);
+        left = left >> 8;
     }
     cf_sink_write(s, b, n);
 }
@@ -90,6 +92,7 @@ CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
 /* What a value of a binary format begins with: the byte `first`, and the low n bytes of
    `arg`, which are eight at most, the highest first. */
 CF_INLINE void cfi_sink_head(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
+    cf_u64 left = arg;
     char   b[9];
     size_t i;
 
@@ -108,7 +111,8 @@ CF_INLINE void cfi_sink_head(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
 #endif
     b[0] = (char)(unsigned char)first;
     for (i = 0; i < n; ++i) {
-        b[n - i] = (char)(unsigned char)((arg >> (8u * (unsigned)i)) & 0xFFu);
+        b[n - i] = (char)(unsigned char)(left & 0xFFu);
+        left     = left >> 8;
     }
     cf_sink_write(s, b, n + 1u);
 }

@@ -3140,15 +3140,14 @@
 - bs_decode_stream 410-420
 - cfi_bson_decode_writeback 428-435
 `lib/serialize/src/bson_emit.c`
-- bs_put 27-35
-- bs_head 39-59
-- bs_put_text 63-73
-- bs_enc_open 75-90
-- bs_enc_table 92-94
-- bs_enc_array 96-98
-- bs_enc_scalar 100-149
-- bs_enc_end 153-178
-- cfi_bson_encoder 180-197
+- bs_head 29-49
+- bs_put_text 53-67
+- bs_enc_open 69-84
+- bs_enc_table 86-88
+- bs_enc_array 90-92
+- bs_enc_scalar 94-143
+- bs_enc_end 147-172
+- cfi_bson_encoder 174-191
 `lib/serialize/src/bson_internal.h`
 - struct bs_open 18-21
 - struct bs_enc 23-28
@@ -3284,20 +3283,19 @@
 - cfi_cbor_lazy_value 1226-1252
 - cfi_cbor_decode_writeback 1257-1260
 `lib/serialize/src/cbor_emit.c`
-- cbor_put 33-42
-- cbor_put_head 46-60
-- cbor_put_text 63-68
-- cbor_put_int 70-76
-- typedef cbor_float_is_32 81
-- cbor_half 86-113
-- cbor_put_real 117-147
-- cbor_put_byte 151-153
-- cbor_enc_open 158-168
-- cbor_enc_table 170-172
-- cbor_enc_array 174-176
-- cbor_enc_scalar 178-214
-- cbor_enc_end 216-225
-- cfi_cbor_encoder 227-244
+- cbor_put_head 35-48
+- cbor_put_text 51-60
+- cbor_put_int 62-68
+- typedef cbor_float_is_32 73
+- cbor_half 78-105
+- cbor_put_real 109-139
+- cbor_put_byte 143-145
+- cbor_enc_open 150-160
+- cbor_enc_table 162-164
+- cbor_enc_array 166-168
+- cbor_enc_scalar 170-206
+- cbor_enc_end 208-217
+- cfi_cbor_encoder 219-236
 `lib/serialize/src/cbor_internal.h`
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
@@ -3552,36 +3550,37 @@
 - dom_open 109-123
 - dom_table 125-127
 - dom_array 129-131
-- dom_place 134-152
-- dom_scalar 154-178
-- dom_end 180-188
-- dom_text 192-200
-- dom_work 202-210
-- dom_same_name 212-217
-- dom_member 221-227
-- dom_repeat 230-237
-- dom_link_few 242-255
-- struct dom_seen 258-262
-- dom_link_table 267-308
-- dom_link 313-324
-- cf_dom_read 326-384
-- cf_dom_free 386-390
-- cf_dom_root 392-394
-- cf_dom_kind 396-398
-- cf_dom_name 400-405
-- cf_dom_first 407-409
-- cf_dom_next 411-413
-- cf_dom_find 415-427
-- cf_dom_value 429-435
-- cf_dom_at 437-447
-- cfi_dom_textual 449-451
-- dom_put 454-462
-- struct dom_columns 469-476
-- dom_column_at 479-486
-- dom_columns_grow 489-510
-- dom_columns_of 513-554
-- dom_record 557-586
-- dom_write_rows 589-648
+- dom_place 134-155
+- dom_scalar 157-181
+- dom_end 183-191
+- dom_text 195-203
+- dom_work 205-213
+- dom_same_name 215-220
+- dom_member 224-230
+- dom_repeat 233-240
+- dom_link_few 245-258
+- struct dom_seen 261-265
+- dom_link_table 270-311
+- dom_link 316-327
+- cf_dom_read 329-387
+- cf_dom_free 389-393
+- cf_dom_root 395-397
+- cf_dom_kind 399-401
+- cf_dom_name 403-408
+- cf_dom_first 410-412
+- cf_dom_next 414-416
+- cf_dom_find 418-430
+- cf_dom_value 432-438
+- cf_dom_at 440-450
+- cfi_dom_textual 452-454
+- dom_put 457-465
+- struct dom_columns 472-479
+- dom_column_at 482-489
+- dom_columns_grow 492-513
+- dom_columns_of 516-557
+- dom_record 560-589
+- dom_rows_in 593-652
+- dom_write_rows 654-666
 `lib/serialize/src/escapes_internal.h`
 - escapes_letter 20-27
 - escapes_digit 38-42
@@ -3884,27 +3883,27 @@
 - js_top 1542-1558
 - js_bottom 1561-1568
 - js_document 1571-1575
-- js_part_members 1579-1609
-- cfi_json_part 1611-1631
-- js_decode 1634-1650
-- js_decode_feed 1654-1672
-- json_decode_stream 1674-1678
-- json5_decode_stream 1680-1684
-- json_decode 1692-1699
-- cfi_json_projection_probe 1702-1708
-- json5_decode 1711-1718
-- cfi_json_decode_insitu 1721-1732
-- js_lazy_scan 1741-1749
-- js_lazy_string 1753-1801
-- js_lazy_word 1804-1810
-- js_lazy_name 1813-1835
-- js_lazy_walk 1839-1907
-- cfi_json_lazy_index 1909-1915
-- cfi_json_lazy_name 1917-1932
-- js_lazy_same 1935-1941
-- cfi_json_lazy_named 1943-1997
-- js_lazy_read 2000-2042
-- cfi_json_lazy_value 2044-2061
+- js_part_members 1579-1614
+- cfi_json_part 1616-1636
+- js_decode 1639-1655
+- js_decode_feed 1659-1677
+- json_decode_stream 1679-1683
+- json5_decode_stream 1685-1689
+- json_decode 1697-1704
+- cfi_json_projection_probe 1707-1713
+- json5_decode 1716-1723
+- cfi_json_decode_insitu 1726-1737
+- js_lazy_scan 1746-1754
+- js_lazy_string 1758-1806
+- js_lazy_word 1809-1815
+- js_lazy_name 1818-1840
+- js_lazy_walk 1844-1912
+- cfi_json_lazy_index 1914-1920
+- cfi_json_lazy_name 1922-1937
+- js_lazy_same 1940-1946
+- cfi_json_lazy_named 1948-2002
+- js_lazy_read 2005-2047
+- cfi_json_lazy_value 2049-2066
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -4050,19 +4049,18 @@
 - mp_decode 544-546
 - cfi_msgpack_decode_writeback 549-552
 `lib/serialize/src/msgpack_emit.c`
-- mp_put 26-35
-- mp_put_str_head 38-51
-- mp_put_text 54-62
-- mp_put_int 65-95
-- typedef mp_float_is_32 99
-- mp_put_real 103-128
-- mp_enc_member 133-141
-- mp_enc_open 145-166
-- mp_enc_table 168-170
-- mp_enc_array 172-174
-- mp_enc_scalar 176-214
-- mp_enc_end 218-239
-- cfi_msgpack_encoder 241-258
+- mp_put_str_head 27-40
+- mp_put_text 43-55
+- mp_put_int 58-76
+- typedef mp_float_is_32 80
+- mp_put_real 84-109
+- mp_enc_member 114-122
+- mp_enc_open 126-147
+- mp_enc_table 149-151
+- mp_enc_array 153-155
+- mp_enc_scalar 157-195
+- mp_enc_end 199-220
+- cfi_msgpack_encoder 222-239
 `lib/serialize/src/msgpack_internal.h`
 - struct mp_open 18-21
 - struct mp_enc 23-28
@@ -4250,7 +4248,9 @@
 - cfi_sink_put 49-56
 - cfi_sink_puts 59-61
 - cfi_sink_putc 64-69
-- cfi_name_bare 80-110
+- cfi_sink_low 73-90
+- cfi_sink_head 94-118
+- cfi_name_bare 129-159
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-51
@@ -4281,20 +4281,20 @@
 - sm_decode 573-575
 - cfi_smile_decode_writeback 578-581
 `lib/serialize/src/smile_emit.c`
-- sm_byte 23-25
-- sm_put_vint 29-41
-- sm_put_int 43-53
-- sm_put_real 57-67
-- sm_is_ascii 70-78
-- sm_put_long 81-90
-- sm_put_key 92-106
-- sm_put_text 109-127
-- sm_enc_open 129-145
-- sm_enc_table 147-149
-- sm_enc_array 151-153
-- sm_enc_scalar 155-191
-- sm_enc_end 193-202
-- cfi_smile_encoder 204-221
+- sm_byte 24-26
+- sm_put_vint 30-42
+- sm_put_int 44-54
+- sm_put_real 58-68
+- sm_is_ascii 71-79
+- sm_put_long 82-95
+- sm_put_key 97-111
+- sm_put_text 114-136
+- sm_enc_open 138-154
+- sm_enc_table 156-158
+- sm_enc_array 160-162
+- sm_enc_scalar 164-200
+- sm_enc_end 202-211
+- cfi_smile_encoder 213-230
 `lib/serialize/src/smile_internal.h`
 - struct sm_enc 15-20
 - typedef sm_enc_fits 23
@@ -4703,16 +4703,15 @@
 - ub_decode 489-491
 - cfi_ubjson_decode_writeback 494-497
 `lib/serialize/src/ubjson_emit.c`
-- ub_put 27-36
-- ub_put_int 39-53
-- ub_put_real 56-70
-- ub_put_text 74-79
-- ub_enc_open 81-93
-- ub_enc_table 95-97
-- ub_enc_array 99-101
-- ub_enc_scalar 103-144
-- ub_enc_end 146-155
-- cfi_ubjson_encoder 157-174
+- ub_put_int 28-42
+- ub_put_real 45-59
+- ub_put_text 63-72
+- ub_enc_open 74-86
+- ub_enc_table 88-90
+- ub_enc_array 92-94
+- ub_enc_scalar 96-137
+- ub_enc_end 139-148
+- cfi_ubjson_encoder 150-167
 `lib/serialize/src/ubjson_internal.h`
 - struct ub_enc 15-20
 - typedef ub_enc_fits 23
@@ -5639,35 +5638,36 @@
 - sq_returns 124-153
 - sq_copied 157-175
 - sq_text 177-191
-- sq_begin 197-212
-- sq_commit 214-216
-- sq_row 218-230
-- sq_data_row 232-243
-- sq_comma 245-247
-- sq_data_end 249-251
-- sq_null 253-255
-- sq_rows_end 257-266
-- sq_starts 269-285
-- sq_table_ok 287-306
-- struct sq_path 313-317
-- sq_enter 320-347
-- sq_next 351-372
-- sq_nan 375-382
-- sq_is_nan 384-386
-- sq_is_nan 388-391
-- sq_type 394-411
-- sq_probe 415-426
-- sq_near_middle 431-473
-- sq_exact 477-509
-- sq_real 514-534
-- sq_node_value 539-564
-- sq_check 567-592
-- sq_depth 594-611
-- sq_kept 613-637
-- sq_nodes 639-690
+- sq_begin 197-221
+- sq_table 223-227
+- sq_commit 229-245
+- sq_row 247-259
+- sq_data_row 261-272
+- sq_comma 274-276
+- sq_data_end 278-280
+- sq_null 282-284
+- sq_rows_end 286-295
+- sq_starts 298-314
+- sq_table_ok 316-337
+- struct sq_path 344-348
+- sq_enter 351-378
+- sq_next 382-403
+- sq_nan 406-413
+- sq_is_nan 415-417
+- sq_is_nan 419-422
+- sq_type 425-442
+- sq_probe 446-457
+- sq_near_middle 462-504
+- sq_exact 508-540
+- sq_real 545-565
+- sq_node_value 570-595
+- sq_check 598-623
+- sq_depth 625-642
+- sq_kept 644-668
+- sq_nodes 670-721
 `tools/codec/sql_out.h`
-- enum sq_dialect 13-29
-- struct sq_records 76-82
+- enum sq_dialect 13-30
+- struct sq_records 79-85
 `tools/codec/sql_records.c`
 - struct sr_member 26-45
 - struct sr_row 47-51
@@ -5709,15 +5709,15 @@
 - sr_key_name 884-890
 - sr_reference 892-899
 - sr_column 901-926
-- sr_create 928-958
-- sr_alter 961-979
-- sr_about 982-1001
-- sr_abouts 1003-1054
-- sr_number 1056-1061
-- sr_scalar 1063-1091
-- sr_cells 1094-1110
-- sr_write 1112-1158
-- sq_tables 1160-1192
+- sr_create 928-957
+- sr_alter 960-978
+- sr_about 981-1000
+- sr_abouts 1002-1053
+- sr_number 1055-1060
+- sr_scalar 1062-1090
+- sr_cells 1093-1109
+- sr_write 1111-1157
+- sq_tables 1159-1191
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42
@@ -6724,17 +6724,17 @@
 - w_catalog 247-297
 - struct w_guard 304-307
 - w_is 309-311
-- w_allowed 316-341
-- w_authorize 343-354
-- w_line 357-367
-- w_script 369-422
-- w_file 425-461
-- w_source 467-493
-- w_entries 497-552
-- w_database 555-581
-- w_run 583-590
-- w_open 592-630
-- w_close 632-635
+- w_allowed 316-351
+- w_authorize 353-364
+- w_line 367-377
+- w_script 379-432
+- w_file 435-471
+- w_source 477-503
+- w_entries 507-562
+- w_database 565-591
+- w_run 593-600
+- w_open 602-641
+- w_close 643-646
 `tools/query/source.c`
 - ident 16-31
 - dup_n 33-40
@@ -6890,55 +6890,56 @@
 - enum w_type 18-25
 - enum w_gap 27-35
 - struct w_place 38-42
-- struct w_plan 45-61
-- struct w_ctx 63-71
-- w_full 73-80
-- w_failed 82-90
-- w_utf8 93-95
-- w_path 98-121
-- w_value 129-158
-- w_real 162-172
-- w_typed 176-212
-- w_type_of 214-232
-- w_add 239-244
-- w_reach 248-266
-- w_bad_cell 268-273
-- w_order_of 275-289
-- w_places 291-293
-- w_remember 297-334
-- w_list_of 337-370
-- w_row 373-429
-- w_select 432-440
-- w_without 443-463
-- w_table 465-538
-- w_tables 541-570
-- w_name 577-585
-- w_booleans 588-618
-- w_flat 620-642
-- w_named 645-666
-- w_find 668-679
-- w_col_named 681-691
-- w_nest 693-731
-- w_corrupt 740-743
-- w_recorded 746-773
-- w_word 776-780
-- w_about 783-830
-- w_part 833-863
-- w_whole 866-901
-- w_step 903-910
-- w_undo 915-978
-- struct w_open_node 981-984
-- struct w_walk 986-992
-- w_below 996-1023
-- w_node 1026-1053
-- w_node_row 1055-1126
-- w_nodes 1128-1176
-- w_tree 1182-1245
+- struct w_plan 45-62
+- struct w_ctx 64-72
+- w_full 74-81
+- w_failed 83-91
+- w_utf8 94-96
+- w_path 99-122
+- w_value 130-159
+- w_real 163-173
+- w_typed 177-213
+- w_type_of 215-233
+- w_add 240-245
+- w_reach 249-267
+- w_bad_cell 269-274
+- w_order_of 276-290
+- w_places 292-294
+- w_remember 298-335
+- w_list_of 338-371
+- w_row 374-430
+- w_select_linked 435-457
+- w_select 460-468
+- w_without 471-491
+- w_table 493-566
+- w_tables 569-598
+- w_name 605-613
+- w_booleans 616-646
+- w_flat 648-670
+- w_named 673-694
+- w_find 696-707
+- w_col_named 709-719
+- w_nest 721-760
+- w_corrupt 769-772
+- w_recorded 775-802
+- w_word 805-809
+- w_about 812-859
+- w_part 862-892
+- w_whole 895-930
+- w_step 932-939
+- w_undo 944-1007
+- struct w_open_node 1010-1013
+- struct w_walk 1015-1021
+- w_below 1025-1052
+- w_node 1055-1082
+- w_node_row 1084-1155
+- w_nodes 1157-1209
+- w_tree 1215-1278
 `tools/query/whole.h`
 - struct w_col 20-24
 - struct w_link 27-31
 - struct w_rel 33-42
-- struct w_db 45-55
+- struct w_db 45-56
 `tools/say.h`
 - tool_line 15-27
 `tools/stdout_done.h`

@@ -147,6 +147,19 @@ script(2 "row 1, column 'dept': it names no row, and would be lost"
 script(2 "table 'c': its list has the name of something"
        "CREATE TABLE p(id INTEGER PRIMARY KEY, c); CREATE TABLE c(p REFERENCES p);
 INSERT INTO p VALUES (1, 1); INSERT INTO c VALUES (1);" --nest c.p)
+# The key that SQLite finds: by its collation, and by its type.
+script(0 - "CREATE TABLE p(k TEXT COLLATE NOCASE PRIMARY KEY);
+CREATE TABLE c(k TEXT REFERENCES p, n INT);
+INSERT INTO p VALUES ('A'), ('b'); INSERT INTO c VALUES ('a', 1), ('B', 2), ('A', 3);" --nest c.k)
+string(REGEX REPLACE "[ \n]" "" out "${out}")
+equal("a key by its collation"
+      "{\"p\":[{\"k\":\"A\",\"c\":[{\"n\":1},{\"n\":3}]},{\"k\":\"b\",\"c\":[{\"n\":2}]}]}")
+script(0 - "CREATE TABLE p(k INTEGER PRIMARY KEY); CREATE TABLE c(k TEXT REFERENCES p, n INT);
+INSERT INTO p VALUES (1), (2); INSERT INTO c VALUES ('2', 1), ('1', 2);" --nest c.k)
+string(REGEX REPLACE "[ \n]" "" out "${out}")
+equal("a key by its type"
+      "{\"p\":[{\"k\":1,\"c\":[{\"n\":2}]},{\"k\":2,\"c\":[{\"n\":1}]}]}")
+script(2 "not allowed" "CREATE TEMP TABLE c(x);")
 script(2 "not allowed" "${two}CREATE TABLE c AS SELECT x FROM a;")
 script(2 "not allowed" "CREATE TABLE c AS SELECT 1 AS x;")
 script(2 "column 'x': text that is not UTF-8"
@@ -183,10 +196,29 @@ spoilt("column '_parent': there is no row that it names" "(1,'A1',0,'new')"
        "(1,'A9',0,'new')")
 string(REGEX REPLACE "CREATE TABLE \"_configforge_columns\"[^\n]*\n" "" text "${made}")
 string(REGEX REPLACE "INSERT INTO \"_configforge_columns\" VALUES[^;]*;" "" text "${text}")
+script(2 "NOT NULL constraint failed: _configforge_made" "${text}")
+string(REPLACE "\"n\" + 8" "\"n\" + 7" text "${text}")
 script(2 "'_configforge_columns': the one of the two" "${text}")
 script(2 "--nest: s\\.sql records" "${made}" --nest orders.buyer)
 file(READ ${DATA}/sql-nodes.sqlite.sql made)
 spoilt("the first node is the document" "(0,'','table',NULL)" "(0,'a','table',NULL)")
+file(WRITE ${WORK}/more.sql "${made}")
+file(REMOVE ${WORK}/more.db)
+file(APPEND ${WORK}/more.sql "ALTER TABLE \"sql-nodes\" ADD COLUMN note TEXT;\n")
+run(${MAKE_DB} 0 - more.sql more.db)
+run(${QUERY} 2 "a column of it is not recorded" --document --source sqlite:more.db --format json)
+# A table that is there already is left as it was, by a program that goes on behind an
+# error too.
+file(WRITE ${WORK}/there.sql "CREATE TABLE \"sql-nodes\"(seq, path, type, value);
+INSERT INTO \"sql-nodes\" VALUES (7, 'mine', 'int', 1);
+CREATE TABLE _configforge_made(a); INSERT INTO _configforge_made VALUES (8);\n")
+file(REMOVE ${WORK}/there.db)
+run(${MAKE_DB} 0 - there.sql there.db)
+run(${MAKE_DB} 1 "already exists" --on ${DATA}/sql-nodes.sqlite.sql there.db)
+run(${QUERY} 0 - --document --source sqlite:there.db --format json)
+string(REGEX REPLACE "[ \n]" "" out "${out}")
+equal("the table that was there"
+      "{\"sql-nodes\":[{\"seq\":7,\"path\":\"mine\",\"type\":\"int\",\"value\":1}],\"_configforge_made\":[{\"a\":8}]}")
 
 # The command line.
 set(from --document --source sql:s.sql)

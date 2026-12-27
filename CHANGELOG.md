@@ -12,13 +12,17 @@ nothing: the C interface is not frozen, and a minor bump may change it.
   - records: JSON 3.6 and 3.9 times, YAML 10.8 and 10.4, TOML 7.6 and 11
   - tables of many names: 1.5 to 3.8 times
   - whole numbers 1.4 to 2 times; reals of a few digits 1.1 to 1.5, of 17 digits 1.4 to 1.9; one that is a power of two is turned to text about 30 times as fast
-  - texts of many escapes: JSON 1.6 and 1.7 times, YAML 1.2, TOML 1.1 and 1.2; XML 1.0 to 1.2
+  - texts of many escapes: JSON 1.6 and 1.7 times, YAML 1.2, TOML 1.1 and 1.2; XML 0.9 to 1.2, by which bytes they are
 - The binary formats are read faster. Against 2.11.0, 1 MiB, by time, GCC and Clang alike (P-20, D-319):
   - MessagePack: 1.6 to 2.4 times where values are small, 1.1 for long texts
   - CBOR: 1.4 to 2.0 times where values are small
-  - BSON: 1.2 to 1.6 times
+  - BSON: 1.2 to 1.6 times; deep nesting and long texts about as before
   - UBJSON, Smile, Ion, Avro and bencode: 6 to 23%
-- Very small documents of every text format and of CBOR are read faster, 3 to 22% by time and 1 to 4% by instructions: a short UTF-8 text is checked without a loop, and JSON asks less before its first value (P-20)
+- The binary formats are written faster. Against 2.11.0, 1 MiB, by time, GCC and Clang (P-20):
+  - records of short texts: CBOR 3.2 and 3.1 times
+  - values of many kinds: CBOR 1.5 and 1.7 times, MessagePack 1.5 and 1.8
+  - lists of small numbers: 1.04 to 1.6 times, Smile the least
+- Very small documents of every text format and of CBOR are read faster, 3 to 22% by time: a short UTF-8 text is checked without a loop, and JSON asks less before its first value (P-20)
 - Strings of many escapes are read faster: JSON by 13% with GCC and 6% with Clang, TOML by 5% and 3% (P-20)
 - `cf_sink_write` takes bytes that lie in the sink's own buffer: they are read before they are written
 
@@ -36,6 +40,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- A value of a `cf_dom` read from a binary document has its own byte as its place; it had the first value's
 - `configforge query --format` refuses text and column names that are not UTF-8; they were written as they were
 - `configforge query --format` ends with exit 2 where a long result cannot be written, as on a full disk; it could end with 0. `configforge diff` asks the same of its output
 - The YAML writer gives an empty list at the top as `[]`; it wrote nothing, which reads as an empty table

@@ -1600,6 +1600,11 @@ static cf_bool js_part_members(js_scan* s, cfi_json_member_ok ok, void* ctx) {
             return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
         }
         ++s->t.p;
+#ifdef JS_MEMBERS
+        /* No run of numbers here: js_members would read the names behind this one by
+           itself, and `ok` is asked about each. */
+        s->run = 0u;
+#endif
         if (((klen + 1u) > sizeof(s->scratch)) ? !js_value(s, s->kbuf, klen)
                                                : !js_kept(s, klen)) {
             return CF_FALSE;

@@ -194,6 +194,19 @@ static void test_cut(void) {
     check(bad == 0, "a page cut at each byte");
 }
 
+/* Whole numbers one behind the other, whose names a page has once like any other. */
+static void test_numbers(void) {
+    static const char text[] =
+        "<script type=\"application/json\">"
+        "{\"a\":1,\"b\":2,\"c\":3,\"d\":4,\"e\":5,\"f\":6,\"g\":\"0123456789\"}"
+        "</script>\n<script type=\"application/json\" id=e>7</script>";
+    cf_error err = CF_ERROR_INIT;
+    cf_dom*  d   = page(text, sizeof text - 1u, &err);
+
+    check(d == NULL && err.where.line == 2u, "a number's name that another script has");
+    cf_dom_free(d);
+}
+
 /* More keys than the first tables of them hold. */
 static void test_many(void) {
     static char text[64 * 200];
@@ -219,6 +232,7 @@ int main(void) {
     test_passed();
     test_refused();
     test_cut();
+    test_numbers();
     test_many();
     return cf_test_done();
 }

@@ -928,8 +928,7 @@ static void sr_column(const sr_ctx* c, sq_out* o, const sr_table* t,
 static void sr_create(const sr_ctx* c, sq_out* o, const sr_table* t) {
     size_t i, n = 0;
 
-    sq_puts(o, "CREATE TABLE ");
-    sq_name(o, t->name, t->nlen);
+    sq_table(o, t->name, t->nlen);
     sq_puts(o, " (");
     if (t->key == NULL) {
         sq_puts(o, (c->dialect == SQ_SQLITE) ? "\"_id\" INTEGER PRIMARY KEY, "

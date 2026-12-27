@@ -229,6 +229,11 @@ endif()
 if(NOT "${q_err}" MATCHES "not in the document: 1 views, 0 triggers")
   message(FATAL_ERROR "whole: the view is not said: ${q_err}")
 endif()
+q_run(cased 0 --document --source "postgres:good/cased" --format json --nest c.up)
+string(REGEX REPLACE "[ \n]" "" q_out "${q_out}")
+if(NOT "${q_out}" MATCHES "\"p\":\\[{\"K\":2,\"k\":1,\"c\":\\[{\"id\":5}\\]}\\]")
+  message(FATAL_ERROR "cased: the wrong one of two names: ${q_out}")
+endif()
 q_refused(whole_type "amount.*numeric" --document --source
           "postgres:good/inventory" --format json)
 q_refused(whole_none "there is no table in it" --document --source

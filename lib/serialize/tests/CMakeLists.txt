@@ -4,7 +4,7 @@ cf_component_tests(serialize configforge_serialize)
 
 # D-109: what each format can hold, held to what its codec says.
 cf_unit_tests(test_holds test_text_escape test_oom_decode test_dom test_insitu test_lazy
-              test_stream test_inplace test_csv test_html
+              test_stream test_inplace test_csv test_html test_place
               test_stream_native)
 # Under Valgrind on a slow machine its reads, each document cut at each byte, take
 # about as long as verify.cmake lets a test run, 900 seconds. None of them is left out.

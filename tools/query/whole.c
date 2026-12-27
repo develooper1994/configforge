@@ -48,10 +48,11 @@ typedef struct w_plan {
     cf_bool        planned;
     cf_bool        done;
     cf_bool        scalars;
-    struct w_plan* parent; /* NULL: a list at the top */
-    size_t         up;     /* of the parent's columns, the one that is named, */
-    size_t         own;    /* and the one that names it */
-    q_seg*         at;     /* the list's place, in the parent's record or at the top */
+    struct w_plan* parent;  /* NULL: a list at the top */
+    size_t         up;      /* of the parent's columns, the one that is named, */
+    size_t         own;     /* and the one that names it */
+    cf_bool        by_link; /* which it does as a foreign key of SQLite does */
+    q_seg*         at;      /* the list's place, in the parent's record or at the top */
     size_t         n;
     w_gap          gap; /* what a record without rows has: an empty list, or none */
     size_t         pos; /* the column of the order, or W_NONE: the table's own */
@@ -428,6 +429,33 @@ static int w_row(w_ctx* c, w_plan* p, sqlite3_stmt* st, size_t row, cv_node* lis
     return rc;
 }
 
+/* The same where SQLite has the foreign key: the cell that names a row is the key of
+   that row, found as SQLite finds it, by the collation and the type of the key's column
+   (the + takes the cell's own type off), or is as it is when there is none. */
+static char* w_select_linked(const w_plan* p) {
+    const w_rel* r   = p->rel;
+    const char*  key = p->parent->rel->col[p->up].sql;
+    const char*  own = r->col[p->own].sql;
+    char*        sql = sqlite3_mprintf("SELECT ");
+    size_t       i;
+
+    for (i = 0; i < r->ncols && sql != NULL; ++i) {
+        const char* comma = (i == 0u) ? "" : ",";
+
+        sql =
+            (i != p->own)
+                ? sqlite3_mprintf("%z%sc.%s", sql, comma, r->col[i].sql)
+                : sqlite3_mprintf("%z%scoalesce((SELECT k.%s FROM %s AS k WHERE k.%s = "
+                                  "+c.%s),c.%s)",
+                                  sql, comma, key, p->parent->rel->sql, key, own, own);
+    }
+    if (sql == NULL) {
+        return NULL;
+    }
+    return sqlite3_mprintf("%z FROM %s AS c ORDER BY %d%s%s", sql, r->sql,
+                           (int)p->own + 1, (*r->order != '\0') ? "," : "", r->order);
+}
+
 /* `SELECT *` in the order of the rows, those of one list beside each other. */
 static char* w_select(const w_plan* p) {
     const w_rel* r   = p->rel;
@@ -463,7 +491,7 @@ static int w_without(w_ctx* c, const w_plan* p) {
 }
 
 static int w_table(w_ctx* c, w_plan* p) {
-    char*         sql  = w_select(p);
+    char*         sql  = p->by_link ? w_select_linked(p) : w_select(p);
     sqlite3_stmt* st   = NULL;
     cv_node*      list = NULL;
     w_place*      last = NULL;
@@ -715,9 +743,9 @@ static int w_nest(w_ctx* c, const char* z) {
                      "--nest %s: the column is no foreign key of its own", z);
         return 2;
     }
-    p->parent = w_find(c, link->table, CF_FALSE);
+    p->parent = w_find(c, link->table, c->w->exact);
     if (p->parent != NULL) {
-        p->up = (link->to != NULL) ? w_col_named(p->parent->rel, link->to, CF_FALSE)
+        p->up = (link->to != NULL) ? w_col_named(p->parent->rel, link->to, c->w->exact)
                                    : p->parent->rel->key;
     }
     if (p->parent == NULL || p->up == W_NONE) {
@@ -726,6 +754,7 @@ static int w_nest(w_ctx* c, const char* z) {
         return 2;
     }
     p->own            = col;
+    p->by_link        = c->w->exact ? CF_FALSE : CF_TRUE;
     p->cell[col].skip = CF_TRUE;
     return 0;
 }
@@ -1135,6 +1164,10 @@ static int w_nodes(w_ctx* c, w_plan* p) {
     w_walk*                  k = (w_walk*)calloc(1u, sizeof *k);
     int                      rc;
 
+    if (seq != W_NONE && p->rel->ncols != 4u) {
+        free(k);
+        return w_corrupt(c, p->rel->name, "a column of it is not recorded");
+    }
     if (seq == W_NONE) {
         free(k);
         return w_corrupt(c, p->rel->name, "it has not the columns that are read");

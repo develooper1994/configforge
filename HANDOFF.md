@@ -1,5 +1,7 @@
 # Handoff
 
+Before a push: `gate.trace` also in a build with the default options (no SQLite, no libpq), as CI's `arm64` and `evidence` jobs have it; a decision that names a test of an optional part gives its scope, `[sqlite]` or `[postgres]`. And the library by Clang without optimisation (`-DCMAKE_BUILD_TYPE=Debug`), where a function of many vector steps takes most of the stack budget: `mutation` and `infer` build so. And `clang-tidy` over `lib/` and `tools/`, whole and not its first lines, and `gate.semgrep` with the version of `scripts/buildenv/semgrep-requirements.txt` in a virtual environment: `clang` and `lint` run them, and neither is in a plain build. The newest `clang-tidy` with `--checks=clang-diagnostic-*` and `-Wall -Wextra` shows what the newest Clang refuses where the machine's own is older; `iwyu` stops at the first file unless it is built with `--keep-going`; and `--preset full -DCF_WITH_PQ=ON` is a build of its own, with its own stack sizes.
+
 State of 2026-12-26, by Claude-Platform. Check each line against the tree and the runs
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
@@ -80,15 +82,9 @@ in windows.h, whose macros (`near`, `far`, `small`) are no names for a variable:
 
 To do, in this order:
 
-* Found by the audit of 2026-12-27, before 2.12.0 may go out: the binary
-  writers are slower than 2.11.0 (CBOR and MessagePack `array-huge` 0.66 to
-  0.90, `nest-deep` 0.70 to 0.84): `cf_sink_write` of one byte goes through
-  `cfi_sink_put` and `cfi_sink_copy`. The bench's `--mode write` has no binary
-  writer, so it was not seen: give it one first. Then the lines of the
-  CHANGELOG that do not hold (BSON `nest-deep`, `cbor-many-tiny`'s
-  instructions, XML of `strings-escape`), the three gaps of `test_far`, and the
-  reason under 15.5 for `mp_near` and `escapes_write`.
-* #383 (the findings of #382's review) is to be merged into this branch.
+* The audit of 2026-12-27 is worked off: the binary writers, `cf_dom`'s
+  places, the claims, `test_place`. The bench's `--mode write` still has no
+  binary writer.
 
 1. The version is 2.10.0 already, with its changelog, D-306 (XML), D-307 (JSON
    and lists of records) and 2.9's functions as `CF_API`. D-308 (XML's gaps, its writer):

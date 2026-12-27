@@ -52,6 +52,7 @@ typedef struct w_db {
     int             late;
     size_t          views; /* what a database has and a document does not */
     size_t          triggers;
+    cf_bool         exact; /* names that differ in case alone are two: PostgreSQL */
 } w_db;
 
 /* What a --source of --document is. */

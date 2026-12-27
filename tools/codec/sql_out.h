@@ -23,9 +23,10 @@ typedef struct sq_out {
     size_t     cap;
     cf_bool    failed;
     sq_dialect dialect;
-    unsigned   rows; /* of the INSERT that is open */
-    cf_bool    copy; /* data by COPY ... FROM stdin (D-318), for PostgreSQL */
-    cf_bool    data; /* the rows of such a COPY are open */
+    unsigned   rows;   /* of the INSERT that is open */
+    size_t     tables; /* that were made */
+    cf_bool    copy;   /* data by COPY ... FROM stdin (D-318), for PostgreSQL */
+    cf_bool    data;   /* the rows of such a COPY are open */
 } sq_out;
 
 /* CF_FALSE when there is no memory. */
@@ -48,6 +49,8 @@ cf_bool sq_nan(double r);
 /* The start of a script, with its two tables of its own, and its end. */
 void sq_begin(sq_out* o);
 void sq_commit(sq_out* o);
+/* "CREATE TABLE" and the name, for every table that is made between the two. */
+void sq_table(sq_out* o, const char* name, size_t n);
 /* The next row of `table` up to its '(', the values and the ')' being the caller's; and
    the end of the rows, which another table's or another statement needs. */
 void sq_row(sq_out* o, const char* table, size_t n);

@@ -1162,9 +1162,34 @@ static void test_binary_room(void) {
     cf_dom_free(d);
 }
 
+/* A value of a binary document has its own byte, not the first one's. */
+static void test_binary_places(void) {
+#if CF_WITH_MSGPACK
+    static const char  text[] = "\x83\xa1"
+                                "a\x01\xa1"
+                                "b\x02\xa1"
+                                "c\x03";
+    cf_error           err    = CF_ERROR_INIT;
+    cf_blob            in;
+    cf_dom*            d;
+    const cf_dom_node* n;
+
+    cf_blob_mem(&in, text, sizeof text - 1u, "x");
+    d = cf_dom_read(cf_codec_by_name("msgpack"), &in, NULL, &err);
+    check(d != NULL, "three members");
+    n = (d != NULL) ? cf_dom_first(cf_dom_root(d)) : NULL;
+    if (n != NULL && cf_dom_next(n) != NULL) {
+        check(strcmp(cf_dom_at(n).file, cf_dom_at(cf_dom_next(n)).file) != 0,
+              "the second is at another byte than the first");
+    }
+    cf_dom_free(d);
+#endif
+}
+
 int main(void) {
     test_fixtures();
     test_binary_room();
+    test_binary_places();
     test_names();
     test_name_not_utf8();
     test_inline_key_length();
