@@ -234,6 +234,12 @@ string(REGEX REPLACE "[ \n]" "" q_out "${q_out}")
 if(NOT "${q_out}" MATCHES "\"p\":\\[{\"K\":2,\"k\":1,\"c\":\\[{\"id\":5}\\]}\\]")
   message(FATAL_ERROR "cased: the wrong one of two names: ${q_out}")
 endif()
+q_run(heirs 0 --document --source "postgres:good/heirs" --format json)
+string(REGEX REPLACE "[ \n]" "" q_out "${q_out}")
+if(NOT "${q_out}" STREQUAL
+   "{\"up\":[{\"id\":1}],\"down\":[{\"id\":2,\"extra\":\"x\"}],\"parts\":[{\"id\":7}]}")
+  message(FATAL_ERROR "heirs: a row is in two tables, or in none: ${q_out}")
+endif()
 q_refused(whole_type "amount.*numeric" --document --source
           "postgres:good/inventory" --format json)
 q_refused(whole_none "there is no table in it" --document --source

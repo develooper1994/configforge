@@ -53,6 +53,17 @@ CREATE TABLE cased.c(id integer PRIMARY KEY, up integer REFERENCES cased.p(k));
 INSERT INTO cased."P" VALUES (1, 2);
 INSERT INTO cased.p VALUES (2, 1);
 INSERT INTO cased.c VALUES (5, 1);
+-- A row of a table that inherits is that table's and not its parent's too, and a
+-- partitioned table has the rows of its parts.
+DROP SCHEMA IF EXISTS heirs CASCADE;
+CREATE SCHEMA heirs;
+CREATE TABLE heirs.up(id integer);
+CREATE TABLE heirs.down(extra text) INHERITS (heirs.up);
+CREATE TABLE heirs.parts(id integer) PARTITION BY LIST (id);
+CREATE TABLE heirs.part_one PARTITION OF heirs.parts FOR VALUES IN (7);
+INSERT INTO heirs.up VALUES (1);
+INSERT INTO heirs.down VALUES (2, 'x');
+INSERT INTO heirs.parts VALUES (7);
 DROP SCHEMA IF EXISTS made CASCADE;
 CREATE SCHEMA made;
 SET search_path = made;

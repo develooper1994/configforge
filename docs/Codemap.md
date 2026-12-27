@@ -2715,58 +2715,61 @@
 - #define CF_WITH_JSON 40
 - #define CF_WITH_TOML 43
 - #define CF_WITH_PROPERTIES 46
-- #define CF_WITH_CBOR 49
-- #define CF_WITH_MSGPACK 52
-- #define CF_WITH_BSON 55
-- #define CF_WITH_UBJSON 58
-- #define CF_WITH_SMILE 61
-- #define CF_WITH_ION 64
-- #define CF_WITH_BENCODE 67
-- #define CF_WITH_AVRO 70
-- #define CF_WITH_PROTOBUF 73
-- #define CF_WITH_THRIFT 76
-- #define CF_WITH_FLATBUFFERS 79
-- #define CF_WITH_CAPNP 82
-- #define CF_WITH_HCL 91
-- #define CF_WITH_HOCON 94
-- #define CF_WITH_KDL 97
-- #define CF_WITH_PLIST 100
-- #define CF_WITH_TLV 103
-- #define CF_WITH_COMPOSE 106
-- #define CF_WITH_COMPRESS 109
-- #define CF_WITH_ZLIB 112
-- #define CF_WITH_INFLATE 115
-- #define CF_WITH_ZSTD 118
-- #define CF_WITH_LZMA 121
-- #define CF_WITH_LZ4 124
-- #define CF_WITH_PATTERN 127
-- #define CF_WITH_XML 130
-- #define CF_WITH_YAML 135
-- #define CF_WITH_SQLITE 138
-- #define CF_WITH_DIR 144
-- #define CF_WITH_DOTENV 147
-- #define CF_WITH_PREFERENCES 150
-- #define CF_WITH_EMIT 153
-- #define CF_WITH_DOM 156
-- #define CF_WITH_WRITEBACK 159
-- #define CF_WITH_DOCEDIT 162
-- #define CF_WITH_SCHEMA 168
-- #define CF_WITH_INCLUDE 174
-- #define CF_WITH_LIVE 177
-- #define CF_WITH_MEMBERS 180
-- #define CF_WITH_STREAM 183
-- #define CF_WITH_IMAGE 186
-- #define CF_WITH_INSITU 189
-- #define CF_WITH_LAZY 192
-- #define CF_WITH_IMAGE_SHARE 197
-- #define CF_WITH_REPORT 200
-- #define CF_KEY_MAX 228
-- #define CF_MESSAGE_MAX 231
-- #define CF_PATH_MAX 234
-- #define CF_MAX_DEPTH 237
-- #define CF_STREAM_WINDOW 240
-- #define CF_FIXED_LIMITS 243
-- #define CF_BUILD_PROFILE 246
+- #define CF_WITH_CSV 49
+- #define CF_WITH_CBOR 52
+- #define CF_WITH_MSGPACK 55
+- #define CF_WITH_BSON 58
+- #define CF_WITH_UBJSON 61
+- #define CF_WITH_SMILE 64
+- #define CF_WITH_ION 67
+- #define CF_WITH_BENCODE 70
+- #define CF_WITH_AVRO 73
+- #define CF_WITH_PROTOBUF 76
+- #define CF_WITH_THRIFT 79
+- #define CF_WITH_FLATBUFFERS 82
+- #define CF_WITH_CAPNP 85
+- #define CF_WITH_HCL 94
+- #define CF_WITH_HOCON 97
+- #define CF_WITH_KDL 100
+- #define CF_WITH_PLIST 103
+- #define CF_WITH_TLV 106
+- #define CF_WITH_COMPOSE 109
+- #define CF_WITH_COMPRESS 112
+- #define CF_WITH_ZLIB 115
+- #define CF_WITH_INFLATE 118
+- #define CF_WITH_ZSTD 121
+- #define CF_WITH_LZMA 124
+- #define CF_WITH_LZ4 127
+- #define CF_WITH_PATTERN 130
+- #define CF_WITH_XML 133
+- #define CF_WITH_HTML 136
+- #define CF_WITH_YAML 144
+- #define CF_WITH_SQLITE 147
+- #define CF_WITH_DIR 153
+- #define CF_WITH_DOTENV 156
+- #define CF_WITH_PREFERENCES 159
+- #define CF_WITH_EMIT 162
+- #define CF_WITH_DOCEDIT 165
+- #define CF_WITH_DOM 168
+- #define CF_WITH_WRITEBACK 171
+- #define CF_WITH_DOCEDIT 174
+- #define CF_WITH_SCHEMA 180
+- #define CF_WITH_INCLUDE 186
+- #define CF_WITH_LIVE 189
+- #define CF_WITH_MEMBERS 192
+- #define CF_WITH_STREAM 195
+- #define CF_WITH_IMAGE 198
+- #define CF_WITH_INSITU 201
+- #define CF_WITH_LAZY 204
+- #define CF_WITH_IMAGE_SHARE 209
+- #define CF_WITH_REPORT 212
+- #define CF_KEY_MAX 240
+- #define CF_MESSAGE_MAX 243
+- #define CF_PATH_MAX 246
+- #define CF_MAX_DEPTH 249
+- #define CF_STREAM_WINDOW 252
+- #define CF_FIXED_LIMITS 255
+- #define CF_BUILD_PROFILE 258
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -5409,17 +5412,17 @@
 - cv_emptied 1077-1083
 - cv_is_table 1091-1094
 - cv_find_rows 1099-1166
-- cv_run_rows 1170-1234
-- cv_rows 1236-1257
-- cv_find 1260-1287
-- cv_pass_out 1289-1293
-- cv_bytes 1296-1324
-- cv_read_into 1327-1340
-- cv_empty_tree 1342-1352
-- cv_read 1354-1360
-- cv_read_beside 1362-1370
-- cv_write 1372-1408
-- cv_convert 1410-1418
+- cv_run_rows 1170-1235
+- cv_rows 1237-1258
+- cv_find 1261-1288
+- cv_pass_out 1290-1294
+- cv_bytes 1297-1325
+- cv_read_into 1328-1341
+- cv_empty_tree 1343-1353
+- cv_read 1355-1361
+- cv_read_beside 1363-1371
+- cv_write 1373-1409
+- cv_convert 1411-1419
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
@@ -5696,30 +5699,31 @@
 - sr_name_order 520-533
 - sr_apart 536-551
 - sr_reserved 553-569
-- sr_names 571-623
-- sr_nulls 626-645
-- sr_cell 648-664
-- sr_order 666-679
-- sr_distinct 683-720
-- sr_named 724-752
-- sr_keys 754-786
-- sr_points 789-805
-- sr_refs 807-855
-- sr_type 861-868
-- sr_type_name 870-876
-- sr_label 879-882
-- sr_key_name 884-890
-- sr_reference 892-899
-- sr_column 901-926
-- sr_create 928-957
-- sr_alter 960-978
-- sr_about 981-1000
-- sr_abouts 1002-1053
-- sr_number 1055-1060
-- sr_scalar 1062-1090
-- sr_cells 1093-1109
-- sr_write 1111-1157
-- sq_tables 1159-1191
+- sr_system 572-583
+- sr_names 585-640
+- sr_nulls 643-662
+- sr_cell 665-681
+- sr_order 683-696
+- sr_distinct 700-737
+- sr_named 741-769
+- sr_keys 771-803
+- sr_points 806-822
+- sr_refs 824-872
+- sr_type 878-885
+- sr_type_name 887-893
+- sr_label 896-899
+- sr_key_name 901-907
+- sr_reference 909-916
+- sr_column 918-943
+- sr_create 945-974
+- sr_alter 977-995
+- sr_about 998-1017
+- sr_abouts 1019-1070
+- sr_number 1072-1077
+- sr_scalar 1079-1107
+- sr_cells 1110-1126
+- sr_write 1128-1174
+- sq_tables 1176-1208
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42
@@ -6626,43 +6630,43 @@
 - q_view_free 555-562
 - q_view_find 564-573
 `tools/query/pg.c`
-- struct pg_state 37-56
-- struct pg_type 60-66
-- type_of 81-90
-- env_text 99-130
-- profile_path 135-158
-- profile_read 160-188
-- local_host 191-196
-- left_ms 202-206
-- wait_for 210-240
-- late 242-246
-- said 250-261
-- no_notice 264-267
-- addresses 272-304
-- pg_connect 306-386
-- pg_result 389-424
-- column_type 455-461
-- describe 463-516
-- pg_open 518-544
-- scan_sql 550-586
-- explain 588-596
-- oid_of 599-608
-- pg_scan 610-660
-- big_endian 664-674
-- is_nan 678-683
-- width_of 687-700
-- pg_datum 704-746
-- same_types 750-764
-- count_input 767-782
-- pg_next 784-824
-- pg_close 826-842
-- pg_ask 879-894
-- pg_forget 897-911
-- pg_table 915-975
-- pg_col 977-986
-- pg_keyed 989-1036
-- pg_schema 1039-1090
-- q_pg_whole 1092-1127
+- struct pg_state 37-57
+- struct pg_type 61-67
+- type_of 82-91
+- env_text 100-131
+- profile_path 136-159
+- profile_read 161-189
+- local_host 192-197
+- left_ms 203-207
+- wait_for 211-241
+- late 243-247
+- said 251-262
+- no_notice 265-268
+- addresses 273-305
+- pg_connect 307-387
+- pg_result 390-425
+- column_type 456-462
+- describe 464-517
+- pg_open 519-545
+- scan_sql 551-588
+- explain 590-598
+- oid_of 601-610
+- pg_scan 612-662
+- big_endian 666-676
+- is_nan 680-685
+- width_of 689-702
+- pg_datum 706-748
+- same_types 752-766
+- count_input 769-784
+- pg_next 786-826
+- pg_close 828-844
+- pg_ask 884-899
+- pg_forget 902-916
+- pg_table 920-980
+- pg_col 982-991
+- pg_keyed 994-1041
+- pg_schema 1044-1096
+- q_pg_whole 1098-1133
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36

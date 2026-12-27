@@ -46,6 +46,7 @@ typedef struct pg_state {
     int*           from; /* a column's place in the scan, or -1 */
     char*          sql;
     size_t         count;
+    int            only; /* the rows of its own, and not of what inherits */
     long           given;
     size_t         input;
     char           hosts[Q_ADDRESSES * (PG_HOST + 1u)]; /* what is connected to */
@@ -570,6 +571,7 @@ static void scan_sql(cf_sink* out, pg_state* s, const q_scan* want) {
     }
     /* count(*) reads no column. */
     cf_sink_puts(out, (n == 0) ? "NULL FROM " : " FROM ");
+    cf_sink_puts(out, s->only ? "ONLY " : "");
     cf_sink_puts(out, PQgetvalue(s->desc, 0, 4));
     n = 0;
     for (k = 0; k < want->filters; ++k) {
@@ -847,8 +849,11 @@ const q_provider q_provider_postgres = {CF_TRUE, pg_open, pg_scan, pg_next, pg_c
  * A schema whole, for --document (Q-4, D-317)
  * ------------------------------------------------------------------ */
 
+/* A partitioned table has no rows of its own, and its parts are left to it; any other
+   is asked for its own alone, since what inherits from it is there itself. */
 static const char pg_tables[] =
-    "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+    "SELECT c.relname, (c.relkind <> 'p')::int FROM pg_class c JOIN pg_namespace n ON "
+    "n.oid = c.relnamespace "
     "WHERE n.nspname::text = $1 AND c.relkind IN ('r', 'p', 'f') AND NOT "
     "c.relispartition ORDER BY c.oid";
 /* A primary or a foreign key's columns: its table, the column, how many there are, and
@@ -1068,6 +1073,7 @@ static int pg_schema(w_db* w, pg_state* s, q_entry* e, q_budget* b, char* err,
         const char* name = PQgetvalue(names, (int)i, 0);
         w_rel*      r    = &w->rel[w->n++];
 
+        s->only = (PQgetvalue(names, (int)i, 1)[0] == '1') ? 1 : 0;
         r->name = w_kept(w->ar, name, strlen(name));
         rc      = (r->name != NULL) ? pg_table(w, s, e, i, r, b, err, cap)
                                     : w_no_room(err, cap);
