@@ -51,13 +51,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 860.5 KB | Every part that builds on a host with sqlite3, zlib, zstd, liblzma and lz4. |
-| `default` | 822.3 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 471.6 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 649.6 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
-| `embedded-json` | 387.1 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
-| `embedded-cbor` | 355.8 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 852.9 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `full` | 870.2 KB | Every part that builds on a host with sqlite3, zlib, zstd, liblzma and lz4. |
+| `default` | 832.1 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 475.2 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 654.3 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `embedded-json` | 389.5 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
+| `embedded-cbor` | 358.2 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
+| `server` | 862.7 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -177,43 +177,43 @@ drop-in directory a build cannot read never looks like an empty one
 <!-- matrix:begin parts -->
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
-| `CF_WITH_EMIT` | cf_emit and every encoder | 88.3 KB | 53.5 KB |
-| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 84.6 KB | 55.6 KB |
+| `CF_WITH_EMIT` | cf_emit and every encoder | 93.1 KB | 57.7 KB |
+| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 86.1 KB | 56.7 KB |
+| `CF_WITH_YAML` | the YAML codec | 44.1 KB | 28.8 KB |
 | `CF_WITH_DOCEDIT` | a document changed in its own bytes, cf_docedit | 43.5 KB | 26.2 KB |
-| `CF_WITH_YAML` | the YAML codec | 42.2 KB | 27.5 KB |
-| `CF_WITH_TOML` | the TOML codec | 38.5 KB | 25.2 KB |
+| `CF_WITH_TOML` | the TOML codec | 39.6 KB | 25.9 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 27.0 KB | 18.4 KB |
 | `CF_WITH_SCHEMA` | a JSON Schema read as the contract, cf_defset_schema | 26.1 KB | 18.2 KB |
-| `CF_WITH_REAL` | floating point and its exact formatter | 20.8 KB | 16.9 KB |
+| `CF_WITH_REAL` | floating point and its exact formatter | 21.1 KB | 16.9 KB |
 | `CF_WITH_INCLUDE` | include, import and expressions in a document (CF_EXT_*, .cfx. files) | 19.3 KB | 11.9 KB |
 | `CF_WITH_PROTOBUF` | the Protocol Buffers codec made from a descriptor set | 18.1 KB | 11.9 KB |
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 16.8 KB | 11.3 KB |
-| `CF_WITH_PLIST` | the property list codecs | 14.8 KB | 10.8 KB |
-| `CF_WITH_CBOR` | the CBOR codec | 14.5 KB | 9.5 KB |
+| `CF_WITH_CBOR` | the CBOR codec | 15.3 KB | 10.1 KB |
+| `CF_WITH_PLIST` | the property list codecs | 14.9 KB | 10.9 KB |
 | `CF_WITH_STREAM` | documents read a window at a time; without it a stream is read whole | 14.4 KB | 9.6 KB |
-| `CF_WITH_THRIFT` | the Thrift codec made from the compiler's JSON | 14.1 KB | 9.5 KB |
+| `CF_WITH_THRIFT` | the Thrift codec made from the compiler's JSON | 14.2 KB | 9.5 KB |
 | `CF_WITH_CAPNP` | Cap'n Proto by its compiled schema, through cf_schema_codec | 13.5 KB | 9.4 KB |
 | `CF_WITH_FLATBUFFERS` | the FlatBuffers codec made from a binary schema | 13.5 KB | 9.1 KB |
 | `CF_WITH_MEMBERS` | a contract for the tables of a list, and for tables a user names | 12.6 KB | 7.7 KB |
 | `CF_WITH_AVRO` | the Avro container codec | 11.5 KB | 7.9 KB |
+| `CF_WITH_INI` | the INI codec | 11.2 KB | 6.7 KB |
 | `CF_WITH_KDL` | the KDL codec | 11.1 KB | 7.5 KB |
-| `CF_WITH_INI` | the INI codec | 11.1 KB | 6.6 KB |
 | `CF_WITH_LIVE` | reloading a configuration, cf_live | 10.2 KB | 7.3 KB |
 | `CF_WITH_CSV` | the CSV and TSV codecs | 9.2 KB | 5.7 KB |
 | `CF_WITH_ION` | the ION codec | 8.6 KB | 6.0 KB |
-| `CF_WITH_SMILE` | the SMILE codec | 7.3 KB | 4.8 KB |
+| `CF_WITH_MSGPACK` | the MessagePack codec | 7.6 KB | 5.0 KB |
+| `CF_WITH_SMILE` | the SMILE codec | 7.4 KB | 5.0 KB |
 | `CF_WITH_HCL` | the HCL codec | 7.1 KB | 4.7 KB |
-| `CF_WITH_MSGPACK` | the MessagePack codec | 6.9 KB | 4.4 KB |
 | `CF_WITH_HOCON` | the HOCON codec | 6.6 KB | 4.5 KB |
+| `CF_WITH_BSON` | the BSON codec | 6.5 KB | 4.7 KB |
 | `CF_WITH_IMAGE` | the binary snapshot image | 6.5 KB | 4.1 KB |
-| `CF_WITH_BSON` | the BSON codec | 6.3 KB | 4.5 KB |
-| `CF_WITH_UBJSON` | the UBJSON codec | 6.2 KB | 4.3 KB |
+| `CF_WITH_UBJSON` | the UBJSON codec | 6.4 KB | 4.6 KB |
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 5.5 KB | 3.2 KB |
 | `CF_WITH_DIR` | the drop-in directory source | 4.0 KB | 2.4 KB |
 | `CF_WITH_BENCODE` | the BENCODE codec | 2.7 KB | 1.9 KB |
 | `CF_WITH_DOTENV` | the .env source | 2.0 KB | 1.1 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 822 KB to 652 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 832 KB to 656 KB.
 <!-- matrix:end parts -->
 
 For applications which read existing files and export snapshots but never
