@@ -374,6 +374,7 @@ static int qv_read(qv_ctx* c, const cf_codec* codec, const char* from, char* err
     if (rc != 0) {
         return rc;
     }
+    c->v->read = blob.n;
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = qv_table;

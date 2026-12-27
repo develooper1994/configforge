@@ -77,6 +77,7 @@ typedef struct q_view {
     size_t    count;
     size_t    cap;
     size_t    held; /* the bytes of the rows, paths, keys and texts */
+    size_t    read; /* the file's bytes */
 } q_view;
 
 /* `file` read by its codec into `v`: 0, or 2 with the reason in `err`
@@ -142,6 +143,8 @@ typedef struct q_table {
     const char*  locator;
     const char*  selector; /* or NULL */
     const char*  profile;  /* a connection's, or NULL */
+    char* const* file;     /* a pattern's files, or NULL */
+    size_t       files;
     size_t       ncols;
     const char** column;
     const char** type; /* the declared type; "" for none */

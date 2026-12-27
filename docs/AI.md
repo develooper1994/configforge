@@ -220,7 +220,7 @@ print(cfg.explain("server.port"), end="")
 * `cf_docedit_*` cannot make an array longer or shorter or set a table; `.env`, HCL, XML and others have no editor ([Tools](Tools.md#editing-a-document)).
 * The library is C89: in C89 code, declarations come first and comments are `/* */`.
 * A struct with a `size` member is filled by its `_init` function or macro (`cf_def_init`, `CF_ERROR_INIT`, `cf_docedit_options_init`), never `{0}` or by hand.
-* `configforge query` is one statement: `SELECT`, or `UPDATE` of a document (a dry run without `--write`); `JOIN` needs `ON` (no `USING`).
+* `configforge query` is one statement: `SELECT`, or `UPDATE` of a document (a dry run without `--write`); `--source "t=dir/*.yaml#list"` is many files as one table with a column `file`; `JOIN` needs `ON` (no `USING`).
 
 ## Build
 

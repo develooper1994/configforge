@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `configforge query "UPDATE ..."` changes the values of a document and keeps its comments; without `--write` it shows what would change (D-320)
+- `configforge query --source "t=hosts/*.yaml#services"` is every file that matches as one table, with a column `file` (D-321)
 
 ## 2.12.0 — unreleased
 

@@ -4,38 +4,7 @@ The maintainer, 2026-12-27: every format that is read may be treated as a databa
 no language of our own. The study is
 [data-as-a-database.md](../research/data-as-a-database.md) and, for many files at once,
 [parallel-formats.md](../research/parallel-formats.md); this page is the five cards chosen from
-them, in the maintainer's order. The cards before them (Q-1 to Q-7), and Q-8 (`UPDATE`), are in [Done.md](Done.md).
-
-<a id="q-9"></a>
-## Q-9 - Many files as one table
-
-* **id**: Q-9
-* **goal**: `--source name=<pattern>[#<selector>]` is one table over every file that matches, with a column `file`.
-* **why**: across hosts and environments the question is which file differs.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.13.0
-* **status**: open
-* **decided**:
-  * A pattern is a path whose last part holds `*` or `?`; a directory part that holds one is refused. The tool expands it itself, the same on every system, and case counts everywhere. A file whose real name holds the characters is taken first, as it is written.
-  * Names are sorted by their bytes. Names that begin with a dot are left out unless the pattern begins with one. No match is exit 2.
-  * `file` is the first column, the path as the pattern spells it. A member called `file` is exit 2 naming the file, never hidden.
-  * The columns are the union of the files' members, NULL where a file has none; the type rule is the one a list's rows have now.
-  * The limits (`--max-input-bytes`, `--max-rows`, `--timeout-ms`) are of the run. One unreadable file is exit 2 naming it: a missing row is never silent.
-  * `UPDATE` (Q-8) refuses a pattern.
-  * `--emit-sql`'s manifest lists the files.
-* **files**: `tools/query/source.c`, `source.h`, `documents.c`, `emit.c`; the directory walk of `lib/platform` as it is; `tests/query/files.cmake`; touched last: `docs/Tools.md`, `CHANGELOG.md`, the generated pages.
-* **steps**:
-  1. `tests/query/files.cmake`: order, union, NULL, each refusal. See it fail.
-  2. The expansion; the column; the budget shared by the files.
-  3. The manifest.
-  4. The documents.
-* **accept**: ACCEPT; the same output on Linux, Windows and macOS for one directory of files.
-* **stop if**: the platform layer has no walk that a tool may call and one must be added to the library's interface.
-* **docs**: `docs/Tools.md` (query), `CHANGELOG.md` "Added".
-* **notes**: empty.
-
----
+them, in the maintainer's order. The cards before them (Q-1 to Q-7), Q-8 (`UPDATE`) and Q-9 (many files), are in [Done.md](Done.md).
 
 <a id="q-10"></a>
 ## Q-10 - JSON Lines

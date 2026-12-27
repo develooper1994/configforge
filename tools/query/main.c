@@ -629,6 +629,8 @@ static int catalog_sources(sqlite3* db, cf_arena* ar, const q_entries* list,
         t->locator  = e->locator;
         t->selector = (e->kind == Q_E_SQLITE) ? e->table : e->selector;
         t->profile  = e->profile;
+        t->file     = e->file;
+        t->files    = e->files;
         t->adapter  = (e->kind == Q_E_SQLITE) ? "sqlite"
                       : (e->kind == Q_E_POSTGRES)
                           ? "postgres"

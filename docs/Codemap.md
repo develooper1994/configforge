@@ -6520,17 +6520,21 @@
 - out_file_commit 387-412
 `tools/out_file.h`
 `tools/query/documents.c`
-- struct doc_state 13-22
-- sql_type 24-41
-- node_bytes 43-45
-- datum_text 47-53
-- datum_node 55-84
-- col_of 86-95
-- records 98-174
-- doc_open 176-214
-- record 217-243
-- doc_next 245-273
-- doc_close 275-285
+- struct doc_file 13-17
+- struct doc_state 19-30
+- sql_type 32-49
+- node_bytes 51-53
+- datum_text 55-61
+- datum_node 63-92
+- col_of 94-103
+- more_columns 106-122
+- is_file 125-127
+- records 130-204
+- read_files 207-235
+- doc_open 237-289
+- record 292-318
+- doc_next 320-361
+- doc_close 363-377
 `tools/query/emit.c`
 - quote 20-29
 - name 31-33
@@ -6542,9 +6546,9 @@
 - group_unseen 181-199
 - q_plan_sql 201-252
 - member 258-266
-- relation 270-299
-- export_text 304-324
-- q_emit 326-351
+- relation 270-308
+- export_text 313-333
+- q_emit 335-360
 `tools/query/lite.c`
 - struct lite_state 11-21
 - plain_type 25-35
@@ -6582,23 +6586,23 @@
 - kept 533-541
 - table_info_sql 543-558
 - columns_of 562-615
-- catalog_sources 618-644
-- open_views 651-687
-- standard_like 691-705
-- execute 708-744
-- fill_rest 747-768
-- run 770-893
-- budget 897-908
-- whole_source 911-939
-- option 942-1020
-- format_ready 1023-1038
-- uses_source 1041-1050
-- answer 1053-1087
-- whole_ready 1090-1115
-- whole_write 1118-1152
-- whole 1154-1180
-- whole_limits 1183-1191
-- tool_main 1193-1264
+- catalog_sources 618-646
+- open_views 653-689
+- standard_like 693-707
+- execute 710-746
+- fill_rest 749-770
+- run 772-895
+- budget 899-910
+- whole_source 913-941
+- option 944-1022
+- format_ready 1025-1040
+- uses_source 1043-1052
+- answer 1055-1089
+- whole_ready 1092-1117
+- whole_write 1120-1154
+- whole 1156-1182
+- whole_limits 1185-1193
+- tool_main 1195-1266
 `tools/query/node_view.c`
 - q_type_name 15-35
 - q_limits_init 37-46
@@ -6616,14 +6620,14 @@
 - qv_text 307-322
 - qv_work 324-332
 - read_bytes 336-363
-- qv_read 367-400
-- struct qv_links 406-413
-- qv_head 416-428
-- qv_order 432-454
-- qv_join 458-514
-- q_view_read 516-553
-- q_view_free 555-562
-- q_view_find 564-573
+- qv_read 367-401
+- struct qv_links 407-414
+- qv_head 417-429
+- qv_order 433-455
+- qv_join 459-515
+- q_view_read 517-554
+- q_view_free 556-563
+- q_view_find 565-574
 `tools/query/pg.c`
 - struct pg_state 37-56
 - struct pg_type 60-66
@@ -6686,15 +6690,15 @@
 - struct q_limits 31-41
 - enum q_type 49-58
 - struct q_node 63-71
-- struct q_view 74-80
-- enum q_xkind 105-120
-- struct q_expr 122-134
-- struct q_table 138-148
-- struct q_relation 150-164
-- struct q_item 166-173
-- struct q_sort 175-181
-- struct q_set 184-189
-- struct q_plan 191-202
+- struct q_view 74-81
+- enum q_xkind 106-121
+- struct q_expr 123-135
+- struct q_table 139-151
+- struct q_relation 153-167
+- struct q_item 169-176
+- struct q_sort 178-184
+- struct q_set 187-192
+- struct q_plan 194-205
 `tools/query/resolve.c`
 - look_up 31-62
 - struct lookup 66-70
@@ -6742,39 +6746,43 @@
 - w_open 602-641
 - w_close 643-646
 `tools/query/source.c`
-- ident 16-31
-- dup_n 33-40
-- stem_of 43-56
-- postgres_parse 60-90
-- q_entry_parse 92-162
-- q_entry_free 164-172
-- q_entries_add 174-224
-- q_entries_free 226-233
-- schema_of 235-237
-- q_entries_check 240-255
-- quote_ident 262-271
-- typedef sql_writer 274
-- sql_of 276-290
-- exec 292-305
-- attach_sql 308-311
-- q_schema 313-331
-- table_name 334-338
-- charge 341-349
-- struct stage_ctx 352-355
-- create_sql 357-373
-- insert_sql 375-386
-- bind_datum 390-406
-- provider_of 409-421
-- q_make 423-435
-- q_relate 437-452
-- q_fill 454-502
-- q_staged_free 504-509
-- q_stage 511-524
+- ident 18-33
+- dup_n 35-42
+- stem_of 45-58
+- postgres_parse 62-92
+- q_entry_parse 94-164
+- matches 167-194
+- by_name 196-198
+- expand_in 201-244
+- q_entry_expand 246-294
+- q_entry_free 296-310
+- q_entries_add 312-365
+- q_entries_free 367-374
+- schema_of 376-378
+- q_entries_check 381-396
+- quote_ident 403-412
+- typedef sql_writer 415
+- sql_of 417-431
+- exec 433-446
+- attach_sql 449-452
+- q_schema 454-472
+- table_name 475-479
+- charge 482-490
+- struct stage_ctx 493-496
+- create_sql 498-514
+- insert_sql 516-527
+- bind_datum 531-547
+- provider_of 550-562
+- q_make 564-576
+- q_relate 578-593
+- q_fill 595-643
+- q_staged_free 645-650
+- q_stage 652-665
 `tools/query/source.h`
-- enum q_ekind 15-31
-- struct q_entries 33-36
-- struct q_budget 39-44
-- typedef q_sources 75
+- enum q_ekind 16-35
+- struct q_entries 37-40
+- struct q_budget 43-48
+- typedef q_sources 82
 `tools/query/source_fn.c`
 - sep 36-38
 - fold 40-45

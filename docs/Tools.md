@@ -1386,6 +1386,27 @@ of first appearance, NULL where a member lacks one. A container in a
 scalar column or a record key containing NUL is refused, with its path.
 SQLite STRICT `ANY` columns keep their stored value types.
 
+### Many files as one table
+
+An entry whose file name has a `*` or a `?` is every file that matches, as one
+table with a first column `file` (D-321). Where do the hosts differ?
+
+```text
+$ configforge query "SELECT name, min(port) AS least, max(port) AS most FROM t
+    GROUP BY name HAVING min(port) <> max(port)" --source "t=hosts/*.yaml#services"
+name  least  most
+web   80     81
+```
+
+Quote it, so that the shell leaves it alone. The entry needs a name. `*` is any
+run of characters and `?` one; both stand in the last part of the path only,
+case counts on every system, and a name that begins with a dot is not found.
+The rows come file by file, by the bytes of the names. The columns are those of
+all the files, NULL where a file has none, and a column has one type over all of
+them. No match, a file that does not read and one without the selector are exit
+2 with the file's name. The limits of a source hold for its files together, and
+a directory may hold 4096.
+
 ### UPDATE
 
 A document's values are changed where they are, every comment, quote and blank
@@ -1627,6 +1648,7 @@ A relation of the manifest has:
 | `profile` | A PostgreSQL table's connection profile, by name; `null` for the rest. A manifest never holds a credential. |
 | `locator` | The file, or the whole `postgres:` entry, as it was given: a relative one is relative to the directory the export ran in. |
 | `selector` | The `#selector`, or a SQLite table; `null` for a whole document and for PostgreSQL. |
+| `files` | Only for a [pattern](#many-files-as-one-table): the files it matched, in order. |
 | `columns` | Each column's `name` and declared `type`; `""` is none, each value keeping its own. |
 
 `parameters` is empty: the tool binds none, so a statement with a

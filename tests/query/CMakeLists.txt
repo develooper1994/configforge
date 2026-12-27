@@ -48,6 +48,15 @@ add_test(
     -DTOML=${CF_WITH_TOML} -DJSON=${CF_WITH_JSON} -DINI=${CF_WITH_INI}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/update.cmake)
 
+# Q-9: many files as one table.
+add_test(
+  NAME query.files
+  COMMAND
+    ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/files_work -DYAML=${CF_WITH_YAML}
+    -DTOML=${CF_WITH_TOML} -DJSON=${CF_WITH_JSON}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/files.cmake)
+
 # Q-4: a database, or a script of SQL, as a document, and the documents that
 # `convert --to sql` made a script of, back.
 add_test(

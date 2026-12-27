@@ -510,6 +510,10 @@ rows(quoted "\"path\": \"\\\"a.b\\\"\", \"value\": \"dotted\""
      "\"path\": \"\\\"with space\\\"\", \"value\": \"spaced\""
      "\"path\": \"a.b\", \"value\": \"nested\"")
 
+# The files of a pattern are bound again from the manifest's locator.
+replay(files "SELECT file, path FROM t WHERE type = 'table' ORDER BY file, path"
+       --source "t=s*s.yaml")
+
 # ---- --source: names, lists -------------------------------------------------
 q_refused(
   collision

@@ -453,3 +453,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-4 | A database, or a script of SQL, as a document | 88ed6c4c | Q-sql.md |
 | Q-5 | Both ways of SQL held together, and COPY | 05313408 | Q-sql.md |
 | Q-8 | `UPDATE` of a document, its comments kept | b7b18b58 | Q-data.md |
+| Q-9 | Many files as one table | 02f04b61 | Q-data.md |

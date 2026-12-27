@@ -19,8 +19,8 @@ int q_update_open(q_update* u, const q_entries* list, char* err, size_t cap) {
     cf_error       why = CF_ERROR_INIT;
 
     memset(u, 0, sizeof *u);
-    if (list->count != 1u || e->kind != Q_E_DOCUMENT) {
-        (void)cf_fmt(err, cap, "UPDATE takes one --source, a document");
+    if (list->count != 1u || e->kind != Q_E_DOCUMENT || e->file != NULL) {
+        (void)cf_fmt(err, cap, "UPDATE takes one --source, a document in one file");
         return 2;
     }
     u->e     = e;
