@@ -328,7 +328,7 @@ impl Keep {
                 name: text_of(unsafe { sys::cf_code_name(sys::CF_E_POLICY) }),
                 key: String::new(),
                 source: String::new(),
-                message: format!("a depth of {depth} is past the library's CF_MAX_DEPTH"),
+                message: format!("a depth of {depth} is past the most the library takes"),
             });
         }
     }

@@ -557,7 +557,7 @@ func (b *Builder) DocumentWriteDepth(maxDepth uint) *Builder {
 
 func pastDepth(n uint) error {
 	return &Error{Code: -1, Name: "argument",
-		Message: fmt.Sprintf("a depth of %d is past the library's CF_MAX_DEPTH", n)}
+		Message: fmt.Sprintf("a depth of %d is past the most the library takes", n)}
 }
 
 // Close discards a Builder without resolving it. Calling it more than once

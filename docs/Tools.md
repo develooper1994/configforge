@@ -376,6 +376,12 @@ and not by the words of a message: `  reason: depth (warning, CWE-674)` (the
 reason's name, its severity, and its weakness when it defends one). It is
 printed whenever the refusal has a reason, and standard output is unchanged.
 
+**Depth.** `--max-depth <n>` takes 1 to 1024 (2.15, D-331): a number below the build's
+`CF_MAX_DEPTH` refuses earlier, one above it reads that deep. `check`, `dump`,
+`textconv`, `format` and `convert` take it; `--max-write-depth <n>` of `format` and
+`convert` is the same number when not given. A file whose format is told by its content
+alone is detected at the build's depth: name a deeper one with `--as`.
+
 **Many files.** `check --jobs <n>` reads its files on `n` threads, 0 for as many as
 there are processors and 64 at most; without the option it is one (D-323). The
 output and the exit code are the same whatever `n` is, in the order of the

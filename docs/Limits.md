@@ -119,7 +119,7 @@ and a 256 KiB key/value budget:
 
 ```c
 if (!cf_builder_document_limits(b, 8, 256u * 1024u)) {
-    /* The builder is missing or this build's depth ceiling is below 8. */
+    /* The builder is missing, or the number is past CF_DEPTH_CEILING. */
 }
 ```
 
@@ -128,15 +128,44 @@ The bindings have it as `documentLimits` (C++), `document_limits` (Python, Rust)
 sink, `cf_doc_sink.max_depth`, or from `cf_dom_read_within`; the tool from
 `--max-depth <n>` (2.15, D-330). A document that is written has the same number, or
 one of its own: `cf_builder_document_write_depth`, `cf_dom_write_within`,
-`--max-write-depth <n>`. None of them goes past `CF_MAX_DEPTH`, which sizes the
-room of both: a program that has to read deeper is built with
-`-DCF_MAX_DEPTH=128`.
+`--max-write-depth <n>`.
+
+**Raising it while running** (2.15, D-331). `CF_MAX_DEPTH` is the default, and the
+size of the room that needs no allocation. Each of the numbers above may be larger, up
+to `CF_DEPTH_CEILING` (1024); a build with `CF_FIXED_LIMITS` has its own number as the
+ceiling. The room for the further levels comes from the sink's `reserve_work` when
+reading, and from the tree's or the builder's allocator when writing; a sink without
+`reserve_work` is refused.
+
+| | Formats |
+| --- | --- |
+| Read deeper | JSON, JSON5, JSON Lines, YAML (the library's own reader), TOML (inline values), XML, CBOR, MessagePack, BSON, UBJSON, Smile, Ion, bencode, property lists (XML and binary) |
+| Written deeper | JSON, JSON5, JSON Lines, YAML, TOML, XML, CBOR, MessagePack, BSON, UBJSON, Smile |
+| Keep the build's number | INI and properties (limited by the key), CSV, the schema formats, the lazy index, the libyaml and libfyaml readers, the editors, the detection of a format by content, a codec of the program's own |
+
+TOML's table headers and dotted keys keep the build's number of parts, so a table
+deeper than that is written as an inline value. A path of a configuration or of a TOML
+table is still held to `CF_KEY_MAX` bytes.
+
+**The stack.** Several readers call themselves once a level. Measured on x86-64, GCC,
+`-O2`, the whole stack of one reading:
+
+| Reader | Bytes a level | At 1024 levels |
+| --- | --- | --- |
+| MessagePack | 176 | 183 KiB |
+| YAML | 240 | 248 KiB |
+| JSON | 368 | 374 KiB |
+| CBOR | 592 | 598 KiB |
+| TOML, inline values | 1040 | 1.02 MiB |
+
+A thread that reads that deep needs that much stack and some to spare: the last row is
+past the 1 MiB a Windows thread has by default. The writers and the configuration's
+walk recurse too, and were not measured.
 
 Either argument can be 0 to keep the corresponding default. The byte
 ceiling is applied per flattened document, never in place of a smaller
 D-82 budget; it is not a limit on total process memory or bytes read. The
-depth ceiling cannot exceed `CF_MAX_DEPTH` and does not enlarge any
-reader's limits or stack. These controls do not change the limit for
+depth cannot exceed `CF_DEPTH_CEILING`. These controls do not change the limit for
 keys or individual values: use [the sizing modes](#what-this-page-is)
 for those, and a caller-owned fixed arena for an actual allocation limit.
 Application limits can also tighten a fixed-limits build.

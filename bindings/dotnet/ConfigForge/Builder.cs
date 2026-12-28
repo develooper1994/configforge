@@ -548,12 +548,12 @@ public sealed class Builder : IDisposable
         if (Native.cf_builder_document_limits(b, (nuint)maxDepth, checked((nuint)maxBytes)) == 0)
         {
             throw new ArgumentOutOfRangeException(nameof(maxDepth), maxDepth,
-                                                  "past the library's CF_MAX_DEPTH");
+                                                  "past the most the library takes");
         }
         if (Native.cf_builder_document_write_depth(b, (nuint)maxWriteDepth) == 0)
         {
             throw new ArgumentOutOfRangeException(nameof(maxWriteDepth), maxWriteDepth,
-                                                  "past the library's CF_MAX_DEPTH");
+                                                  "past the most the library takes");
         }
         return this;
     }

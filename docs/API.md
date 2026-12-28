@@ -118,7 +118,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_platform_file.h`](#cf_platform_fileh) - 14
 - [`cf_port.h`](#cf_porth) - 14
 - [`cf_report.h`](#cf_reporth) - 7
-- [`cf_serialize.h`](#cf_serializeh) - 57
+- [`cf_serialize.h`](#cf_serializeh) - 59
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 52
 - [`cf_text.h`](#cf_texth) - 32
@@ -387,7 +387,7 @@ cf_builder_create reports it (nowhere to hold it for a NULL builder).
 CF_API void cf_file_source_options_init(cf_file_source_options* o);
 ```
 
-Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1378).
+Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1379).
 
 The legacy function symbol initializes only the original 2.1 fields.
 The macro below passes the size known to the caller.
@@ -397,7 +397,7 @@ Guarantee: nothrow. A NULL `o` is ignored.
 CF_API void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size);
 ```
 
-Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1382).
+Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1383).
 
 Set the defaults within the supplied extent, bounded by the library's
 known size. NULL and extents smaller than the 2.1 layout are ignored.
@@ -462,7 +462,7 @@ reports it.
 CF_NODISCARD CF_API cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err);
 ```
 
-Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1394).
+Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1395).
 
 The extensions a text names, as the bits of cf_file_source_options.extensions:
 "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include
@@ -864,9 +864,11 @@ max_depth counts the document as level 1; 0 uses CF_MAX_DEPTH.
 max_decode_bytes is a ceiling on the D-82 charge for keys and values
 in each flattened document, including its expanded includes. It does
 not measure total RAM; 0 uses the normal budget.
-Neither option raises the build or reader limits. Applies at create
-to document sources, including files. False for a NULL builder or a
-depth above CF_MAX_DEPTH. Separate builders may choose different limits.
+A depth past CF_MAX_DEPTH raises it for these documents, up to
+CF_DEPTH_CEILING; the room then comes from the builder's allocator
+(D-331). Applies at create to document sources, including files.
+False for a NULL builder or a depth above CF_DEPTH_CEILING. Separate
+builders may choose different limits.
 Guarantee: strong. Neither limit changes on refusal.
 
 ```c
@@ -879,7 +881,7 @@ The most levels of a document that is written from this configuration (cf_emit, 
 save), the document the first. 0, the default, is the number the readers have:
 cf_builder_document_limits' when it was set, so that what is written can be read
 again, and CF_MAX_DEPTH otherwise. False for a NULL builder or a depth above
-CF_MAX_DEPTH. (2.15, D-330)
+CF_DEPTH_CEILING. (2.15, D-330, D-331)
 Guarantee: strong. The limit does not change on refusal.
 
 ```c
@@ -3292,7 +3294,7 @@ cf_dom_write then refuse with CF_E_CAPABILITY and name the option.
 CF_NODISCARD CF_API cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err);
 ```
 
-Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1007).
+Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1072).
 
 The document `in` read through `c` into a tree in an arena from `alloc`
 (NULL: cf_default_allocator()). NULL with `err` set when the codec
@@ -3305,10 +3307,11 @@ changed.
 CF_NODISCARD CF_API cf_dom* cf_dom_read_within(const cf_codec* c, const cf_blob* in, size_t              max_depth, const cf_allocator* alloc, cf_error*           err);
 ```
 
-Implementation: [`cf_dom_read_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L329).
+Implementation: [`cf_dom_read_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L338).
 
 cf_dom_read of a document of at most `max_depth` levels, itself the first;
-0 is the build's CF_MAX_DEPTH, and a larger number does not raise it. A
+0 is the build's CF_MAX_DEPTH, and a larger number raises it up to
+CF_DEPTH_CEILING (D-331). A
 deeper one is refused with CF_REASON_DEPTH. (2.15, D-330)
 Guarantee: strong. As cf_dom_read.
 
@@ -3316,7 +3319,7 @@ Guarantee: strong. As cf_dom_read.
 CF_API void cf_dom_free(cf_dom* dom);
 ```
 
-Implementation: [`cf_dom_free` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L390).
+Implementation: [`cf_dom_free` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L400).
 
 The tree's arena zeroed and given back. NULL does nothing.
 Guarantee: nothrow.
@@ -3325,7 +3328,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_root(const cf_dom* dom);
 ```
 
-Implementation: [`cf_dom_root` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L396).
+Implementation: [`cf_dom_root` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L406).
 
 The document's table: the one node with no parent and no name. NULL for
 NULL.
@@ -3335,7 +3338,7 @@ Guarantee: nothrow.
 CF_API cf_dom_node_kind cf_dom_kind(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_kind` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L400).
+Implementation: [`cf_dom_kind` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L410).
 
 What `n` is. CF_DOM_SCALAR for NULL.
 Guarantee: nothrow.
@@ -3344,7 +3347,7 @@ Guarantee: nothrow.
 CF_API const char* cf_dom_name(const cf_dom_node* n, size_t* len);
 ```
 
-Implementation: [`cf_dom_name` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L404).
+Implementation: [`cf_dom_name` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L414).
 
 The member's name and its length in *n, which may be NULL. NULL and 0
 for the root and for an element of an array, whose place is its name.
@@ -3355,7 +3358,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_first(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_first` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L411).
+Implementation: [`cf_dom_first` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L421).
 
 The first member of a table or element of an array, and the one after
 `n` in its table or array; NULL past the last, for a value and for
@@ -3366,7 +3369,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_next(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_next` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L415).
+Implementation: [`cf_dom_next` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L425).
 
 Guarantee: nothrow.
 
@@ -3374,7 +3377,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_find(const cf_dom_node* table, const char* name, size_t n);
 ```
 
-Implementation: [`cf_dom_find` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L419).
+Implementation: [`cf_dom_find` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L429).
 
 The first member of `table` called `name` (n bytes): a table may hold
 several of one name, and cf_dom_next walks to the others. NULL when
@@ -3386,7 +3389,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_value(const cf_dom_node* n, cf_value* v);
 ```
 
-Implementation: [`cf_dom_value` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L433).
+Implementation: [`cf_dom_value` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L443).
 
 A value's value in *v: a text points into the tree, NUL-terminated as
 well. CF_FALSE, *v untouched, for a table, an array and NULL.
@@ -3396,7 +3399,7 @@ Guarantee: strong. *v is written only on success.
 CF_API cf_loc cf_dom_at(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_at` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L441).
+Implementation: [`cf_dom_at` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L451).
 
 Where a value was in its document: the reader's place, its file name
 copied into the tree. A table, an array and NULL have none: a zeroed
@@ -3407,7 +3410,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1012).
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1077).
 
 The tree through `c`'s encoder into `out`, the events in the tree's
 order: the bytes are those the encoder writes when the decoder's events
@@ -3429,11 +3432,12 @@ Guarantee: basic. The tree is not changed; `out` may hold a part.
 CF_NODISCARD CF_API cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_depth, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L845).
+Implementation: [`cf_dom_write_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L936).
 
 cf_dom_write of at most `max_depth` levels, the document the first: 0 is the
-build's CF_MAX_DEPTH, which is the readers' too, and a larger number does not
-raise it. A deeper tree is refused with CF_REASON_DEPTH. (2.15, D-330)
+build's CF_MAX_DEPTH, which is the readers' too; a larger number raises it up
+to CF_DEPTH_CEILING (D-331), and 0 writes a tree as deep as it was read. A
+deeper tree is refused with CF_REASON_DEPTH. (2.15, D-330)
 Guarantee: basic. As cf_dom_write.
 
 ```c
@@ -3442,7 +3446,7 @@ CF_NODISCARD CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_dom_textual` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L453).
+Implementation: [`cfi_dom_textual` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L463).
 
 The reader's flag of a value, as it gave it: the document has no types, or
 this one is spelt as text. CF_FALSE for a table, an array and NULL.
@@ -3607,7 +3611,7 @@ what git config, systemd drop-ins and sudoers.d all are.
 CF_API size_t cf_emit(const struct cf_config* c, const char* format, cf_emit_what what, int rank, char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L370).
+Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L435).
 
 Measure-or-write, like everything else that renders: with a NULL
 buffer nothing is stored and the length still accumulates.
@@ -3616,9 +3620,10 @@ Refuses rather than truncates: a format with no array syntax meeting
 an array it would have to write is an error before anything is
 written, not a surprise halfway through a file. An array that `what`
 leaves out is not one it would have to write.
-A configuration nested deeper than CF_MAX_DEPTH (cf_build_options.h)
-is refused as CF_E_KEY in every format: it is as deep as a reader
-takes, and a file past that could not be read back.
+A configuration nested deeper than CF_MAX_DEPTH (cf_build_options.h),
+or the builder's larger depth (cf_builder_document_write_depth), is
+refused as CF_E_KEY: it is as deep as is asked, and a file past that
+could not be read back.
 A selected key that is both a value and a container is also CF_E_KEY.
 Literal ${ in a text value is written as $${ so construction from
 the emitted file preserves it, rather than expanding it again.
@@ -3633,7 +3638,7 @@ Guarantee: strong. The configuration is untouched; a refusal returns 0 with
 CF_NODISCARD CF_API cf_bool cf_emit_file(const struct cf_config* c, const char* path, const char* format, cf_emit_what what, int rank, const cf_file_options* o, cf_error* err);
 ```
 
-Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L540).
+Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L605).
 
 cf_emit, then cf_file_replace: `path` holds the whole document or keeps its
 old bytes. `format` NULL: cf_format_of_path(path), and a name it cannot tell
@@ -3653,7 +3658,7 @@ returns CF_FALSE with `err` set.
 CF_NODISCARD CF_API cf_bool cf_write_new_file(const struct cf_config* c, const char* path, const char* format, cf_error* err);
 ```
 
-Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L546).
+Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L611).
 
 As cf_write_file, but atomically refuses to replace any existing entry.
 When the filesystem cannot publish without replacement, fail rather
@@ -3667,7 +3672,7 @@ CF_API size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec, co
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_emit_keyspace` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L409).
+Implementation: [`cfi_emit_keyspace` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L474).
 
 cf_emit over a key space of one's own: every key it selects (CF_EMIT_ALL),
 no definitions, and the `ndrop` keys of `drop`, which are in strcmp order,
@@ -4532,7 +4537,7 @@ CF_API const cf_doc_sink* cf_flatten_sink(cf_flatten* f);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_flatten_init` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L740), [`cf_flatten_sink` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L765).
+Implementation: [`cf_flatten_init` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L770), [`cf_flatten_sink` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L806).
 
 ```c
 CF_API void cf_flatten_lists(cf_flatten* f, const struct cf_defset* ds);
@@ -4540,7 +4545,7 @@ CF_API void cf_flatten_lists(cf_flatten* f, const struct cf_defset* ds);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_flatten_lists` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L805).
+Implementation: [`cf_flatten_lists` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L846).
 
 For a format that carries no types - INI, .properties - whose values
 the definitions decide: a declared list with a separator splits its
@@ -4552,7 +4557,7 @@ CF_API size_t cf_decode_budget(size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_decode_budget` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L811).
+Implementation: [`cf_decode_budget` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L852).
 
 CF_DECODE_FACTOR times n, and CF_DECODE_FLOOR more, saturated at
 SIZE_MAX rather than wrapped.
@@ -4563,7 +4568,7 @@ CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_flatten_budget` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L818).
+Implementation: [`cf_flatten_budget` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L859).
 
 Bound what the flattener adds from now on to `bytes`, counted as
 D-82 counts them; 0 is no bound.
@@ -4574,7 +4579,7 @@ CF_NODISCARD CF_API cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* cod
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_flatten_decode` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1298).
+Implementation: [`cf_flatten_decode` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1339).
 
 `blob` through `codec` into the flattener's key space, bounded by
 cf_decode_budget(blob->n) unless a budget is set already. False
@@ -4616,7 +4621,7 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L2073).
+Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L2116).
 
 Walk a resolved key space, emitting the document it describes.
 Structure is reconstructed from the sorted keys with nothing built:
@@ -4641,7 +4646,7 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_do
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L2101).
+Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L2144).
 
 ## cf_image.h
 
@@ -5321,7 +5326,7 @@ CF_NODISCARD CF_API cf_bool cfi_ks_is_array(const cf_keyspace* ks, const char* g
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_ks_is_array` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1663).
+Implementation: [`cfi_ks_is_array` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1705).
 
 Whether the keys below the first `glen` bytes of `group`, whose next byte is
 the '.', are an array, as every writer decides it: 0 to n-1, a `count` of n
@@ -7553,7 +7558,7 @@ CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L768).
+Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L815).
 
 What a reader may build a key of: the sink's key_limit when it reaches
 that member and lends workspace, otherwise CF_KEY_MAX - 1.
@@ -7564,7 +7569,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L794).
+Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L841).
 
 Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
    bytes stay: when it is short, a block of twice the size (or `need`, if
@@ -7577,7 +7582,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_number(const cf_doc_sink* out, const char* n
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_number` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L784).
+Implementation: [`cf_sink_number` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L831).
 
 A typed number to the sink, with its literal: the sink's number when it
 reaches that member and sets it, otherwise scalar (not textual).
@@ -7585,10 +7590,26 @@ reaches that member and sets it, otherwise scalar (not textual).
 ### Codecs
 
 ```c
+CF_NODISCARD CF_API cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n);
+CF_NODISCARD CF_API cf_bool cfi_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n, size_t depth);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_encoder_room` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L933), [`cfi_encoder_deepen` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L952).
+
+An encoder's levels past the build's (D-331). cfi_encoder_room says in *n the
+bytes of room `c` needs to write a document of `depth` levels, CF_FALSE when it
+cannot: a codec of the program's own. cfi_encoder_deepen moves the state c's
+encoder has just made into that room, aligned for any object, which lasts as
+long as the state does. Writers that keep nothing by level (INI, CSV) keep
+their own limits.
+
+```c
 CF_API const cf_codec* cf_codec_by_name(const char* name);
 ```
 
-Implementation: [`cf_codec_by_name` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L183).
+Implementation: [`cf_codec_by_name` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L194).
 
 Compiled-in codecs only. NULL when the format exists but this build
 left it out, which the caller must report rather than ignore: a
@@ -7600,7 +7621,7 @@ Guarantee: nothrow. NULL for a name with no compiled-in codec.
 CF_API const cf_codec* cf_codec_by_path(const char* path);
 ```
 
-Implementation: [`cf_codec_by_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L244).
+Implementation: [`cf_codec_by_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L255).
 
 Guarantee: nothrow. NULL for a path no compiled-in codec claims.
 
@@ -7608,7 +7629,7 @@ Guarantee: nothrow. NULL for a path no compiled-in codec claims.
 CF_API const cf_codec* cf_codec_among(const cf_codec* const* list, size_t n, const char* name, const char* path);
 ```
 
-Implementation: [`cf_codec_among` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L259).
+Implementation: [`cf_codec_among` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L270).
 
 Among a caller's codecs (cf_builder_codec): the one called `name`
 when it is not NULL, else the one whose extensions match `path`;
@@ -7619,7 +7640,7 @@ Guarantee: nothrow. NULL for none.
 CF_NODISCARD CF_API cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_codec_decode` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L448).
+Implementation: [`cf_codec_decode` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L486).
 
 Reads `in` through `c`: its decode_self when its size reaches that
 member and it is set, else its decode. False with `err` set when it
@@ -7634,7 +7655,7 @@ the refusal.
 CF_NODISCARD CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name, const cf_doc_sink* out, cf_error*          err);
 ```
 
-Implementation: [`cf_codec_decode_insitu` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L466).
+Implementation: [`cf_codec_decode_insitu` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L506).
 
 A JSON or CBOR document read in a buffer the caller gives up (M-16,
 D-181): no copy and no sink storage for its strings. JSON strings are
@@ -7656,7 +7677,7 @@ events before the refusal.
 CF_NODISCARD CF_API cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error*          err);
 ```
 
-Implementation: [`cf_codec_decode_stream` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L529).
+Implementation: [`cf_codec_decode_stream` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L573).
 
 Reads `in` through `c` in pieces (2.4, D-173): the codec's
 decode_stream when its size reaches that member and it is set; else
@@ -7780,7 +7801,7 @@ next byte (its first), with CF_REASON_BUDGET. Returns CF_FALSE.
 CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
 ```
 
-Implementation: [`cf_codec_can_read` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L296).
+Implementation: [`cf_codec_can_read` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L307).
 
 Whether `c` reads: CF_CODEC_READ and a decoder of either kind. (1.5)
 Guarantee: strong. A pure check; it changes nothing.
@@ -7789,7 +7810,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_API const char* cf_format_of_path(const char* path);
 ```
 
-Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L677).
+Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L724).
 
 Names a format this library knows about whether or not it was
 compiled in, so the error can say which option to turn on.
@@ -7799,7 +7820,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_option(const char* format);
 ```
 
-Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L750).
+Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L797).
 
 Guarantee: nothrow.
 
@@ -7807,7 +7828,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_at(size_t i);
 ```
 
-Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L692).
+Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L739).
 
 The name of the i-th format of the table, in table order, or NULL past
 the end: every format this library knows about, whether or not this
@@ -7819,7 +7840,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
 ```
 
-Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L701).
+Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L748).
 
 CF_TRUE and *holds the bits of the format called `format`, whether
 or not this build has its codec; CF_FALSE, *holds untouched, for a
@@ -7831,7 +7852,7 @@ Guarantee: strong. `holds` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_reads(const char* format, unsigned* reads);
 ```
 
-Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L719).
+Implementation: [`cf_format_reads` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L766).
 
 CF_TRUE and *reads the CF_READS_* bits of the format called `format`,
 whether or not this build has its codec; CF_FALSE, *reads untouched, for
@@ -7843,7 +7864,7 @@ Guarantee: strong. `reads` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_limits(const char* format, size_t* max_path, size_t* max_depth);
 ```
 
-Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L734).
+Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L781).
 
 CF_TRUE and the limits of the reader of the format called `format`:
 max_path the longest joined path of names (dots counted) to a table,
@@ -7862,7 +7883,7 @@ max_depth the most tables and arrays one inside another below the
 CF_API size_t cf_codec_count(void);
 ```
 
-Implementation: [`cf_codec_count` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L90).
+Implementation: [`cf_codec_count` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L101).
 
 Guarantee: nothrow.
 
@@ -7870,7 +7891,7 @@ Guarantee: nothrow.
 CF_API const cf_codec* cf_codec_at(size_t i);
 ```
 
-Implementation: [`cf_codec_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L98).
+Implementation: [`cf_codec_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L109).
 
 Guarantee: nothrow. NULL past the last codec.
 
@@ -7878,7 +7899,7 @@ Guarantee: nothrow. NULL past the last codec.
 CF_API size_t cf_codec_select(unsigned all_of, unsigned none_of, const cf_codec** out, size_t cap);
 ```
 
-Implementation: [`cf_codec_select` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L102).
+Implementation: [`cf_codec_select` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L113).
 
 The built-in codecs whose caps hold every bit of `all_of` and none of
 `none_of`, in registry order: at most `cap` of them are written to
@@ -7890,7 +7911,7 @@ Guarantee: nothrow. At most `cap` are written; the return is the number that mat
 CF_API size_t cf_codec_kind(const cf_codec* c, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_codec_kind` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L132).
+Implementation: [`cf_codec_kind` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L143).
 
 What kind of format `c` is, as text for a person, comma-separated in
 this order: "text" or "binary"; "self-describing" or "schema-bound";
@@ -7956,7 +7977,7 @@ nothing else is touched.
 CF_NODISCARD CF_API cf_bool cf_codec_compose_sized(cf_codec* out, size_t out_size, const cf_compose* spec, cf_error*         err);
 ```
 
-Implementation: [`cf_codec_compose_sized` (lib/serialize/src/compose.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/compose.c#L252).
+Implementation: [`cf_codec_compose_sized` (lib/serialize/src/compose.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/compose.c#L256).
 
 Make a named, read-only codec in the program's storage. Keep out, spec,
 the base, the name and both contexts alive while any configuration uses

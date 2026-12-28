@@ -1543,8 +1543,8 @@ class Builder {
 
     /* Lower limits for every document this builder reads (cf_builder_document_limits):
        levels of nesting, the document the first, and bytes of keys and values; 0
-       keeps the usual one. False, and nothing changed, for a depth past the build's
-       CF_MAX_DEPTH. (2.15, D-330) */
+       keeps the usual one. A depth past the build's CF_MAX_DEPTH raises it; false,
+       and nothing changed, past CF_DEPTH_CEILING. (2.15, D-330, D-331) */
     bool documentLimits(size_t maxDepth, size_t maxBytes = 0) {
         return b_ && cf_builder_document_limits(b_, maxDepth, maxBytes) != CF_FALSE;
     }

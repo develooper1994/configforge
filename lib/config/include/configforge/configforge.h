@@ -721,9 +721,11 @@ CF_API cf_bool cf_builder_limits(cf_builder* b, const cf_limit_options* o);
    max_decode_bytes is a ceiling on the D-82 charge for keys and values
    in each flattened document, including its expanded includes. It does
    not measure total RAM; 0 uses the normal budget.
-   Neither option raises the build or reader limits. Applies at create
-   to document sources, including files. False for a NULL builder or a
-   depth above CF_MAX_DEPTH. Separate builders may choose different limits.
+   A depth past CF_MAX_DEPTH raises it for these documents, up to
+   CF_DEPTH_CEILING; the room then comes from the builder's allocator
+   (D-331). Applies at create to document sources, including files.
+   False for a NULL builder or a depth above CF_DEPTH_CEILING. Separate
+   builders may choose different limits.
    Guarantee: strong. Neither limit changes on refusal. */
 CF_NODISCARD CF_API cf_bool cf_builder_document_limits(cf_builder* b, size_t max_depth,
                                                        size_t max_decode_bytes);
@@ -732,7 +734,7 @@ CF_NODISCARD CF_API cf_bool cf_builder_document_limits(cf_builder* b, size_t max
    save), the document the first. 0, the default, is the number the readers have:
    cf_builder_document_limits' when it was set, so that what is written can be read
    again, and CF_MAX_DEPTH otherwise. False for a NULL builder or a depth above
-   CF_MAX_DEPTH. (2.15, D-330)
+   CF_DEPTH_CEILING. (2.15, D-330, D-331)
    Guarantee: strong. The limit does not change on refusal. */
 CF_NODISCARD CF_API cf_bool cf_builder_document_write_depth(cf_builder* b,
                                                             size_t      max_depth);

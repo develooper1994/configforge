@@ -716,7 +716,7 @@ class Builder:
         b = self._live()
         if not (n.lib.cf_builder_document_limits(b, max_depth, max_bytes)
                 and n.lib.cf_builder_document_write_depth(b, max_write_depth)):
-            raise ValueError("a depth past the library's CF_MAX_DEPTH: "
+            raise ValueError("a depth past the most the library takes: "
                              f"{max(max_depth, max_write_depth)}")
         return self
 

@@ -12,6 +12,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_explain_revealed`, and its like in every binding: `cf_explain` with the secrets in it, for a program that means to show them (D-329)
 - A document's depth is limited while the program runs by every reader: `cf_doc_sink.max_depth`, `cf_dom_read_within`, `codec ... --max-depth <n>`, and `cf_builder_document_limits` from C++, Python, Rust, Go and .NET (D-330)
 - Writing has a depth of its own, by default the readers': `cf_builder_document_write_depth`, `cf_dom_write_within`, `codec convert --max-write-depth <n>` (D-330)
+- That depth can be raised past `CF_MAX_DEPTH` while the program runs, up to `CF_DEPTH_CEILING` (1024): the sink's `max_depth`, the builder's two limits and `--max-depth`; most readers and writers take the room from an allocator (D-331)
 - `UPDATE` sets a column to a text made of the row's own values, in a document and in a table: `SET name = replace(name, '-prod', '')` (D-328)
 
 ### Changed
