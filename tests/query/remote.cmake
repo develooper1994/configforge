@@ -290,6 +290,10 @@ string(CONCAT SQL "UPDATE t SET small = 1, yes = TRUE, ratio = 0.5, single = 0.2
 q_run(reset 0 "${SQL}" --source "t=postgres:write/changed.kinds" --write)
 q_run(reset2 0 "UPDATE t SET v = 'two' WHERE a = 'y'" --source
       "t=postgres:write/changed.pairs" --write)
+q_run(reset5 0 "UPDATE t SET v = 'one' WHERE b = 1 AND a = 'x'" --source
+      "t=postgres:write/changed.pairs" --write)
+q_run(reset6 0 "UPDATE t SET v = 'three' WHERE b = 2" --source
+      "t=postgres:write/changed.pairs" --write)
 q_run(reset3 0 "UPDATE t SET v = 10 WHERE id = 1" --source
       "t=postgres:write/changed.watched" --write)
 q_both(
@@ -313,10 +317,6 @@ q_run(made_read 0 "SELECT v FROM t ORDER BY b, a" --source
 if(NOT "${q_out}" STREQUAL "v\nX13\nY13\nX23\n")
   message(FATAL_ERROR "made: the rows are\n${q_out}")
 endif()
-q_run(reset5 0 "UPDATE t SET v = 'one' WHERE b = 1 AND a = 'x'" --source
-      "t=postgres:write/changed.pairs" --write)
-q_run(reset6 0 "UPDATE t SET v = 'three' WHERE b = 2" --source
-      "t=postgres:write/changed.pairs" --write)
 q_both(update_trigger watched "t[1].v: 10 -> 11\n" "SELECT v FROM t WHERE id = 1"
        "v\n11\n" "UPDATE t SET v = 11 WHERE v = 10")
 q_run(before 0 "SELECT id, small, port FROM t ORDER BY id" --source
