@@ -24,7 +24,6 @@ typedef struct xml_enc {
     cf_encoder_head head; /* first: CF_ENCODE_COMPACT, CF_ENCODE_ESCAPE_REFS */
     unsigned        most; /* what level may reach (D-331) */
     cf_sink*        out;
-    size_t          plen;
     /* In a table whose text is written: where in the output its next
        attribute goes. */
     size_t mark;
@@ -38,8 +37,10 @@ typedef struct xml_enc {
        array's), then a byte of XE_* for each, then the path: the names from the
        front, and from the end down the prefixes declared by the open elements,
        the last first: the declaring frame, the length and the prefix. */
-    void*    block;
-    unsigned low; /* where the prefixes begin in the path */
+    cf_u16*  from; /* the block, and in it: */
+    char*    path;
+    unsigned plen; /* of the names in the path */
+    unsigned low;  /* where the prefixes begin in the path */
     cf_u16   own[((XE_FRAMES * 3) + CF_KEY_MAX + XE_PREFIXES + 1) / 2];
 } xml_enc;
 

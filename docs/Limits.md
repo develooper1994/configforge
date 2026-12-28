@@ -147,20 +147,25 @@ TOML's table headers and dotted keys keep the build's number of parts, so a tabl
 deeper than that is written as an inline value. A path of a configuration or of a TOML
 table is still held to `CF_KEY_MAX` bytes.
 
-**The stack.** Several readers call themselves once a level. Measured on x86-64, GCC,
-`-O2`, the whole stack of one reading:
+**The stack.** Some readers call themselves once a level, so a deep document needs
+stack; the ceiling is where the neediest still has room in the 1 MiB that a Windows
+thread has by default. Measured on x86-64 with GCC, a whole run of `configforge codec`
+at 1000 levels, the larger of an optimized and a plain build:
 
-| Reader | Bytes a level | At 1024 levels |
+| Format | Reading | Writing, from JSON |
 | --- | --- | --- |
-| MessagePack | 176 | 183 KiB |
-| YAML | 240 | 248 KiB |
-| JSON | 368 | 374 KiB |
-| CBOR | 592 | 598 KiB |
-| TOML, inline values | 1040 | 1.02 MiB |
+| XML | 31 KiB | 202 KiB |
+| BSON | 39 KiB | 194 KiB |
+| YAML | 265 KiB | 405 KiB |
+| MessagePack | 311 KiB | 311 KiB |
+| JSON | 546 KiB | 249 KiB |
+| CBOR | 600 KiB | 608 KiB |
+| TOML, inline values | 826 KiB | 202 KiB |
 
-A thread that reads that deep needs that much stack and some to spare: the last row is
-past the 1 MiB a Windows thread has by default. The writers and the configuration's
-walk recurse too, and were not measured.
+A thread with less, as the 512 KiB of a second thread on macOS or the few of a
+device, asks for fewer levels than the ceiling. Two things are looked at before a
+reading goes deeper than the build's number: that the number is no more than the
+ceiling, and that the sink lends the room; otherwise nothing is read.
 
 Either argument can be 0 to keep the corresponding default. The byte
 ceiling is applied per flattened document, never in place of a smaller

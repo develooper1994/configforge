@@ -18,13 +18,12 @@ typedef struct js_enc {
     cf_encoder_head head; /* first: the caller's flags (D-91, D-242) */
     cf_sink*        out;
     int             depth;
-    int             most;       /* the levels it writes, the document the first */
-    cf_u8*          need_comma; /* own_comma, or the room of cfi_encoder_deepen */
+    int             most;  /* the levels it writes, the document the first */
+    cf_u8           comma; /* something stands before the next member */
     /* Which bracket opened each level. A table and an array close
        differently and the event that closes them is the same, so the
        encoder has to remember. */
-    char* brace;
-    cf_u8 own_comma[JS_MAX_DEPTH + 2];
+    char* brace; /* own_brace, or the room of cfi_encoder_deepen */
     char  own_brace[JS_MAX_DEPTH + 2];
 } js_enc;
 

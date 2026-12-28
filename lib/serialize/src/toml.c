@@ -168,7 +168,9 @@ typedef struct toml_scan {
     cf_bool              long_number; /* the number read is past its buffer */
     char*                tbuf; /* a long string with escapes: NULL, or a block lent */
     size_t               tcap;
-    char                 names_buf[CF_KEY_MAX];
+    char                 local[256]; /* a string being read, which toml_value, calling
+                                         itself, would have once a level */
+    char names_buf[CF_KEY_MAX];
     /* The paths of the arrays closed so far, for a sink without workspace. */
     unsigned char closed_buf[CF_KEY_MAX + TOML_MAX_DEPTH + sizeof(toml_len)];
 
@@ -2209,10 +2211,9 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         return toml_inline_table(s, name, nlen, node);
     case '"':
     case '\'': {
-        char          local[256];
-        char*         text = (s->tbuf != NULL) ? s->tbuf : local;
+        char*         text = (s->tbuf != NULL) ? s->tbuf : s->local;
         char* const   into = text;
-        const size_t  room = (s->tbuf != NULL) ? s->tcap : sizeof local;
+        const size_t  room = (s->tbuf != NULL) ? s->tcap : sizeof s->local;
         const char*   lies;
         cf_text_track tr = s->t.tr;
         size_t        n;
@@ -2237,7 +2238,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             cf_value_text(&v, lies, n);
             return toml_emit_text(s, name, nlen, &v, &at, start);
         }
-        if (n >= sizeof local) {
+        if (n >= sizeof s->local) {
             if (!cfi_doc_sink_has_text(s->out)) {
                 return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at.line, at.col,
                                        cfi_text_offset(&s->t, start), CF_REASON_STORAGE,

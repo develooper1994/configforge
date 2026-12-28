@@ -40,13 +40,11 @@ CF_INLINE void js_indent(js_enc* e) {
 }
 
 CF_INLINE void js_sep(js_enc* e) {
-    if (e->depth >= 0 && e->depth <= e->most && e->need_comma[e->depth]) {
+    if (e->comma != 0u) {
         cfi_sink_putc(e->out, ',');
     }
     js_indent(e);
-    if (e->depth >= 0 && e->depth <= e->most) {
-        e->need_comma[e->depth] = 1;
-    }
+    e->comma = 1u;
 }
 
 CF_INLINE void js_name(js_enc* e, const char* name, size_t n) {
@@ -65,7 +63,7 @@ CF_INLINE char* js_place(const js_enc* e, size_t n) {
     const cf_sink* const out = e->out;
 
     if (((e->head.flags & CF_ENCODE_COMPACT) == 0u) || (e->depth < 0) ||
-        (e->depth > e->most) || (out->buf == NULL) || (out->len >= out->cap) ||
+        (out->buf == NULL) || (out->len >= out->cap) ||
         (((out->cap - out->len) / 8u) <= (n + 8u))) {
         return NULL;
     }
@@ -113,10 +111,10 @@ static CF_NOINLINE size_t js_short_name(char* to, const char* p, size_t n) {
 /* The comma and the name at `to`, from js_place, and how long they are. The sink's
    length moves once a member and not once a mark: each move waits for the last. */
 CF_INLINE size_t js_head_at(js_enc* e, char* to, const char* name, size_t n) {
-    size_t at = (e->need_comma[e->depth] != 0u) ? 1u : 0u;
+    size_t at = (e->comma != 0u) ? 1u : 0u;
 
-    to[0]                   = ',';
-    e->need_comma[e->depth] = 1;
+    to[0]    = ',';
+    e->comma = 1u;
     if (name != NULL) {
 #if CF_WORD_LITTLE
         const size_t few = ((n - 1u) < 8u) ? js_short_name(&to[at], name, n) : 0u;
@@ -179,18 +177,18 @@ static cf_bool js_enc_open(js_enc* e, const char* name, size_t n, char brace) {
         js_name(e, name, n);
         cfi_sink_putc(e->out, brace);
     }
-    e->depth             = level;
-    e->need_comma[level] = 0;
-    e->brace[level]      = brace;
+    e->depth        = level;
+    e->comma        = 0u;
+    e->brace[level] = brace;
     return CF_TRUE;
 }
 
 static cf_bool js_enc_table(void* ctx, const char* name, size_t n) {
     js_enc* e = (js_enc*)ctx;
     if (e->depth < 0) { /* the document itself */
-        e->depth         = 0;
-        e->need_comma[0] = 0;
-        e->brace[0]      = '{';
+        e->depth    = 0;
+        e->comma    = 0u;
+        e->brace[0] = '{';
         cfi_sink_putc(e->out, '{');
         return CF_TRUE;
     }
@@ -268,9 +266,10 @@ static cf_bool js_enc_end(void* ctx) {
     if (e->depth < 0) {
         return CF_FALSE;
     }
-    had_any    = e->need_comma[e->depth];
+    had_any    = (e->comma != 0u) ? CF_TRUE : CF_FALSE;
     open_brace = e->brace[e->depth];
     --e->depth;
+    e->comma = 1u; /* the table around it has this one */
     if (had_any) {
         js_indent(e);
     }
@@ -288,11 +287,10 @@ cf_bool cfi_json_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
         return CF_FALSE;
     }
     memset(e, 0, sizeof *e);
-    e->out        = out;
-    e->depth      = -1;
-    e->most       = JS_MAX_DEPTH;
-    e->need_comma = e->own_comma;
-    e->brace      = e->own_brace;
+    e->out   = out;
+    e->depth = -1;
+    e->most  = JS_MAX_DEPTH;
+    e->brace = e->own_brace;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = js_enc_table;
@@ -304,16 +302,15 @@ cf_bool cfi_json_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
 }
 
 size_t cfi_json_enc_room(size_t most) {
-    return 2u * (most + 2u);
+    return most + 2u;
 }
 
 void cfi_json_enc_deepen(void* state, void* room, size_t most) {
     js_enc* const e = (js_enc*)state;
 
     (void)memset(room, 0, cfi_json_enc_room(most));
-    e->need_comma = (cf_u8*)room;
-    e->brace      = &((char*)room)[most + 2u];
-    e->most       = (int)most;
+    e->brace = (char*)room;
+    e->most  = (int)most;
 }
 
 #if CF_WITH_JSONL

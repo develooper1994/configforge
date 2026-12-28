@@ -48,7 +48,7 @@ static void cbor_put_head(cf_sink* out, unsigned major, cf_u64 arg) {
 }
 
 /* A text string; with `escape`, each ${ as $${, which the length counts. */
-static void cbor_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape) {
+CF_INLINE void cbor_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape) {
     const size_t extra = (escape != CF_FALSE) ? cf_text_ref_count(p, n) : 0u;
 
     cbor_put_head(out, 3, (cf_u64)n + (cf_u64)extra);
