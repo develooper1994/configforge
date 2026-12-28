@@ -910,7 +910,8 @@ CF_API void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level
    configuration tells nothing. False for a NULL builder, another level, no room.
    Guarantee: strong. */
 #define CF_MISSING_SILENT ((cf_log_level)0)
-CF_NODISCARD CF_API cf_bool cf_builder_missing(cf_builder* b, const char* what, cf_log_level level);
+CF_NODISCARD CF_API cf_bool cf_builder_missing(cf_builder* b, const char* what,
+                                               cf_log_level level);
 
 /* The program's answer for a key that is CF_REQUIRED and that no source gives: write
    the value as text and its NUL into `buf`, and return CF_TRUE; CF_FALSE leaves it

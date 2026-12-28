@@ -2855,7 +2855,7 @@ cf_bool cf_builder_ask(cf_builder* b, cf_ask_fn fn, void* user) {
 /* Each required key that is still missing, asked of the program; the key space is
    resolved again when one was answered. */
 static cf_bool config_ask(cf_config* c, const cf_builder* b) {
-    char   text[CF_ASK_MAX];
+    char*  text = NULL;
     char   scope[CF_KEY_MAX];
     size_t i;
     size_t from     = 0;
@@ -2884,21 +2884,28 @@ static cf_bool config_ask(cf_config* c, const cf_builder* b) {
         if (!missing_value(c, d, scope)) {
             continue;
         }
-        (void)memset(text, 0, sizeof text);
-        if (!b->ask(b->ask_user, d->key, text, sizeof text)) {
-            continue;
+        /* Only a key that is actually asked for needs this buffer. The
+           callback may write a secret even when it declines the answer. */
+        if (text == NULL) {
+            text = (char*)cf_arena_calloc(c->arena, CF_ASK_MAX);
+            if (text == NULL) {
+                return CF_FALSE;
+            }
         }
-        text[sizeof text - 1u] = '\0';
-        c->keys.resolved       = CF_FALSE;
-        ok = cf_ks_add_text(&c->keys, d->key, strlen(d->key), CF_RANK_DEFAULT - 1, text,
-                            strlen(text), NULL);
-        for (k = 0; k < sizeof text; ++k) {
-            ((volatile char*)text)[k] = '\0'; /* it may be a secret */
+        ok = CF_TRUE;
+        if (b->ask(b->ask_user, d->key, text, CF_ASK_MAX)) {
+            text[CF_ASK_MAX - 1u] = '\0';
+            c->keys.resolved      = CF_FALSE;
+            ok = cf_ks_add_text(&c->keys, d->key, strlen(d->key), CF_RANK_DEFAULT - 1,
+                                text, strlen(text), NULL);
+            ++answered;
+        }
+        for (k = 0; k < CF_ASK_MAX; ++k) {
+            ((volatile char*)text)[k] = '\0';
         }
         if (!ok) {
             return CF_FALSE;
         }
-        ++answered;
     }
     c->keys.loading  = 0;
     c->keys.resolved = (answered == 0u) ? CF_TRUE : CF_FALSE;
@@ -5142,20 +5149,20 @@ static size_t explain_with(const cf_config* c, const cf_defset* ds, const char* 
     }
     if ((n == 0u) && (key[0] != '\0')) {
         /* Nothing gives it, and that is the answer. */
-        const cf_def* near = NULL;
-        size_t        far  = 0;
+        const cf_def* nearest  = NULL;
+        size_t        distance = 0;
 
         n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, 0u, "%s: ", key);
         if (cf_defset_find(&c->defs, key, strlen(key)) != NULL) {
             return cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n,
                                  "defined, and no source gives it a value\n");
         }
-        n    = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n,
-                             "not defined and not given");
-        near = cf_defset_nearest(&c->defs, key, strlen(key), &far);
-        if (near != NULL) {
+        n       = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n,
+                                "not defined and not given");
+        nearest = cf_defset_nearest(&c->defs, key, strlen(key), &distance);
+        if (nearest != NULL) {
             n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n, " (did you mean '%s'?)",
-                              near->key);
+                              nearest->key);
         }
         n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n, "\n");
     }
