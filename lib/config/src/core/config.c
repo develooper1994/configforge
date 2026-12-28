@@ -2693,19 +2693,17 @@ static cf_bool missing_say(const cf_config* c, const cf_builder* b, cf_bool fail
                            const char* source, const char* message, cf_error* e) {
     cf_bool ok = CF_TRUE;
 
-    if (level == CF_MISSING_SILENT) {
-        /* nothing */
-    } else if (level == CF_LOG_ERROR) {
+    if (level == CF_LOG_ERROR) {
         if (failing != CF_FALSE) {
             (void)cf_error_set(e, code, key, source, "%s", message);
             ok = cfi_errors_keep(b->errors, e);
         }
-    } else if (failing == CF_FALSE) {
+    } else if ((level != CF_MISSING_SILENT) && (failing == CF_FALSE)) {
         config_log(c, b->errors, level,
                    (key != NULL) ? "missing-value" : "missing-source", code, key,
                    source, message);
     } else {
-        /* told later */
+        /* silent, or told later */
     }
     return ok;
 }
@@ -5301,6 +5299,8 @@ const cf_keyspace* cf_keys(const cf_config* c) {
 
 const char* cf_log_level_name(cf_log_level level) {
     switch (level) {
+    case CF_MISSING_SILENT:
+        break;
     case CF_LOG_DEBUG:
         return "debug";
     case CF_LOG_INFO:

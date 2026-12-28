@@ -909,7 +909,6 @@ CF_API void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level
    document - is never told. Asked at each build: a reload tells again. A derived
    configuration tells nothing. False for a NULL builder, another level, no room.
    Guarantee: strong. */
-#define CF_MISSING_SILENT ((cf_log_level)0)
 CF_NODISCARD CF_API cf_bool cf_builder_missing(cf_builder* b, const char* what,
                                                cf_log_level level);
 
