@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `configforge query` works on texts: `upper`, `lower`, `trim`, `replace`, `substr`, `length` and `||`, in what is selected, in conditions and in sort keys (D-327)
+- `UPDATE` sets a column to a text made of the row's own values, in a document and in a table: `SET name = replace(name, '-prod', '')` (D-328)
 
 ## 2.14.0 — 2026-12-27
 

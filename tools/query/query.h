@@ -190,11 +190,14 @@ typedef struct q_sort {
     struct q_sort* next;
 } q_sort;
 
-/* column = value, of an UPDATE. */
+/* column = value, of an UPDATE. `made` is a value of the row's own: q_set_of()
+   gives what it is in each. */
 typedef struct q_set {
     q_expr*       to;   /* the column, bound as any */
     const q_expr* as;   /* a number or a string; NULL for a word */
     const char*   word; /* "null", "true" or "false" */
+    q_expr*       made; /* a function of texts or values joined, or NULL */
+    int           from; /* the column of the rows that holds it */
     struct q_set* next;
 } q_set;
 
@@ -208,7 +211,8 @@ typedef struct q_plan {
     q_expr*     having;
     q_sort*     order;
     const char* limit; /* the row limit's digits, or NULL */
-    q_set*      set;   /* an UPDATE's; NULL for a SELECT. Its one item is the row */
+    q_set*      set;   /* an UPDATE's; NULL for a SELECT. Its items are the row, then
+                          each value that is made */
 } q_plan;
 
 /* `sql` read as a statement of the portable subset into a plan kept in

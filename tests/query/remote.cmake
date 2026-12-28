@@ -302,6 +302,21 @@ q_both(
 q_both(update_pairs pairs "t[1, \"y\"].v: \"two\" -> \"2\"\n"
        "SELECT b, a, v FROM t ORDER BY b, a" "b,a,v\n1,x,one\n1,y,2\n2,x,three\n"
        "UPDATE t SET v = '2' WHERE a = 'y'")
+# A value of the row's own, sent for each row. The server gives the rows in no
+# promised order, so what they became is read and not what was printed.
+q_run(made 0 "UPDATE t SET v = ' ' || a || b" --source
+      "t=postgres:write/changed.pairs" --write)
+q_run(made_twice 0 "UPDATE t SET v = upper(trim(v)) || length(v)" --source
+      "t=postgres:write/changed.pairs" --write)
+q_run(made_read 0 "SELECT v FROM t ORDER BY b, a" --source
+      "t=postgres:good/changed.pairs" --format csv)
+if(NOT "${q_out}" STREQUAL "v\nX13\nY13\nX23\n")
+  message(FATAL_ERROR "made: the rows are\n${q_out}")
+endif()
+q_run(reset5 0 "UPDATE t SET v = 'one' WHERE b = 1 AND a = 'x'" --source
+      "t=postgres:write/changed.pairs" --write)
+q_run(reset6 0 "UPDATE t SET v = 'three' WHERE b = 2" --source
+      "t=postgres:write/changed.pairs" --write)
 q_both(update_trigger watched "t[1].v: 10 -> 11\n" "SELECT v FROM t WHERE id = 1"
        "v\n11\n" "UPDATE t SET v = 11 WHERE v = 10")
 q_run(before 0 "SELECT id, small, port FROM t ORDER BY id" --source
