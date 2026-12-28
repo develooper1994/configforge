@@ -6,8 +6,6 @@
 
 #include "codec.h"
 
-#include <configforge/cf_dom.h>
-
 #include <stdio.h>
 #include <string.h>
 
@@ -55,20 +53,69 @@ int codec_depth(const char* option, const char* next, size_t* out) {
     return 1;
 }
 
+static cf_bool keep_table(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool keep_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                           cf_bool textual, const cf_loc* at) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    (void)at;
+    return CF_TRUE;
+}
+
+static cf_bool keep_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+static char* lend_text(void* ctx, size_t n) {
+    return (char*)cf_arena_alloc((cf_arena*)ctx, n);
+}
+
+static void* lend_work(void* ctx, size_t n) {
+    return cf_arena_alloc((cf_arena*)ctx, n);
+}
+
+void codec_empty_sink(cf_doc_sink* sink, cf_arena* ar) {
+    memset(sink, 0, sizeof *sink);
+    sink->size         = sizeof *sink;
+    sink->begin_table  = keep_table;
+    sink->begin_array  = keep_table;
+    sink->scalar       = keep_scalar;
+    sink->end          = keep_end;
+    sink->ctx          = ar;
+    sink->reserve_text = lend_text;
+    sink->reserve_work = lend_work;
+}
+
 cf_bool codec_within(size_t depth, const cf_codec* c, const cf_blob* blob,
                      cf_error* err) {
-    cf_dom* dom;
+    cf_arena*   ar;
+    cf_doc_sink sink;
+    cf_bool     ok;
 
     if (depth == 0u) {
         return CF_TRUE;
     }
-    dom = cf_dom_read_within(c, blob, depth, NULL, err);
-    cf_dom_free(dom);
-    /* Any other fault is the command's to say; a build with no tree cannot tell. */
-    return (dom != NULL ||
-            (err->reason != CF_REASON_DEPTH && err->code != CF_E_CAPABILITY))
-               ? CF_TRUE
-               : CF_FALSE;
+    ar = cf_arena_new(NULL, 0);
+    if (ar == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, blob->name, "out of memory");
+    }
+    codec_empty_sink(&sink, ar);
+    sink.numbers   = CF_SINK_TEXT_LENT;
+    sink.max_depth = depth;
+    ok             = cf_codec_decode(c, blob, &sink, err);
+    cf_arena_free(ar);
+    /* Any other fault is the command's to say. */
+    return (ok || err->reason != CF_REASON_DEPTH) ? CF_TRUE : CF_FALSE;
 }
 
 int codec_schema_option(codec_schema* s, const char* arg, const char* next) {

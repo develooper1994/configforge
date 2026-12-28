@@ -96,6 +96,9 @@ typedef struct codec_schema {
 
 /* Whether `arg` is --extensions, which has no argument after it (X-29). */
 cf_bool codec_schema_flag(codec_schema* s, const char* arg);
+/* A sink that keeps nothing: every event is welcome, and the room a reader asks for
+   is lent from `ar`, so that none refuses a long string for want of it. */
+void codec_empty_sink(cf_doc_sink* sink, cf_arena* ar);
 /* Whether the document has no more levels than `depth`, itself the first; CF_TRUE for
    0, which is no limit but the build's (D-330). */
 cf_bool codec_within(size_t depth, const cf_codec* c, const cf_blob* blob,

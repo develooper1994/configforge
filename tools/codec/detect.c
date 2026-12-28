@@ -25,54 +25,12 @@ static cf_bool ignore_value_text(void* ctx, const char* key, size_t len) {
     return CF_TRUE;
 }
 
-/* A sink that keeps nothing: every event is welcome, and the room a
-   reader asks for is lent from the file's arena, so that none refuses a
-   long string for want of it. */
-static cf_bool keep_table(void* ctx, const char* name, size_t n) {
-    (void)ctx;
-    (void)name;
-    (void)n;
-    return CF_TRUE;
-}
-
-static cf_bool keep_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                           cf_bool textual, const cf_loc* at) {
-    (void)ctx;
-    (void)name;
-    (void)n;
-    (void)v;
-    (void)textual;
-    (void)at;
-    return CF_TRUE;
-}
-
-static cf_bool keep_end(void* ctx) {
-    (void)ctx;
-    return CF_TRUE;
-}
-
-static char* lend_text(void* ctx, size_t n) {
-    return (char*)cf_arena_alloc((cf_arena*)ctx, n);
-}
-
-static void* lend_work(void* ctx, size_t n) {
-    return cf_arena_alloc((cf_arena*)ctx, n);
-}
-
 /* cf_codec_check for strict JSON, the values' texts checked and not kept. */
 static cf_bool check_strict_json(const cf_blob* blob, cf_arena* ar, cf_error* err) {
     const cf_projection_probe discard = {ignore_value_text, NULL};
     cf_doc_sink               sink;
 
-    memset(&sink, 0, sizeof sink);
-    sink.size         = sizeof sink;
-    sink.begin_table  = keep_table;
-    sink.begin_array  = keep_table;
-    sink.scalar       = keep_scalar;
-    sink.end          = keep_end;
-    sink.ctx          = ar;
-    sink.reserve_text = lend_text;
-    sink.reserve_work = lend_work;
+    codec_empty_sink(&sink, ar);
     return cfi_json_projection_probe(blob, &sink, err, &discard);
 }
 #endif
