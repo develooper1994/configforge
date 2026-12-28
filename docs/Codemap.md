@@ -5388,7 +5388,7 @@
 - tool_main 222-224
 `tools/codec/codec.h`
 - struct codec_schema 82-91
-- enum codec_packing 125-129
+- enum codec_packing 128-132
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/combine.c`
@@ -5492,24 +5492,19 @@
 - struct cv_tree 44-61
 `tools/codec/detect.c`
 - ignore_value_text 21-26
-- keep_table 31-36
-- keep_scalar 38-47
-- keep_end 49-52
-- lend_text 54-56
-- lend_work 58-60
-- check_strict_json 63-77
-- read_stdin 90-125
-- codec_named 127-144
-- codec_read 146-215
-- codec_detect 217-256
-- ck_usage 258-262
-- struct ck_run 266-279
-- ck_holds 281-292
-- ck_job 297-323
-- ck_file 326-353
-- ck_jobs 356-374
-- ck_args 377-418
-- codec_check 420-455
+- check_strict_json 29-35
+- read_stdin 48-83
+- codec_named 85-102
+- codec_read 104-173
+- codec_detect 175-214
+- ck_usage 216-220
+- struct ck_run 224-237
+- ck_holds 239-250
+- ck_job 255-281
+- ck_file 284-311
+- ck_jobs 314-332
+- ck_args 335-376
+- codec_check 378-413
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-48
@@ -5683,13 +5678,19 @@
 - rc_recode 128-154
 - codec_recode 156-230
 `tools/codec/schema.c`
-- struct sc_kind 16-19
-- codec_schema_flag 28-34
-- codec_depth 36-56
-- codec_within 58-72
-- codec_schema_option 74-103
-- codec_schema_whole 105-114
-- codec_schema_open 116-158
+- struct sc_kind 14-17
+- codec_schema_flag 26-32
+- codec_depth 34-54
+- keep_table 56-61
+- keep_scalar 63-72
+- keep_end 74-77
+- lend_text 79-81
+- lend_work 83-85
+- codec_empty_sink 87-97
+- codec_within 99-119
+- codec_schema_option 121-150
+- codec_schema_whole 152-161
+- codec_schema_open 163-205
 `tools/codec/split.c`
 - struct sp_part 19-23
 - struct sp_args 25-35
