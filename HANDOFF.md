@@ -13,8 +13,9 @@ before you build on it. Delete this file in the commit that finishes its last st
 that order. After they are published: the recipes (docs/Maintaining.md), bench.yml from `main`,
 `page.py` and `hard.py`.
 
-No card is open. Speed (P-20) is put off by the maintainer. The code of dates (D-326) was
-reviewed by nobody but its author. What is below this section is older.
+No card is open. Speed (P-20) is put off by the maintainer. When it reopens, start
+each performance change from current `dev` and use `dev` as its PR base. The code
+of dates (D-326) was reviewed by nobody but its author. What is below this section is older.
 
 ## 1. What holds
 
@@ -41,8 +42,9 @@ review, the full CI and its release are left. 2.12.0 has what P-20 (speed) gaine
 released after it. 2.13.0's head is `bf28fd24`, reviewed in
 PR 385; what follows on `claude/batch-19` is 2.14.0 and is not to go with it.
 Then 2.13.0's five cards, Q-8 to Q-12 (done), then Q-13 (`UPDATE` of a database's table, done), and P-20's rest after them;
-P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
-`claude/speed-counters` up to `eafa6830` and the scans for AVX-512. The binary-reader work from `work/speed-binary` landed in `242860c1` and was extended in `4b0ccea1`. Continue P-20 from current `dev` when it reopens.
+P-21-m (many cores) is parked. The batch held 2.10.0, the performance work through
+`eafa6830` and the scans for AVX-512. The binary-reader work landed in `242860c1`
+and was extended in `4b0ccea1`; both commits are on `dev`.
 
 **How the sessions tell each other things**: by a comment on the open pull request, since that wakes
 the cloud session and issue 151 does not. A session that starts writes there that it is there,
@@ -83,9 +85,8 @@ Done, each with tests:
 The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
 
-Two sessions, so that they do not meet: Claude-Speed, which has hardware counters (WSL 2 with
-Ubuntu 26.04), does step 4 on `claude/speed-counters` by the list in issue 151. The cloud
-session, Claude-Platform, does the rest and merges that branch here: the suite, `gate.misra`
+Claude-Speed used hardware counters for step 4 by the list in issue 151. Claude-Platform
+took the other checks: the suite, `gate.misra`
 with its records (`scripts/check/backlog.py` against dev's: a `backlog` row may not grow,
 each new report is mended or gets a reason), clang-tidy 21, and old beside new on random documents.
 
@@ -149,8 +150,7 @@ the push's own CI had been green.
 
 ## 3. Claude-Speed: where the speed work stands
 
-2.10.0 is closed for speed work. `claude/speed-counters` goes on for the next release: when
-2.10.0 is out, merge `dev` and go on there. Both trials are settled: the simple lines of TOML
+Both trials are settled: the simple lines of TOML
 are in (`96a59687`), the way of its own for JSON numbers is left, with its numbers in D-307.
 
 In since then, each chosen by instructions because the computer was in use: YAML's plain
