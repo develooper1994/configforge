@@ -1421,6 +1421,8 @@ static void test_depth(void) {
 
     if ((text == NULL) || (out == NULL) || (a == NULL) || (b == NULL) || (ar == NULL)) {
         check(CF_FALSE, "room for the deep documents");
+    } else if (cf_codec_by_name("json") == NULL) {
+        printf("skipped: the deep documents are made of json\n");
     } else if ((size_t)CF_DEPTH_CEILING > (size_t)CF_MAX_DEPTH) {
         for (i = 0; i < (sizeof writers / sizeof writers[0]); ++i) {
             const cf_codec* const c = cf_codec_by_name(writers[i].format);
