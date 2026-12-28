@@ -26,7 +26,9 @@ No card is open here; one is parked.
   * **Prepare in the repository.** Three programs written by hand for one document, `SELECT name, port FROM s WHERE port > 8000`: over SQLite as `query` does it, over the document tree, and over the reader's events with no tree. Their time and their size say whether the generated one is worth a compiler.
   * **Record to close.** The table of the three, and the statements that somebody asked for.
 * **decided**:
-  * Nothing yet: what stands here is where a design would start. `query` has no parser of SQL of its own, SQLite is it (D-246), so the first question is what reads the statement: a small grammar here, or SQLite's program of the statement (`EXPLAIN`), which is no promised interface.
+  * No language of our own beyond that small subset (the maintainer, 2026-12-28: a language like SQL would become very complicated). A statement outside it is refused, and `query` runs it as today.
+  * SQLite helps where the program is made and is not put into it: it says whether the statement is right, and the tests hold the generated code to its rows. Put into the program it would want the statement as a text, which is what this is to be without, and about 1 MB. Its own program of a statement (`EXPLAIN`) is no promised interface, so the subset is read here.
+  * What it is for, beside speed: no SQL is read when the program runs, so none can be injected, and its text is not in the program. The names of the keys stay in it, for the document is searched by them; it makes reading the program harder and is no protection of a secret.
   * A small first step if it opens: one source, `SELECT` of columns, `WHERE` with comparisons, `AND` and `OR`, `LIMIT`. A join, a group and an order want tables in memory, which is an engine; they are refused by name.
   * `configforge gen` already writes C from a contract. The code goes through its writer and its rules for names, and is no second generator.
 * **files**: to be written when the card opens.
