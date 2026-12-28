@@ -44,11 +44,9 @@ typedef enum cf_emit_what {
    an array it would have to write is an error before anything is
    written, not a surprise halfway through a file. An array that `what`
    leaves out is not one it would have to write.
-   A configuration nested deeper than CF_MAX_DEPTH (cf_build_options.h), or than
-   the number its builder was given (cf_builder_document_write_depth),
-   or the builder's larger depth (cf_builder_document_write_depth), is
-   refused as CF_E_KEY: it is as deep as is asked, and a file past that
-   could not be read back.
+   A configuration nested deeper than CF_MAX_DEPTH (cf_build_options.h), or
+   than the number its builder was given (cf_builder_document_write_depth),
+   is refused as CF_E_KEY: a file past that could not be read back.
    A selected key that is both a value and a container is also CF_E_KEY.
    Literal ${ in a text value is written as $${ so construction from
    the emitted file preserves it, rather than expanding it again.

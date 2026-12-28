@@ -69,7 +69,7 @@ Document refusals also carry a reason and, where known, a line and column.
 | `CF_REASON_TRAILING` | `trailing` | text or bytes after the document |
 | `CF_REASON_EMPTY` | `empty` | no document where one is required |
 | `CF_REASON_TOP_LEVEL` | `top-level` | the document is not a table at its top |
-| `CF_REASON_DEPTH` | `depth` | nesting deeper than CF_MAX_DEPTH |
+| `CF_REASON_DEPTH` | `depth` | nesting deeper than the limit |
 | `CF_REASON_TOO_LONG` | `too-long` | a key, string, name or length over a library limit |
 | `CF_REASON_BUDGET` | `budget` | a document over the reader's size budget |
 | `CF_REASON_ESCAPE` | `escape` | a malformed, unknown or invalid escape |
@@ -3620,10 +3620,9 @@ Refuses rather than truncates: a format with no array syntax meeting
 an array it would have to write is an error before anything is
 written, not a surprise halfway through a file. An array that `what`
 leaves out is not one it would have to write.
-A configuration nested deeper than CF_MAX_DEPTH (cf_build_options.h),
-or the builder's larger depth (cf_builder_document_write_depth), is
-refused as CF_E_KEY: it is as deep as is asked, and a file past that
-could not be read back.
+A configuration nested deeper than CF_MAX_DEPTH (cf_build_options.h), or
+than the number its builder was given (cf_builder_document_write_depth),
+is refused as CF_E_KEY: a file past that could not be read back.
 A selected key that is both a value and a container is also CF_E_KEY.
 Literal ${ in a text value is written as $${ so construction from
 the emitted file preserves it, rather than expanding it again.
