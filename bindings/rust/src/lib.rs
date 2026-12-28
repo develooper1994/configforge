@@ -87,6 +87,8 @@ pub mod flag {
     pub const HIDDEN: u32 = super::sys::CF_HIDDEN;
     /// A document may have a null here, which says nothing: the sources below and the default count.
     pub const NULLABLE: u32 = super::sys::CF_NULLABLE;
+    /// Its name says that it is a secret, and it is none.
+    pub const NOT_SECRET: u32 = super::sys::CF_NOT_SECRET;
 }
 
 /// A file or directory that may be absent.
@@ -1614,6 +1616,12 @@ impl Config {
     pub fn explain(&self, key: &str) -> String {
         let k = c(key);
         render(|buf, cap| unsafe { sys::cf_explain(self.c, k.as_ptr(), buf, cap) })
+    }
+
+    /// `explain` with every secret shown: who reads the text is the caller's to answer for.
+    pub fn explain_revealed(&self, key: &str) -> String {
+        let k = c(key);
+        render(|buf, cap| unsafe { sys::cf_explain_revealed(self.c, k.as_ptr(), buf, cap) })
     }
 
     /// Every key, explained.

@@ -179,7 +179,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | Rule | Status | Reports | Files | Note |
 | ---- | ------ | ------- | ----- | ---- |
 | R.12.1 | backlog | 45 | 20 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.12.2 | backlog | 24 | 12 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.12.2 | backlog | 25 | 12 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.3 | backlog | 7 | 5 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.4 | clean | - | - | - |
 | R.12.5 | not checked | - | - | review |
@@ -213,7 +213,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.15.2 | clean | - | - | - |
 | R.15.3 | clean | - | - | - |
 | R.15.4 | backlog | 25 | 15 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.15.5 | deviation | 4506 | 102 | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md) |
+| R.15.5 | deviation | 4512 | 102 | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md) |
 | R.15.6 | clean | - | - | - |
 | R.15.7 | clean | - | - | - |
 
@@ -305,9 +305,9 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.21.11 | clean | - | - | - |
 | R.21.12 | clean | - | - | - |
 | R.21.13 | not checked | - | - | review |
-| R.21.14 | backlog | 87 | 30 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.21.14 | backlog | 88 | 30 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.21.15 | deviation | 7 | 4 | the kind of an entry is copied out of a table whose entries may be shorter than this version knows: the bytes at its offset are the enumeration |
-| R.21.16 | backlog | 152 | 45 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.21.16 | backlog | 153 | 45 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.21.17 | not checked | - | - | review |
 | R.21.18 | not checked | - | - | review |
 | R.21.19 | clean | - | - | - |

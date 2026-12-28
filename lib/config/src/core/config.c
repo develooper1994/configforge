@@ -4796,7 +4796,8 @@ size_t cf_read_count(const cf_config* c) {
  * Diagnostics
  * ------------------------------------------------------------------ */
 
-size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
+static size_t explain_with(const cf_config* c, const cf_defset* ds, const char* key,
+                           char* buf, size_t cap) {
     cf_iter it;
     size_t  n;
 
@@ -4806,7 +4807,7 @@ size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
         }
         return 0;
     }
-    n = cf_ks_explain_redacted(&c->keys, &c->sv, &c->defs, key, strlen(key), buf, cap);
+    n = cf_ks_explain_redacted(&c->keys, &c->sv, ds, key, strlen(key), buf, cap);
     if ((n == 0u) && (key[0] != '\0')) {
         /* A list or a table: each key it holds. */
         cf_bool more = cf_iter_keys(&it, c, key);
@@ -4818,12 +4819,20 @@ size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
                 buf[n]  = '\n';
                 buf[at] = '\0';
             }
-            n = at + cf_ks_explain_redacted(&c->keys, &c->sv, &c->defs, it.key,
-                                            it.keylen, (at < cap) ? (buf + at) : NULL,
+            n = at + cf_ks_explain_redacted(&c->keys, &c->sv, ds, it.key, it.keylen,
+                                            (at < cap) ? (buf + at) : NULL,
                                             (at < cap) ? (cap - at) : 0u);
         }
     }
     return n;
+}
+
+size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap) {
+    return explain_with(c, (c != NULL) ? &c->defs : NULL, key, buf, cap);
+}
+
+size_t cf_explain_revealed(const cf_config* c, const char* key, char* buf, size_t cap) {
+    return explain_with(c, NULL, key, buf, cap); /* no definition, no secret */
 }
 
 const char* cf_where(const cf_config* c, const char* key) {

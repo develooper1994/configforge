@@ -815,10 +815,10 @@ server.workers = 12  (int)
   env         not present
   cli         not present
 
-db.url = <sensitive, 26 bytes>  (text)
-  .env        <sensitive, 26 bytes> selected   .env:2
-  app.toml    <sensitive, 24 bytes> shadowed   app.toml:8:7
-  default     <sensitive, 13 bytes> shadowed
+db.url = <sensitive>  (text)
+  .env        <sensitive>           selected   .env:2
+  app.toml    <sensitive>           shadowed   app.toml:8:7
+  default     <sensitive>           shadowed
   conf.d      not present
   env         not present
   cli         not present
@@ -2526,16 +2526,26 @@ text that was there: a password that lacks its quotes is what is there most ofte
 
 Define a key `CF_SENSITIVE` and its value never appears in a diagnostic:
 `explain()`, `inspect()`, `cf_diff_text`, a validation message and a
-value-blind report all show that it exists, where it was set and how
-long it is - `<sensitive, 13 bytes>` - and not what it is. A per-key
-policy, `{ "env", NULL }`, says the environment is the only place it may
+value-blind report all show that it exists and where it was set -
+`<sensitive>` - and not what it is.
+
+A text whose name says the same is hidden too, marked or not: one that ends in
+`password`, `passphrase`, `secret`, `token`, `api_key`, `access_key` or
+`private_key` (2.15, D-329). `CF_NOT_SECRET` says of a definition that the name
+misleads. Mark a real secret all the same: only `CF_SENSITIVE` keeps it out of a
+plain key's `${...}` and out of an image.
+
+To show one on purpose, call `cf_explain_revealed`: the same text with the values
+in it. The library never does, and who reads it then is yours to answer for.
+
+A per-key policy, `{ "env", NULL }`, says the environment is the only place it may
 come from; a password someone committed to the file is then refused and
 shown as refused, which is how it gets noticed (`examples/c/secrets.c`):
 
 ```text
-db.password = <sensitive, 13 bytes>  (text)
-  env         <sensitive, 13 bytes> selected   SECRETS_DB__PASSWORD
-  file        <sensitive, 21 bytes> rejected: policy: 'db.password' may only be set from env   secrets.ini:3:1
+db.password = <sensitive>  (text)
+  env         <sensitive>           selected   SECRETS_DB__PASSWORD
+  file        <sensitive>           rejected: policy: 'db.password' may only be set from env   secrets.ini:3:1
 ```
 
 Where secrets are handed over as files - Docker and Kubernetes mount

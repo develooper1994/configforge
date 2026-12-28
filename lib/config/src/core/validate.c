@@ -53,7 +53,7 @@ static const char* value_asked(const cf_def* d, const cf_value* v, char* reason,
 
 static const char* validate_value(const cf_def* d, const cf_value* v, char* reason,
                                   size_t rcap, cf_refusal* kind) {
-    cf_bool secret = ((d->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
+    cf_bool secret = cfi_named_secret(d, d->key, strlen(d->key), d->type);
     char    range[CF_RANGE_TEXT_MAX];
 
     if (d->has_range && (d->type == CF_TYPE_INT)) {
@@ -664,7 +664,7 @@ static cf_bool apply_entry(cf_keyspace* ks, const cf_def* d, cf_entry* e,
             continue;
         }
         why = reference_syntax(ks->arena, c,
-                               ((d->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE,
+                               cfi_named_secret(d, d->key, strlen(d->key), d->type),
                                reason, sizeof reason, &kind);
         if (why == NULL) {
             why = apply_candidate(ks, d, c, rep, reason, sizeof reason, &kind);
@@ -1139,9 +1139,9 @@ static size_t expand_past(const cf_candidate* c, size_t i, size_t inside) {
 /* A reference in `c`, the winner of `e`, names a key with no value. The
    name is part of what was written, so for a sensitive key it is not
    quoted: "${mark}" in a password is eight bytes of the password. */
-static cf_bool expand_no_value(expand_ctx* x, const cf_entry* e, const cf_def* d,
-                               const cf_candidate* c, const char* name, size_t nlen) {
-    if ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0u)) {
+static cf_bool expand_no_value(expand_ctx* x, const cf_entry* e, const cf_candidate* c,
+                               const char* name, size_t nlen) {
+    if (cfi_entry_secret(x->ds, e) != CF_FALSE) {
         return cf_error_set(x->err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
                             "%s: %s", e->key, cf_refusal_text(CF_REFUSAL_NO_VALUE));
     }
@@ -1163,7 +1163,7 @@ static cf_bool decoder_allowed(expand_ctx* x, const cf_entry* e, const cf_def* d
         ((d != NULL) && ((d->flags & CF_SENSITIVE) != 0u)) ? CF_TRUE : CF_FALSE;
 
     if (k == NULL) {
-        if (secret != CF_FALSE) {
+        if (cfi_entry_secret(x->ds, e) != CF_FALSE) {
             (void)cf_error_set(
                 x->err, CF_E_VALIDATE, e->key, at,
                 "%s: a '${name::' that names no decoder of the program's", e->key);
@@ -1303,7 +1303,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             if ((t == NULL) || (t->selected == NULL)) {
                 if (!x->predicted || (d == NULL) || (d->list_mode != CF_LIST_NONE) ||
                     (cf_defset_list(x->ds, e->key, e->keylen) != NULL)) {
-                    return expand_no_value(x, e, d, c, name, nlen);
+                    return expand_no_value(x, e, c, name, nlen);
                 }
                 missing = CF_TRUE;
                 break;

@@ -74,6 +74,7 @@ class flag:
     dash. The table of its name has its keys."""
     HIDDEN = 1 << 9
     NULLABLE = 1 << 10
+    NOT_SECRET = 1 << 11
     """Not in the usage, a sample or a shell's completion; read like any other key."""
 
 
@@ -959,6 +960,12 @@ class Config(collections.abc.Mapping):
         """Every candidate for one key, the winner, and why."""
         k = n.text(key)
         return n.render(lambda buf, cap: n.lib.cf_explain(self._c, k, buf, cap))
+
+    def explain_revealed(self, key: str) -> str:
+        """``explain`` with every secret shown: who reads the text is the
+        caller's to answer for."""
+        k = n.text(key)
+        return n.render(lambda buf, cap: n.lib.cf_explain_revealed(self._c, k, buf, cap))
 
     def where(self, key: str) -> str:
         """Where the value of ``key`` was set, as an error says it:

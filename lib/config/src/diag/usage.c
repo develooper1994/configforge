@@ -194,7 +194,7 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
         item(&u, "required");
     }
     if (d->has_default && (d->list_mode == CF_LIST_NONE) &&
-        ((d->flags & CF_SENSITIVE) == 0u)) {
+        (cfi_named_secret(d, d->key, strlen(d->key), d->type) == CF_FALSE)) {
         item(&u, "default ");
         put_value(out, &d->default_value);
     }

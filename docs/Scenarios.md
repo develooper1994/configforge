@@ -33,12 +33,13 @@ server.port = 9000  (int)
 ### A password that cannot leak
 
 Mark the key once, `CF_SENSITIVE`. From then on you may ask where it came from,
-and never what it is:
+and never what it is. Forgot to? A text named `password`, `token` or `api_key` is
+hidden all the same:
 
 ```text
 $ ./app --cf.explain=db.password
-db.password = <sensitive, 8 bytes>  (text)
-  app.toml    <sensitive, 8 bytes>  selected   app.toml:2:12
+db.password = <sensitive>  (text)
+  app.toml    <sensitive>           selected   app.toml:2:12
 ```
 
 A name that is one letter off, `pasword`, is hidden too, and a wrong value is
@@ -47,13 +48,14 @@ environment may set it, and the one somebody committed to a file is refused and
 pointed at:
 
 ```text
-  file        <sensitive, 21 bytes> rejected: policy: 'db.password' may only be set from env   secrets.ini:3:1
+  file        <sensitive>           rejected: policy: 'db.password' may only be set from env   secrets.ini:3:1
 ```
 
 Its memory is wiped when the configuration is freed. Docker, Kubernetes and systemd secrets are read
 from their directories, and one value in a public file may be encrypted, with a
 cipher of yours ([Guide, Secrets](Guide.md#9-secrets)). What it is not: a store
-of secrets. And a key that nobody marked is shown like any other.
+of secrets. When you do want to see one, `cf_explain_revealed` shows it, and then
+it is yours to answer for.
 
 ### The typo that cost two hours
 

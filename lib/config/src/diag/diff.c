@@ -146,10 +146,7 @@ static void diff_put_value(diff_text* t, const cf_value* v, cf_bool secret) {
     size_t n;
 
     if (secret != CF_FALSE) {
-        t->at = (v->type == CF_TYPE_TEXT)
-                    ? cf_fmt_append(t->buf, t->cap, t->at, "<sensitive, %zu bytes>",
-                                    v->u.t.n)
-                    : cf_fmt_append(t->buf, t->cap, t->at, "<sensitive>");
+        t->at = cf_fmt_append(t->buf, t->cap, t->at, "<sensitive>");
         return;
     }
     if (v->type == CF_TYPE_TEXT) {

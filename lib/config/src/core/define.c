@@ -336,7 +336,8 @@ const char* cfi_def_asked(const cf_def* d, const cf_value* v, char* why, size_t 
         return NULL;
     }
     why[cap - 1u] = '\0';
-    if ((why[0] == '\0') || ((d->flags & CF_SENSITIVE) != 0u)) {
+    if ((why[0] == '\0') ||
+        (cfi_named_secret(d, d->key, strlen(d->key), d->type) != CF_FALSE)) {
         (void)cf_fmt(why, cap, "%s", cf_refusal_text(CF_REFUSAL_CHECK));
     }
     return why;
@@ -1872,13 +1873,95 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
     return best;
 }
 
-static cf_bool entry_secret_as(const cf_def* d, const cf_entry* e) {
-    if (d != NULL) {
-        return ((d->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
+/* The last name of `key` that is no index, in lower case and without '_' and '-',
+   into `out`; its length, or 0 for one too long to end in a word below. */
+static size_t secret_name(const char* key, size_t keylen, char* out, size_t cap) {
+    size_t end = keylen;
+    size_t at;
+    size_t n = 0;
+
+    for (;;) {
+        cf_bool index = CF_TRUE;
+
+        at = end;
+        while ((at > 0u) && (key[at - 1u] != '.')) {
+            --at;
+            if ((key[at] < '0') || (key[at] > '9')) {
+                index = CF_FALSE;
+            }
+        }
+        if ((index == CF_FALSE) || (at == 0u)) {
+            break;
+        }
+        end = at - 1u;
     }
-    return ((e->chain != NULL) && ((e->chain->flags & CF_CAND_SECRET_LIKE) != 0u))
-               ? CF_TRUE
-               : CF_FALSE;
+    for (; (at < end) && (n < cap); ++at) {
+        const char ch = key[at];
+
+        if ((ch != '_') && (ch != '-')) {
+            out[n] = (char)cf_to_lower((unsigned char)ch);
+            ++n;
+        }
+    }
+    return (at < end) ? 0u : n;
+}
+
+cf_bool cfi_named_secret(const cf_def* d, const char* key, size_t keylen,
+                         cf_type type) {
+    static const struct {
+        const char* word;
+        cf_bool     number; /* of a number too: a password of digits is read as one */
+    } words[] = {
+        {"password", CF_TRUE},   {"passwd", CF_TRUE},     {"passphrase", CF_TRUE},
+        {"secret", CF_TRUE},     {"token", CF_FALSE},     {"apikey", CF_FALSE},
+        {"secretkey", CF_FALSE}, {"accesskey", CF_FALSE}, {"privatekey", CF_FALSE}};
+    char   name[CF_KEY_MAX];
+    size_t n;
+    size_t i;
+
+    if (d != NULL) {
+        if ((d->flags & CF_SENSITIVE) != 0u) {
+            return CF_TRUE;
+        }
+        if (((d->flags & (unsigned)CF_NOT_SECRET) != 0u) || (d->allowed != NULL)) {
+            return CF_FALSE;
+        }
+    }
+    if ((type != CF_TYPE_TEXT) && (type != CF_TYPE_INT) && (type != CF_TYPE_REAL)) {
+        return CF_FALSE;
+    }
+    n = secret_name(key, keylen, name, sizeof name);
+    if ((n > 0u) && (name[n - 1u] == 's')) {
+        --n;
+    }
+    for (i = 0; i < (sizeof(words) / sizeof(words[0])); ++i) {
+        const size_t w = strlen(words[i].word);
+
+        if ((n >= w) && (memcmp(&name[n - w], words[i].word, w) == 0) &&
+            ((type == CF_TYPE_TEXT) || (words[i].number != CF_FALSE))) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+static cf_bool entry_secret_as(const cf_def* d, const cf_entry* e) {
+    const cf_candidate* c;
+
+    if ((d == NULL) && (e->chain != NULL) &&
+        ((e->chain->flags & CF_CAND_SECRET_LIKE) != 0u)) {
+        return CF_TRUE;
+    }
+    if (e->chain == NULL) {
+        return cfi_named_secret(d, e->key, e->keylen, CF_TYPE_TEXT);
+    }
+    /* One value of the chain is enough: they are shown together. */
+    for (c = e->chain; c != NULL; c = c->next) {
+        if (cfi_named_secret(d, e->key, e->keylen, c->value.type) != CF_FALSE) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
 }
 
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e) {

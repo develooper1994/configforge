@@ -336,7 +336,8 @@ static void c_flags(FILE* out, unsigned flags) {
                  {CF_COUNTED, "CF_COUNTED"},
                  {CF_COMMAND, "CF_COMMAND"},
                  {CF_HIDDEN, "CF_HIDDEN"},
-                 {CF_NULLABLE, "CF_NULLABLE"}};
+                 {CF_NULLABLE, "CF_NULLABLE"},
+                 {CF_NOT_SECRET, "CF_NOT_SECRET"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3155,7 +3156,8 @@ static void py_flags(FILE* out, unsigned flags) {
                  {CF_COUNTED, "COUNTED"},
                  {CF_COMMAND, "COMMAND"},
                  {CF_HIDDEN, "HIDDEN"},
-                 {CF_NULLABLE, "NULLABLE"}};
+                 {CF_NULLABLE, "NULLABLE"},
+                 {CF_NOT_SECRET, "NOT_SECRET"}};
     size_t   i;
     unsigned rest = flags;
     cf_bool  any  = CF_FALSE;
@@ -3543,7 +3545,8 @@ static void cj_flags(cf_sink* s, unsigned flags) {
                  {CF_COUNTED, "counted"},
                  {CF_COMMAND, "command"},
                  {CF_HIDDEN, "hidden"},
-                 {CF_NULLABLE, "nullable"}};
+                 {CF_NULLABLE, "nullable"},
+                 {CF_NOT_SECRET, "not-secret"}};
     size_t  i;
     cf_bool any = CF_FALSE;
 

@@ -182,6 +182,7 @@ cf_error_set
 cf_error_set_long
 cf_explain
 cf_explain_json
+cf_explain_revealed
 cf_extensions_parse
 cf_feature_at
 cf_feature_count

@@ -115,7 +115,7 @@ static void test_secret(void) {
           "a sensitive number is not shown");
     (void)cf_baked_explain(&b, "token", buf, sizeof buf);
     check(strstr(buf, "abc") == NULL &&
-              strstr(buf, "token = <sensitive, 12 bytes>  (text)\n") == buf,
+              strstr(buf, "token = <sensitive>  (text)\n") == buf,
           "nor a text, only its length");
     check(cf_baked_get_text(&b, "token", &s) && strcmp(s, "abcdefghijkl") == 0,
           "the program reads it");
