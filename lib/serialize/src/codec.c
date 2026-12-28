@@ -880,7 +880,7 @@ typedef struct deeper {
 } deeper;
 
 static const deeper* deeper_of(const cf_codec* c) {
-    static const deeper all[] = {
+    static const deeper list[] = {
 #if CF_WITH_JSON
         {cfi_json_encoder, cfi_json_enc_room, cfi_json_enc_deepen},
 #endif
@@ -921,9 +921,9 @@ static const deeper* deeper_of(const cf_codec* c) {
         {NULL, NULL, NULL}};
     size_t i;
 
-    for (i = 0; all[i].encoder != NULL; ++i) {
-        if ((c != NULL) && (c->encoder == all[i].encoder)) {
-            return &all[i];
+    for (i = 0; list[i].encoder != NULL; ++i) {
+        if ((c != NULL) && (c->encoder == list[i].encoder)) {
+            return &list[i];
         }
     }
     return NULL;

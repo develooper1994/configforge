@@ -146,6 +146,9 @@ typedef struct toml_node {
     cf_u8    elem; /* an element of an array, named by its number */
 } toml_node;
 
+/* A string shorter than this needs no text storage of the sink. */
+#define TOML_LOCAL 256
+
 typedef struct toml_scan {
     cfi_text             t;
     const char*          file;
@@ -168,8 +171,8 @@ typedef struct toml_scan {
     cf_bool              long_number; /* the number read is past its buffer */
     char*                tbuf; /* a long string with escapes: NULL, or a block lent */
     size_t               tcap;
-    char                 local[256]; /* a string being read, which toml_value, calling
-                                         itself, would have once a level */
+    char*                local; /* TOML_LOCAL bytes for a string being read, one for
+                                   the document: toml_value calls itself */
     char names_buf[CF_KEY_MAX];
     /* The paths of the arrays closed so far, for a sink without workspace. */
     unsigned char closed_buf[CF_KEY_MAX + TOML_MAX_DEPTH + sizeof(toml_len)];
@@ -2213,7 +2216,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
     case '\'': {
         char*         text = (s->tbuf != NULL) ? s->tbuf : s->local;
         char* const   into = text;
-        const size_t  room = (s->tbuf != NULL) ? s->tcap : sizeof s->local;
+        const size_t  room = (s->tbuf != NULL) ? s->tcap : (size_t)TOML_LOCAL;
         const char*   lies;
         cf_text_track tr = s->t.tr;
         size_t        n;
@@ -2238,7 +2241,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             cf_value_text(&v, lies, n);
             return toml_emit_text(s, name, nlen, &v, &at, start);
         }
-        if (n >= sizeof s->local) {
+        if (n >= (size_t)TOML_LOCAL) {
             if (!cfi_doc_sink_has_text(s->out)) {
                 return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at.line, at.col,
                                        cfi_text_offset(&s->t, start), CF_REASON_STORAGE,
@@ -3074,12 +3077,14 @@ static cf_bool toml_plan(toml_scan* s, const cf_text_track* tr) {
 }
 
 /* The document, its text at s->t. */
-static cf_bool toml_document(toml_scan* s, const cf_doc_sink* out, cf_error* err,
-                             cfi_toml_position_fn position,
-                             cfi_toml_observer*   position_ctx) {
+static CF_NOINLINE cf_bool toml_document(toml_scan* s, const cf_doc_sink* out,
+                                         cf_error* err, cfi_toml_position_fn position,
+                                         cfi_toml_observer* position_ctx) {
+    char                local[TOML_LOCAL];
     const cf_text_track tr = s->t.tr;
     cf_bool             ok;
 
+    s->local        = local;
     s->out          = out;
     s->err          = err;
     s->position     = position;
@@ -3115,6 +3120,7 @@ static cf_bool toml_document(toml_scan* s, const cf_doc_sink* out, cf_error* err
     if (ok == CF_TRUE) {
         ok = toml_read(s, &tr);
     }
+    s->local = NULL;
     return ok;
 }
 
