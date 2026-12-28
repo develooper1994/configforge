@@ -89,8 +89,11 @@ static void test_explain_held(void) {
         }
     }
     check(cap == whole + 1, "cut anywhere, it is the beginning of the whole");
-    check(cf_explain(c, "a.c", ex, sizeof ex) == 0 && ex[0] == '\0',
-          "a name that holds nothing explains nothing");
+    check(cf_explain(c, "a.c", ex, sizeof ex) == strlen(ex) &&
+              strncmp(ex, "a.c: not defined and not given", 30) == 0,
+          "a name that holds nothing says so (D-332)");
+    check(cf_explain(c, "", ex, sizeof ex) == 0 && ex[0] == '\0',
+          "and no name explains nothing");
     cf_config_free(c);
 }
 

@@ -5142,8 +5142,8 @@ static size_t explain_with(const cf_config* c, const cf_defset* ds, const char* 
     }
     if ((n == 0u) && (key[0] != '\0')) {
         /* Nothing gives it, and that is the answer. */
-        const cf_def* near = NULL;
-        size_t        far  = 0;
+        const cf_def* like  = NULL;
+        size_t        apart = 0;
 
         n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, 0u, "%s: ", key);
         if (cf_defset_find(&c->defs, key, strlen(key)) != NULL) {
@@ -5152,10 +5152,10 @@ static size_t explain_with(const cf_config* c, const cf_defset* ds, const char* 
         }
         n    = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n,
                              "not defined and not given");
-        near = cf_defset_nearest(&c->defs, key, strlen(key), &far);
-        if (near != NULL) {
+        like = cf_defset_nearest(&c->defs, key, strlen(key), &apart);
+        if (like != NULL) {
             n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n, " (did you mean '%s'?)",
-                              near->key);
+                              like->key);
         }
         n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n, "\n");
     }
