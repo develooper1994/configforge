@@ -72,6 +72,22 @@ static void expr(cf_sink* out, const q_plan* p, const q_expr* e) {
         expr(out, p, a);
         cf_sink_putc(out, ')');
         break;
+    case QX_TEXT:
+        cf_sink_puts(out, e->text);
+        for (; a != NULL; a = a->next) {
+            cf_sink_puts(out, (a == e->args) ? "(" : ", ");
+            expr(out, p, a);
+        }
+        cf_sink_putc(out, ')');
+        break;
+    case QX_JOIN:
+        /* In parentheses: engines differ in what binds before it. */
+        for (; a != NULL; a = a->next) {
+            cf_sink_puts(out, (a == e->args) ? "(" : " || ");
+            expr(out, p, a);
+        }
+        cf_sink_putc(out, ')');
+        break;
     case QX_COMPARE:
         expr(out, p, a);
         cf_sink_putc(out, ' ');
