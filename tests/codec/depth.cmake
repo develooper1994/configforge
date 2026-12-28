@@ -21,7 +21,10 @@ function(run want text)
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)
-  string(FIND "${out}" "${text}" at)
+  set(at 0)
+  if(NOT text STREQUAL "") # "" in "" is found by some versions of CMake only
+    string(FIND "${out}" "${text}" at)
+  endif()
   if(NOT rc EQUAL want OR at LESS 0)
     message(FATAL_ERROR "codec ${ARGN}\nexit ${rc}, not ${want}, or without '${text}':\n${out}")
   endif()
