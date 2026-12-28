@@ -20,7 +20,7 @@ CF_REASON_X(CF_REASON_TRUNCATED,     "truncated",         "the input ends inside
 CF_REASON_X(CF_REASON_TRAILING,      "trailing",          "text or bytes after the document")
 CF_REASON_X(CF_REASON_EMPTY,         "empty",             "no document where one is required")
 CF_REASON_X(CF_REASON_TOP_LEVEL,     "top-level",         "the document is not a table at its top")
-CF_REASON_X(CF_REASON_DEPTH,         "depth",             "nesting deeper than CF_MAX_DEPTH")
+CF_REASON_X(CF_REASON_DEPTH,         "depth",             "nesting deeper than the limit")
 CF_REASON_X(CF_REASON_TOO_LONG,      "too-long",          "a key, string, name or length over a library limit")
 CF_REASON_X(CF_REASON_BUDGET,        "budget",            "a document over the reader's size budget")
 CF_REASON_X(CF_REASON_ESCAPE,        "escape",            "a malformed, unknown or invalid escape")

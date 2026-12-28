@@ -160,7 +160,7 @@ at 1000 levels, the larger of an optimized and a plain build:
 | MessagePack | 311 KiB | 311 KiB |
 | JSON | 546 KiB | 249 KiB |
 | CBOR | 600 KiB | 608 KiB |
-| TOML, inline values | 826 KiB | 202 KiB |
+| TOML, inline values | 826 KiB | its joined names end first |
 
 A thread with less, as the 512 KiB of a second thread on macOS or the few of a
 device, asks for fewer levels than the ceiling. Two things are looked at before a
