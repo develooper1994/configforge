@@ -10,7 +10,7 @@ Q-12 (a script for DuckDB), Q-13 (`UPDATE` of a table), Q-15 (texts) and
 Q-16 (texts in `UPDATE`) are in
 [Done.md](Done.md).
 
-No card is open here; two are parked.
+Q-17-m is open. Q-14-m, Q-18-m and Q-19-m are parked.
 
 <a id="q-14-m"></a>
 ## Q-14-m - A query becomes C code that uses the library (parked)
@@ -40,7 +40,7 @@ No card is open here; two are parked.
 * **notes**: empty.
 
 <a id="q-17-m"></a>
-## Q-17-m - `configforge jq`: a jq program over any format, with no JSON between (parked)
+## Q-17-m - `configforge jq`: a jq program over any format, with no JSON between
 
 * **id**: Q-17-m
 * **goal**: `configforge jq '.services[].name |= ascii_upcase' app.yaml --to yaml` runs a program of jq over a document of any format that is read and writes any that is written.
@@ -48,19 +48,20 @@ No card is open here; two are parked.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.15.0
-* **status**: parked: when asked
-* **Resume plan** (preparation only until the maintainer opens the card):
-  * **Start when.** The maintainer says so: it was put after Q-16 because it is the larger work.
-  * **Prepare in the repository.** Nothing.
-  * **Record to close.** The command and its tests.
+* **status**: open
 * **decided**:
   * The engine is jq's own library, `libjq` (MIT), enabled in tool builds with `-DCF_WITH_JQ=ON`. The option defaults to `OFF`. An off build does not look for or link libjq, even when it is installed, and the command reports that jq support is disabled and exits 2.
   * When enabled, CMake requires the libjq headers and library, including `jv_number_with_literal` from jq 1.7. A missing or incompatible libjq fails configuration with a message naming the option and dependency. Only the jq tool links libjq.
   * The readers' events make the values of `libjq` (`jv_object_set`, `jv_array_append`) with no text of JSON, and its results go to the writers. An integer past 53 bits is given with its digits (`jv_number_with_literal`, jq 1.7).
   * A plain scalar of YAML is typed as the library types such text (D-24), as `query` does, so that a port stays a number.
   * The document is written again, so its comments are lost, which the command says; `UPDATE` (D-320, D-328) keeps them.
-* **files**: to be written when the card opens.
-* **steps**: to be written when the card opens.
+* **files**: `tools/jq/` for the command and libjq adapter, `tests/jq/` for CLI coverage. Register the tool and tests in `tools/CMakeLists.txt` and `tests/CMakeLists.txt`. Add the build option in `CMakeLists.txt`.
+* **steps**:
+  1. Add CLI tests for the disabled build, format-preserving YAML and TOML, typed scalars, large integer literals, and jq compile and runtime errors. Run `ctest --test-dir build -R '^jq[.]' --output-on-failure` and see the missing command fail.
+  2. Verify that the proposed jq execution path can enforce time and memory limits, including for a filter that keeps computing and one that keeps allocating. Stop here if the limits cannot be enforced.
+  3. Wire the opt-in tool and dependency check into CMake. Configure with `-DCF_WITH_JQ=OFF` and `-DCF_WITH_JQ=ON` and check dependency handling in both builds.
+  4. Connect reader events to libjq values and jq results to the serializers. Run the CLI tests in both builds and compare generated inputs with the reference pipeline.
+  5. Run ACCEPT and document the option, limits and comment loss in the tool guide.
 * **accept**: check an off build on a machine with libjq installed and one without it. Check that an on build fails configuration without a compatible libjq and runs with one. Compare against `convert --to json | jq` on random documents.
 * **stop if**: `libjq` cannot be held to a limit of time and memory.
 * **docs**: `docs/Tools.md`.

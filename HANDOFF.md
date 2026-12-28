@@ -13,7 +13,7 @@ before you build on it. Delete this file in the commit that finishes its last st
 that order. After they are published: the recipes (docs/Maintaining.md), bench.yml from `main`,
 `page.py` and `hard.py`.
 
-No card is open. Speed (P-20) is put off by the maintainer. When it reopens, start
+Q-17-m (jq) is open. Speed (P-20) is put off by the maintainer. When it reopens, start
 each performance change from current `dev` and use `dev` as its PR base. The code
 of dates (D-326) was reviewed by nobody but its author. What is below this section is older.
 
