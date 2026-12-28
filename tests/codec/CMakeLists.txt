@@ -38,6 +38,7 @@ set(cf_codec_scripts
     dump
     depth
     jobs
+    missing
     packed
     recode
     schema

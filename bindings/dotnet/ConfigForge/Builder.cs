@@ -558,6 +558,20 @@ public sealed class Builder : IDisposable
         return this;
     }
 
+    /// <summary>Makes it an error of <see cref="Create"/> that an optional source, by
+    /// its name or its path, is not there, or that no source gives a key. Null is every
+    /// optional source and every key left with no value.</summary>
+    public Builder MissingIsError(string? what = null)
+    {
+        const int error = 40; // CF_LOG_ERROR
+        if (Native.cf_builder_missing(Live().DangerousGetHandle(),
+                                      what is null ? null : Native.Whole(what), error) == 0)
+        {
+            throw new OutOfMemoryException("no room for the level");
+        }
+        return this;
+    }
+
     /// <summary>Resolves everything, once. The builder is spent whatever
     /// happens. Throws <see cref="ConfigForgeException"/>, which names the
     /// key and the place.</summary>

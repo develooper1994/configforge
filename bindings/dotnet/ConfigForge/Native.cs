@@ -195,6 +195,9 @@ internal static partial class Native
     [LibraryImport(Library)]
     internal static partial int cf_builder_document_limits(IntPtr b, nuint maxDepth, nuint maxDecodeBytes);
 
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_builder_missing(IntPtr b, string? what, int level);
+
     [LibraryImport(Library)]
     internal static partial int cf_builder_document_write_depth(IntPtr b, nuint maxDepth);
 

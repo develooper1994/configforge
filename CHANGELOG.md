@@ -14,9 +14,13 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Writing has a depth of its own, by default the readers': `cf_builder_document_write_depth`, `cf_dom_write_within`, `codec convert --max-write-depth <n>` (D-330)
 - That depth can be raised past `CF_MAX_DEPTH` while the program runs, up to `CF_DEPTH_CEILING` (1024): the sink's `max_depth`, the builder's two limits and `--max-depth`; most readers and writers take the room from an allocator (D-331)
 - `UPDATE` sets a column to a text made of the row's own values, in a document and in a table: `SET name = replace(name, '-prod', '')` (D-328)
+- `cf_builder_missing` says how loud it is that an optional source or a key is not there: silent, a line in the program's log, or an error (D-332)
+- `cf_builder_ask`: the program answers for a required key that no source gives, with a prompt for one (D-332)
+- `codec check` and `combine` take `--missing error|warn|ignore` (D-332)
 
 ### Changed
 
+- `cf_explain` of a key that nothing gives says that, and names the nearest one; the text was empty (D-332)
 - A hidden value is `<sensitive>`; its length is no longer said (D-329)
 - `cf_emit` and a save refuse a document deeper than `cf_builder_document_limits` lets the same program read; they wrote it before (D-330)
 - The fingerprint of a configuration with a text named like a secret changes once (D-329)

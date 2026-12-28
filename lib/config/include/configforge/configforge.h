@@ -896,6 +896,35 @@ CF_API void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode);
    Guarantee: nothrow. */
 CF_API void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level min);
 
+/* How loud it is that `what` is not there (2.15, D-332): an optional source, by its
+   name or its path, or a defined key that no source gives. CF_MISSING_SILENT says
+   nothing; CF_LOG_DEBUG to CF_LOG_WARN tell cf_builder_log's function, as
+   "missing-source" or "missing-value"; CF_LOG_ERROR fails cf_builder_create. NULL is
+   every optional source, and every key that is left with no value: one whose default
+   is used only when it is named. What is named wins over NULL, and the later of two
+   calls for one name over the earlier. Nothing makes a key that is CF_REQUIRED, or a
+   source without CF_OPTIONAL, less than an error. A name that is neither a source nor
+   a key fails cf_builder_create; so does the member of a list or a table, which is
+   asked of the whole. A source that names no path - the environment, a variable's
+   document - is never told. Asked at each build: a reload tells again. A derived
+   configuration tells nothing. False for a NULL builder, another level, no room.
+   Guarantee: strong. */
+#define CF_MISSING_SILENT ((cf_log_level)0)
+CF_NODISCARD CF_API cf_bool cf_builder_missing(cf_builder* b, const char* what, cf_log_level level);
+
+/* The program's answer for a key that is CF_REQUIRED and that no source gives: write
+   the value as text and its NUL into `buf`, and return CF_TRUE; CF_FALSE leaves it
+   missing. The text is read, checked and shown like any other's, from a source named
+   "asked" that only a default is below. */
+typedef cf_bool (*cf_ask_fn)(void* user, const char* key, char* buf, size_t cap);
+
+/* Ask `fn` for them, a prompt for one (2.15, D-332), once a key and a build: a reload
+   that builds with it asks again. Not for a list, a member of one, or a key of
+   another command. Calls back during cf_builder_create, on its thread. False for a
+   NULL builder or `fn`, a second call, or no room for a source.
+   Guarantee: strong. */
+CF_NODISCARD CF_API cf_bool cf_builder_ask(cf_builder* b, cf_ask_fn fn, void* user);
+
 /* Takes an error of cf_builder_create, or with severity CF_LOG_WARN what a
    log would be told (cf_builder_log). `e` is valid during the call only. */
 typedef void (*cf_error_handler)(const cf_error* e, int severity, void* user);
@@ -1252,7 +1281,8 @@ CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i,
  * the question, and it is not the secret.
  *
  * The name of a list or a table explains each key it holds, a blank line
- * between them (2.4).
+ * between them (2.4). A key that nothing gives says so, and a name that
+ * nothing defines either names the nearest that is defined (2.15).
  * ------------------------------------------------------------------ */
 
 /* Guarantee: strong. The configuration is untouched; the size needed is returned and

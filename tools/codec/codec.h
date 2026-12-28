@@ -96,6 +96,20 @@ typedef struct codec_schema {
 
 /* Whether `arg` is --extensions, which has no argument after it (X-29). */
 cf_bool codec_schema_flag(codec_schema* s, const char* arg);
+/* What a command that reads several files makes of one that is not there (D-332). */
+typedef enum codec_missing {
+    CODEC_MISSING_ERROR = 0,
+    CODEC_MISSING_WARN,
+    CODEC_MISSING_IGNORE
+} codec_missing;
+
+/* --missing's word; CF_FALSE, and said, for another. */
+cf_bool codec_missing_word(const char* s, codec_missing* out);
+
+/* Whether `path` is left out: it is not there, and that is no error. One that is
+   there and cannot be read is never left out. */
+cf_bool codec_left_out(const char* path, codec_missing how);
+
 /* A sink that keeps nothing: every event is welcome, and the room a reader asks for
    is lent from `ar`, so that none refuses a long string for want of it. */
 void codec_empty_sink(cf_doc_sink* sink, cf_arena* ar);

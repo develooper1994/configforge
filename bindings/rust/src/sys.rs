@@ -297,6 +297,12 @@ pub type cf_decode_fn = extern "C" fn(
     why: *mut c_char,
     whycap: usize,
 ) -> cf_bool;
+pub type cf_ask_fn = extern "C" fn(
+    user: *mut std::ffi::c_void,
+    key: *const c_char,
+    buf: *mut c_char,
+    cap: usize,
+) -> cf_bool;
 pub type cf_log_fn = extern "C" fn(user: *mut std::ffi::c_void, e: *const cf_log_event);
 
 #[repr(C)]
@@ -639,6 +645,12 @@ extern "C" {
         err: *mut cf_error,
     ) -> *mut cf_live;
     pub fn cf_live_open_with(o: *const cf_live_options, err: *mut cf_error) -> *mut cf_live;
+    pub fn cf_builder_missing(b: *mut cf_builder, what: *const c_char, level: c_int) -> cf_bool;
+    pub fn cf_builder_ask(
+        b: *mut cf_builder,
+        f: cf_ask_fn,
+        user: *mut std::ffi::c_void,
+    ) -> cf_bool;
     pub fn cf_builder_log(
         b: *mut cf_builder,
         f: cf_log_fn,

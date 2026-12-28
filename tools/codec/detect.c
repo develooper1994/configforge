@@ -174,6 +174,30 @@ int codec_read(const char* path, const char* as, codec_packing packing, cf_arena
     return 0;
 }
 
+cf_bool codec_missing_word(const char* s, codec_missing* out) {
+    static const char* const words[] = {"error", "warn", "ignore"};
+    size_t                   i;
+
+    for (i = 0; i < sizeof words / sizeof words[0]; ++i) {
+        if (strcmp(s, words[i]) == 0) {
+            *out = (codec_missing)i;
+            return CF_TRUE;
+        }
+    }
+    fprintf(stderr, "codec: --missing takes error, warn or ignore, not '%s'\n", s);
+    return CF_FALSE;
+}
+
+cf_bool codec_left_out(const char* path, codec_missing how) {
+    if (how == CODEC_MISSING_ERROR || strcmp(path, "-") == 0 || out_file_there(path)) {
+        return CF_FALSE;
+    }
+    if (how == CODEC_MISSING_WARN) {
+        fprintf(stderr, "codec: %s is not there; it is left out\n", path);
+    }
+    return CF_TRUE;
+}
+
 int codec_detect(int argc, char** argv) {
     cf_arena*       ar;
     cf_blob         blob;
@@ -217,7 +241,7 @@ int codec_detect(int argc, char** argv) {
 
 static int ck_usage(void) {
     fprintf(stderr, "codec: check <file>... [--as <format>] [--no-unpack] [--jobs "
-                    "<n>] " SCHEMA_USAGE "\n");
+                    "<n>] [--missing error|warn|ignore] " SCHEMA_USAGE "\n");
     return 2;
 }
 
@@ -229,6 +253,7 @@ typedef struct ck_run {
     const char*     as;
     codec_packing   packing;
     unsigned        jobs;
+    codec_missing   missing;
     codec_schema    by;
     size_t          depth; /* --max-depth, said of each file by ck_file */
     const cf_codec* named; /* --as, for ck_job */
@@ -362,6 +387,13 @@ static int ck_args(ck_run* r, int argc, char** argv) {
             if (!ck_jobs(argv[++a], &r->jobs)) {
                 return 2;
             }
+        } else if (strcmp(argv[a], "--missing") == 0) {
+            if (a + 1 >= argc) {
+                return ck_usage();
+            }
+            if (!codec_missing_word(argv[++a], &r->missing)) {
+                return 2;
+            }
         } else if (strcmp(argv[a], "--no-unpack") == 0) {
             r->packing = CODEC_REFUSE;
         } else if (codec_schema_flag(&r->by, argv[a])) {
@@ -388,6 +420,7 @@ static int ck_args(ck_run* r, int argc, char** argv) {
 int codec_check(int argc, char** argv) {
     ck_run r;
     int    worst = ck_args(&r, argc, argv);
+    size_t out   = 0;
     size_t i;
 
     if (worst != 0) {
@@ -412,6 +445,8 @@ int codec_check(int argc, char** argv) {
     for (i = 0; i < r.files; ++i) {
         if (r.held != NULL && r.held[i] != 0u) {
             printf("%s: ok\n", r.file[i]);
+        } else if (codec_left_out(r.file[i], r.missing)) {
+            ++out;
         } else {
             const int rc = ck_file(&r, r.file[i]);
 
@@ -419,5 +454,9 @@ int codec_check(int argc, char** argv) {
         }
     }
     free(r.held);
+    if (out == r.files) {
+        fprintf(stderr, "codec: none of the files is there\n");
+        worst = 2;
+    }
     return worst;
 }
