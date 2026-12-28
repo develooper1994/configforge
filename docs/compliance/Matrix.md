@@ -91,7 +91,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.5.6 | clean | - | - | - |
 | R.5.7 | clean | - | - | - |
 | R.5.8 | clean | - | - | - |
-| R.5.9 | deviation | 44 | 10 | a one-line shortcut over a promised call (cf_write_file) is CF_INLINE in the header, so every unit that includes it has its own copy, the C89 way to inline, as cf_port.h's helpers are (D-151) |
+| R.5.9 | deviation | 46 | 10 | a one-line shortcut over a promised call (cf_write_file) is CF_INLINE in the header, so every unit that includes it has its own copy, the C89 way to inline, as cf_port.h's helpers are (D-151) |
 
 ## Rule 6
 
@@ -153,7 +153,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.10.1 | backlog | 2 | 2 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.2 | backlog | 5 | 3 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.3 | backlog | 24 | 13 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.10.4 | backlog | 261 | 43 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.10.4 | backlog | 260 | 43 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.5 | clean | - | - | - |
 | R.10.6 | backlog | 8 | 5 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.7 | clean | - | - | - |
@@ -167,7 +167,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.11.2 | clean | - | - | - |
 | R.11.3 | clean | - | - | - |
 | R.11.4 | backlog | 5 | 3 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.11.5 | backlog | 421 | 71 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.11.5 | backlog | 428 | 72 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.11.6 | backlog | 1 | 1 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.11.7 | clean | - | - | - |
 | R.11.8 | backlog | 3 | 2 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
@@ -178,7 +178,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 
 | Rule | Status | Reports | Files | Note |
 | ---- | ------ | ------- | ----- | ---- |
-| R.12.1 | backlog | 45 | 20 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.12.1 | backlog | 44 | 20 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.2 | backlog | 25 | 12 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.3 | backlog | 7 | 5 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.4 | clean | - | - | - |
@@ -213,7 +213,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.15.2 | clean | - | - | - |
 | R.15.3 | clean | - | - | - |
 | R.15.4 | backlog | 25 | 15 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.15.5 | deviation | 4517 | 102 | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md) |
+| R.15.5 | deviation | 4535 | 103 | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md) |
 | R.15.6 | clean | - | - | - |
 | R.15.7 | clean | - | - | - |
 
