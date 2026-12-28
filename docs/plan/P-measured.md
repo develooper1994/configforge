@@ -55,7 +55,7 @@ rule of [Performance](../Performance.md). The other cards are in
   * The list, of 2026-12-27, one reading of 1 MiB counted by callgrind (GCC; `--mode count`, which reads once: the `speed` mode chooses its rounds by the clock, so its counts do not compare). Instructions of ours for one of the rival's, where it does less: JSON `many-tiny` 1.8 (simdjson) and 1.3 (yyjson), `whitespace` 1.8 (simdjson), `strings-escape` 1.7 (simdjson) and 1.35 (yyjson), `mixed` 1.3 and `array-huge` 1.2 (yyjson); XML `nest-deep` 1.8, `mixed` 1.3 and `strings-escape` 1.1 (pugixml); JSON `numbers-edge` 1.13 and `records` 1.07. simdjson is its `ondemand` reader; by its `dom` one `many-tiny` is 1.46. Not behind, against what stood here: YAML `aliases` is an attack that we expand to its bound and refuse, and the others do not expand; tomlc17 refuses `nest-deep`.
   * A gain is judged by two measures side by side, the maintainer's, 2026-12-27: the work (instructions, simulated wrong guesses and misses) and the time (medians, rounds won in turn). It is one when they agree; where they do not, the reason is looked for first. Valgrind has no AVX-512: on a processor that has it the work counted is of the AVX2 path and the time is of the wider one. A writer is measured as a reader is, against the last release and with the same bench program: a change of the bench makes old numbers useless. An auditor who did not write the code goes over a group of gains before its release.
   * In this order: `many-tiny` and what every reader does once a document; the readers' `strings-escape`; XML `nest-deep` (`xml_look` reads the document ahead a second time); JSON `whitespace`; the writers' calls for one value (their misses are the benchmark's own replay, not ours); a rival for each binary format; and a compiler taught by a run (PGO), which is a chapter of `docs/Performance.md` and no change of code.
-  * First what was left half done: `work/speed-binary` (`45c86710`), one commit whose suite has not run. `HANDOFF.md` of `claude/speed-counters` says what its tests lack.
+  * The old `work/speed-binary` trial (`45c86710`) landed with tests in `242860c1` and was extended in `4b0ccea1`. Measure and continue from the current `dev` tree.
   * Before a reader gets a loop of its own, it is looked for in the others: the place of a value, short names, runs of digits, separators and line ends, the names of a level. One that three readers have is moved to a shared file first, in a commit that changes no speed by more than 1%, and made fast there.
   * How the rival does it is read before ours is changed; the idea's source is named in the decision, and code is taken only by Plan.md's rule of licences.
   * The rules of [P-word-at-a-time.md](P-word-at-a-time.md) hold, with 5% in its cell by both compilers and nothing else more than 1% worse.
@@ -63,7 +63,7 @@ rule of [Performance](../Performance.md). The other cards are in
 * **steps**:
   1. The table of every cell and its best rival, taken again; the order from it, in the notes.
   2. The rivals of the binary formats.
-  3. `work/speed-binary`, then the list, one gain a commit.
+  3. Take the remaining cells from the current `dev` baseline, one gain a commit.
   4. ACCEPT; the documents.
 * **accept**: ACCEPT; for each cell still behind, the notes say by how much, what was tried and what the counters show.
 * **stop if**: a gain needs a decision of the design changed.

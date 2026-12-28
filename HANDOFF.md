@@ -42,8 +42,7 @@ released after it. 2.13.0's head is `bf28fd24`, reviewed in
 PR 385; what follows on `claude/batch-19` is 2.14.0 and is not to go with it.
 Then 2.13.0's five cards, Q-8 to Q-12 (done), then Q-13 (`UPDATE` of a database's table, done), and P-20's rest after them;
 P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
-`claude/speed-counters` up to `eafa6830` and the scans for AVX-512. What is open of
-Claude-Speed's work (`work/speed-binary`) is the first step of P-20.
+`claude/speed-counters` up to `eafa6830` and the scans for AVX-512. The binary-reader work from `work/speed-binary` landed in `242860c1` and was extended in `4b0ccea1`. Continue P-20 from current `dev` when it reopens.
 
 **How the sessions tell each other things**: by a comment on the open pull request, since that wakes
 the cloud session and issue 151 does not. A session that starts writes there that it is there,
@@ -176,18 +175,15 @@ Next, in this order (the maintainer: against simdjson first, then what helped is
 1. JSON with Clang: `numbers-edge` and `mixed`, each 5% behind simdjson, what was tried is in
    D-307; `whitespace` of JSON, at half of simdjson's speed.
 2. What helped, in TOML, YAML and XML too; the aligned functions as well.
-3. The binary formats, begun: **the code is on `work/speed-binary`**, one commit on top of
-   this branch, not here because the whole suite has not run on it. A value's place
+3. The binary formats, historical trial: `45c86710` was the original experiment. The
+   version with tests is `242860c1` and later work extends it in `4b0ccea1`. A value's place
    ("<name>, byte <n>") is counted on from the last (`cfi_place`, `window_internal.h`),
    a name of up to 16 bytes is checked as ASCII in one look, and CBOR reads a head of one
    byte in place. Cycles, GCC / Clang: `cbor-mixed` -41 / -34%, `cbor-array-huge` -45 / -43%,
    the records of MessagePack, BSON, Ion, UBJSON, Smile and Avro -10 to -18%. Old and new
    gave the same events, places and errors for 200 000 damaged documents of eight formats,
-   under the sanitizers. To do: break the helper and see which tests notice (a test for
-   places across 9/10, 99/100, 999/1000 and one for a bad byte at each end of a short name
-   are most likely missing); the decision's text; the suite; then onto this branch, and the
-   other branch is deleted. After it: CBOR's `table-wide` and `numbers-int`, where the place
-   still guesses wrong, and the readers of the others one by one.
+   under the sanitizers. For the current measurements, remaining cells and next step,
+   see P-20 in `docs/plan/P-measured.md`.
 4. JSON `records`, copied while it is scanned; one count of XML `strings-utf8` with Clang
    beside pugixml.
 
