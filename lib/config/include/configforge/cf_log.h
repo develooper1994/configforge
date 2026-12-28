@@ -33,11 +33,10 @@ extern "C" {
 #endif
 
 typedef enum cf_log_level {
-    CF_MISSING_SILENT = 0, /* absence policy only; never emitted as an event */
-    CF_LOG_DEBUG      = 10,
-    CF_LOG_INFO       = 20,
-    CF_LOG_WARN       = 30,
-    CF_LOG_ERROR      = 40
+    CF_LOG_DEBUG = 10,
+    CF_LOG_INFO  = 20,
+    CF_LOG_WARN  = 30,
+    CF_LOG_ERROR = 40
 } cf_log_level;
 
 /* One event. `size` is sizeof(cf_log_event) in the library that made it:

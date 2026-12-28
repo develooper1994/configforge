@@ -966,7 +966,7 @@ configuration derived from this one logs to the same place.
 Guarantee: nothrow.
 
 ```c
-CF_NODISCARD CF_API cf_bool cf_builder_missing(cf_builder* b, const char* what, cf_log_level level);
+CF_NODISCARD CF_API cf_bool cf_builder_missing(cf_builder* b, const char* what, int level);
 ```
 
 Implementation: [`cf_builder_missing` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2640).

@@ -1580,7 +1580,7 @@ class Builder {
     /* How loud it is that an optional source or a key is not there: a source's name or
        path, a key, or 0 for everything. CF_MISSING_SILENT, CF_LOG_DEBUG to CF_LOG_WARN
        to log's function, CF_LOG_ERROR to fail create(). (2.15, D-332) */
-    bool missing(const char* what, cf_log_level level) {
+    bool missing(const char* what, int level) {
         return b_ && cf_builder_missing(b_, what, level) != CF_FALSE;
     }
     /* What answers for a required key that no source gives. `user` must outlive

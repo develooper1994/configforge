@@ -66,7 +66,7 @@ typedef struct config_choice {
 /* One call of cf_builder_missing. */
 typedef struct missing_rule {
     const char*                what; /* a source's name or path, or a key; NULL: all */
-    cf_log_level               level;
+    int                        level;
     const struct missing_rule* next;
 } missing_rule;
 
@@ -2637,7 +2637,7 @@ static void config_log(const cf_config* c, const cfi_errors* errors, cf_log_leve
  * What is not there (D-332)
  * ------------------------------------------------------------------ */
 
-cf_bool cf_builder_missing(cf_builder* b, const char* what, cf_log_level level) {
+cf_bool cf_builder_missing(cf_builder* b, const char* what, int level) {
     missing_rule* r;
 
     if ((b == NULL) ||
@@ -2663,10 +2663,10 @@ cf_bool cf_builder_missing(cf_builder* b, const char* what, cf_log_level level) 
 }
 
 /* The level said for a name or its other name, else for everything. */
-static cf_log_level missing_level(const missing_rule* r, const char* name,
-                                  const char* path, cf_bool* named) {
-    cf_log_level all  = CF_MISSING_SILENT;
-    cf_bool      some = CF_FALSE;
+static int missing_level(const missing_rule* r, const char* name, const char* path,
+                         cf_bool* named) {
+    int     all  = CF_MISSING_SILENT;
+    cf_bool some = CF_FALSE;
 
     *named = CF_FALSE;
     for (; r != NULL; r = r->next) {
@@ -2689,8 +2689,8 @@ static cf_log_level missing_level(const missing_rule* r, const char* name,
 /* What a source or a key says of itself: kept as an error while the build may
    still fail, told as an event once it cannot. */
 static cf_bool missing_say(const cf_config* c, const cf_builder* b, cf_bool failing,
-                           cf_log_level level, cf_code code, const char* key,
-                           const char* source, const char* message, cf_error* e) {
+                           int level, cf_code code, const char* key, const char* source,
+                           const char* message, cf_error* e) {
     cf_bool ok = CF_TRUE;
 
     if (level == CF_LOG_ERROR) {
@@ -2699,7 +2699,7 @@ static cf_bool missing_say(const cf_config* c, const cf_builder* b, cf_bool fail
             ok = cfi_errors_keep(b->errors, e);
         }
     } else if ((level != CF_MISSING_SILENT) && (failing == CF_FALSE)) {
-        config_log(c, b->errors, level,
+        config_log(c, b->errors, (cf_log_level)level,
                    (key != NULL) ? "missing-value" : "missing-source", code, key,
                    source, message);
     } else {
@@ -2778,10 +2778,10 @@ static cf_bool config_missed(const cf_config* c, const cf_builder* b, cf_bool fa
         return CF_FALSE;
     }
     for (i = 0; i < c->sv.count; ++i) {
-        const char*        path  = cf_source_path(&c->sources[i]);
-        const char*        name  = c->sources[i].name;
-        const cf_log_level level = missing_level(b->missing, name, path, &named);
-        cf_stamp           st;
+        const char* path  = cf_source_path(&c->sources[i]);
+        const char* name  = c->sources[i].name;
+        const int   level = missing_level(b->missing, name, path, &named);
+        cf_stamp    st;
 
         if ((path == NULL) || (level == CF_MISSING_SILENT) ||
             cf_platform_stamp(path, &st)) {
@@ -2795,8 +2795,8 @@ static cf_bool config_missed(const cf_config* c, const cf_builder* b, cf_bool fa
     }
     cfi_command_scope(&c->defs, &c->keys, scope, sizeof scope);
     for (i = 0; i < c->defs.count; ++i) {
-        const cf_def*      d     = &c->defs.defs[i];
-        const cf_log_level level = missing_level(b->missing, d->key, NULL, &named);
+        const cf_def* d     = &c->defs.defs[i];
+        const int     level = missing_level(b->missing, d->key, NULL, &named);
 
         if ((level == CF_MISSING_SILENT) || ((d->flags & CF_REQUIRED) != 0u) ||
             (d->has_default && !named) || !missing_value(c, d, scope)) {
@@ -5299,8 +5299,6 @@ const cf_keyspace* cf_keys(const cf_config* c) {
 
 const char* cf_log_level_name(cf_log_level level) {
     switch (level) {
-    case CF_MISSING_SILENT:
-        break;
     case CF_LOG_DEBUG:
         return "debug";
     case CF_LOG_INFO:

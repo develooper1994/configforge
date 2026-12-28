@@ -479,9 +479,9 @@
 - struct cf_live_status 342-354
 `lib/config/include/configforge/cf_log.h`
 - #define CONFIGFORGE_CF_LOG_H 26
-- enum cf_log_level 35-41
-- struct cf_log_event 46-68
-- typedef cf_log_fn 70
+- enum cf_log_level 35-40
+- struct cf_log_event 45-67
+- typedef cf_log_fn 69
 `lib/config/include/configforge/cf_report.h`
 - #define CONFIGFORGE_CF_REPORT_H 13
 - #define CF_REPORT_SCHEMA 24
@@ -553,32 +553,33 @@
 - #define CF_C11_CHECKED_ 859
 - #define CF_DEFINE_INT 866
 - #define CF_DEFINE_TEXT 871
-- typedef cf_ask_fn 919
-- typedef cf_error_handler 930
-- struct cf_error_options 934-942
-- enum cf_sizing 1002-1006
-- struct cf_sizing_options 1008-1013
-- #define CF_UNDERFLOW_ZERO 1039
-- #define CF_UNDERFLOW_REFUSE 1040
-- #define CF_NONFINITE_REFUSE 1041
-- #define CF_NONFINITE_ACCEPT 1042
-- #define CF_OVERFLOW_REFUSE 1045
-- #define CF_OVERFLOW_TEXT 1046
-- struct cf_number_options 1052-1059
-- cf_get_int_ 1177-1187
-- cf_get_long_ 1188-1198
-- cf_get_llong_ 1199-1206
-- cf_get_bool_ 1207-1214
-- cf_get_text_ 1215-1218
-- #define CF_GET_REAL_ 1220
+- #define CF_MISSING_SILENT 899
+- typedef cf_ask_fn 921
+- typedef cf_error_handler 932
+- struct cf_error_options 936-944
+- enum cf_sizing 1004-1008
+- struct cf_sizing_options 1010-1015
+- #define CF_UNDERFLOW_ZERO 1041
+- #define CF_UNDERFLOW_REFUSE 1042
+- #define CF_NONFINITE_REFUSE 1043
+- #define CF_NONFINITE_ACCEPT 1044
+- #define CF_OVERFLOW_REFUSE 1047
+- #define CF_OVERFLOW_TEXT 1048
+- struct cf_number_options 1054-1061
+- cf_get_int_ 1179-1189
+- cf_get_long_ 1190-1200
+- cf_get_llong_ 1201-1208
+- cf_get_bool_ 1209-1216
+- cf_get_text_ 1217-1220
 - #define CF_GET_REAL_ 1222
-- #define cf_get 1224
-- enum cf_misread_kind 1251-1254
-- enum cf_change 1324-1329
-- typedef cf_diff_fn 1336
-- struct cf_serve_options 1459-1463
-- #define CF_SERVE_OPTIONS_INIT 1466
-- typedef cf_watcher 1708
+- #define CF_GET_REAL_ 1224
+- #define cf_get 1226
+- enum cf_misread_kind 1253-1256
+- enum cf_change 1326-1331
+- typedef cf_diff_fn 1338
+- struct cf_serve_options 1461-1465
+- #define CF_SERVE_OPTIONS_INIT 1468
+- typedef cf_watcher 1710
 `lib/config/src/bridge/dir.c`
 - struct dir_state 37-51
 - typedef dir_name 64
@@ -1378,7 +1379,7 @@
 - cf_explain_json 5253-5263
 - cf_report 5265-5294
 - cf_keys 5296-5298
-- cf_log_level_name 5300-5314
+- cf_log_level_name 5300-5312
 `lib/config/src/core/define.c`
 - cf_def_init_sized 33-45
 - cf_defset_init 47-67
