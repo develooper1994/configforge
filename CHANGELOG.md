@@ -3,6 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.15.0 — unreleased
+
+### Added
+
+- `configforge query` works on texts: `upper`, `lower`, `trim`, `replace`, `substr`, `length` and `||`, in what is selected, in conditions and in sort keys (D-327)
+
 ## 2.14.0 — 2026-12-27
 
 ### Added

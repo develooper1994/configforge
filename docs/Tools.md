@@ -1605,13 +1605,17 @@ relation   [schema.]table [[AS] alias]  |  source('locator') [[AS] alias]
 value      [[schema.]relation.]column  |  [-]number  |  'text'  |  X'0a1b'
            | count(*)  |  count(value) | sum(value) | min(value)
            | max(value) | avg(value)
+           | upper(value) | lower(value) | trim(value) | length(value)
+           | replace(value, old, new) | substr(value, start[, count])
+           | value || value
 condition  value = value  (and <>, !=, <, <=, >, >=)
            | value IS [NOT] NULL  |  value [NOT] IN (value, ...)
            | value [NOT] BETWEEN value AND value
            | value [NOT] LIKE value [ESCAPE 'c']
            | NOT condition | condition AND condition
            | condition OR condition | (condition)
-key        a column, a result column's name, or an aggregate
+key        a column, a result column's name, an aggregate, a function of
+           texts, or values joined by ||
 ```
 
 * Names match without regard to ASCII case. A name that is a word of the
@@ -1625,6 +1629,11 @@ key        a column, a result column's name, or an aggregate
   aggregate is one of `GROUP BY`'s. `HAVING` needs one of the two.
 * An `ON` sees the relations of its own chain of joins, not one before a
   comma.
+* `upper` and `lower` change the letters A to Z alone: `ç`, `ğ` and `ı` stay
+  as they are. `trim` takes spaces from both ends, `length` counts
+  characters, and `substr` counts from 1, or from the end where `start` is
+  negative. A number is taken as its text, and a NULL makes the result NULL.
+  `GROUP BY` still takes columns only.
 * A row limit needs an `ORDER BY`, and `n` is an integer that is not
   negative. `LIMIT n` is SQLite's spelling of the same limit. Rows that
   tie on every key come in no promised order.
@@ -1637,8 +1646,8 @@ key        a column, a result column's name, or an aggregate
   a node view's `value`, never finds `'443'` equal to `443`.
 
 Outside it, for example: subqueries, `WITH`, `UNION`, `DISTINCT`, window
-functions, arithmetic and `||`, `CASE`, `CAST`, `COLLATE`, other
-functions (`coalesce`, `lower` and the like), parameters, `RIGHT`, `FULL`,
+functions, arithmetic, `CASE`, `CAST`, `COLLATE`, other
+functions (`coalesce`, `printf` and the like), parameters, `RIGHT`, `FULL`,
 `CROSS` and `NATURAL` joins, `USING`, `OFFSET`, and a sort key given as a
 column's number. A second statement is refused as `one statement only`,
 and one that is not a `SELECT` as `not allowed`; trailing comments and `;`

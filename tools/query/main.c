@@ -53,8 +53,9 @@ typedef struct q_guard {
 
 /* A second guard only: the parser has already refused what is outside the
    subset, and the coordinator sees the plan written again. */
-static const char* const q_functions[] = {"count", "sum",  "min", "max",
-                                          "avg",   "like", NULL};
+static const char* const q_functions[] = {
+    "count", "sum",  "min",    "max",     "avg",    "like", "upper",
+    "lower", "trim", "length", "replace", "substr", NULL};
 
 static int q_authorize(void* ctx, int action, const char* a, const char* b,
                        const char* db, const char* trigger) {

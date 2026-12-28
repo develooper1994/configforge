@@ -115,6 +115,8 @@ typedef enum q_xkind {
     QX_STRING,
     QX_BLOB,
     QX_CALL, /* one of the five aggregates */
+    QX_TEXT, /* a function of one row: its arguments */
+    QX_JOIN, /* ||: the values that are joined */
     QX_COMPARE,
     QX_ISNULL,
     QX_IN,      /* the value, then the list */
