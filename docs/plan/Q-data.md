@@ -64,3 +64,56 @@ No card is open here; two are parked.
 * **stop if**: `libjq` cannot be held to a limit of time and memory.
 * **docs**: `docs/Tools.md`.
 * **notes**: empty.
+
+<a id="q-18-m"></a>
+## Q-18-m - `configforge codec repair`: a broken document, with what was changed (parked)
+
+* **id**: Q-18-m
+* **goal**: `configforge codec repair broken.json` shows the document mended and one line for each change with its place, and writes it only with `--write`.
+* **why**: the maintainer's, 2026-12-28. A file typed by hand, cut off in a copy, or printed by Python is refused today with the first fault and no help to mend it.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.16.0
+* **status**: parked: when asked
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** The maintainer says so, after 2.15.0.
+  * **Prepare in the repository.** Broken documents as people really have them, each with the document that was meant.
+  * **Record to close.** The command and its tests.
+* **decided**:
+  * What works already is no part of it: `convert broken.json --as json5 --to json` mends a trailing comma, a comment, single quotes and a key with no quotes (tried 2026-12-28).
+  * JSON first, and only faults with one meaning: a comma missing between two lines, `True`, `False` and `None`, curly quotes, a fence of Markdown around the document. Then, for YAML, a tab that indents.
+  * A document that was cut off is closed only with `--truncated`: what is missing is not known, and a list that lost its end reads as a whole one.
+  * A fault with two meanings is refused with its place. A setting that was guessed is worse than a file that is refused.
+  * Only in the tool. No reader of the library mends anything: a configuration is never loaded from a guess.
+  * Never in silence: each change is a line, and the result is read again by the strict reader before it is shown.
+* **files**: to be written when the card opens.
+* **steps**: to be written when the card opens.
+* **accept**: every document of the collection becomes the one meant or is refused; a valid document is given back byte for byte.
+* **stop if**: a repair gives a valid document of another meaning for a document of the collection.
+* **docs**: `docs/Tools.md`, `docs/Scenarios.md`.
+* **notes**: empty.
+
+<a id="q-19-m"></a>
+## Q-19-m - `codec format` that keeps comments (parked)
+
+* **id**: Q-19-m
+* **goal**: `configforge codec format app.yaml --write` tidies indentation and spaces, and every comment stays where it was.
+* **why**: the maintainer's, 2026-12-28. `codec format` lays a document out again already, and says that it loses the comments of YAML and TOML, so nobody uses it on a file of settings.
+* **needs**: nothing
+* **size**: large
+* **version**: 2.16.0
+* **status**: parked: when asked
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** The maintainer says so, after Q-18-m.
+  * **Prepare in the repository.** Look at what `cf_docedit` knows of the bytes between values: it changes one value and keeps the rest, and is where this begins.
+  * **Record to close.** The command and its tests.
+* **decided**:
+  * Only white space changes: no quotes, no order of keys, no spelling of a number. The result has the same values and the same comments in the same order, which is checked before it is written.
+  * TOML first, whose lines stand alone; then JSON5 and JSON with comments; then YAML, where white space has meaning.
+  * No options of style. A file that is tidy already is not written.
+* **files**: to be written when the card opens.
+* **steps**: to be written when the card opens.
+* **accept**: on the documents of the conformance suites the values and the comments are the same before and after, and a second run changes nothing.
+* **stop if**: YAML cannot be held to that; then it is refused by name and the others stay.
+* **docs**: `docs/Tools.md`.
+* **notes**: empty.

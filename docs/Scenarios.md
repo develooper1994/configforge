@@ -164,6 +164,8 @@ path    n    slowest
 | take out one value and nothing else | `configforge select app.toml --keep /server/port` |
 | set one value from a script | `configforge codec set app.yaml services.0.port 8181` |
 | check a thousand files on every core | `configforge codec check --jobs 0 *.json` |
+| mend JSON typed by hand: a comma too many, comments, single quotes | `configforge convert broken.json --as json5 --to json` |
+| lay JSON out to be read | `configforge codec format app.json` |
 | open a document as a database | `configforge convert app.json --to sql --out app.sql` |
 | know which file a setting of Git came from | `git config --list --show-origin --show-scope \| configforge doctor import-git > git.json`, then `configforge doctor explain git.json user.name` |
 | find what differs between running copies | `configforge doctor drift a.json b.json c.json` |
