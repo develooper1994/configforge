@@ -173,6 +173,39 @@ static void test_app_limits(void) {
     c = cf_builder_create(b, &err);
     check(c != NULL, "a document can be read after reset");
     cf_config_free(c);
+#if CF_WITH_EMIT
+    /* What is written: the readers' number, or one of its own (D-330). */
+    {
+        static const struct {
+            size_t  read;
+            size_t  write;
+            cf_bool ok;
+        } rows[] = {{0, 0, CF_TRUE}, {2, 0, CF_FALSE}, {3, 0, CF_TRUE},
+                    {2, 3, CF_TRUE}, {3, 2, CF_FALSE}, {0, 2, CF_FALSE}};
+        static const cf_pair deep[] = {{"a.b.c", "1"}, {NULL, NULL}};
+        static char          out[256];
+        size_t               i;
+
+        for (i = 0; i < (sizeof rows / sizeof rows[0]); ++i) {
+            b = cf_build(NULL);
+            cf_builder_memory(b, "mem", CF_RANK_USER_FILE, deep, 1);
+            check(cf_builder_document_limits(b, rows[i].read, 0) &&
+                      cf_builder_document_write_depth(b, rows[i].write),
+                  "both are taken");
+            c = cf_builder_create(b, &err);
+            check(c != NULL && ((cf_emit(c, "json", CF_EMIT_ALL, 0, out, sizeof out,
+                                         &err) != 0u) == rows[i].ok),
+                  "written, or refused, by the number for it");
+            cf_config_free(c);
+            cf_error_clear(&err);
+        }
+        b = cf_build(NULL);
+        check(!cf_builder_document_write_depth(b, CF_MAX_DEPTH + 1u) &&
+                  !cf_builder_document_write_depth(NULL, 0),
+              "nor is the build's raised for a writer");
+        cf_config_free(cf_builder_create(b, &err));
+    }
+#endif
 }
 #endif
 

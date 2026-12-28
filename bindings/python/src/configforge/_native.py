@@ -232,6 +232,8 @@ for _name, _res, _args in [
     ("cf_builder_text", c_int, (B, c_char_p, c_char_p, c_uint)),
     ("cf_builder_open", c_int, (B, c_char_p)),
     ("cf_builder_unknown", None, (B, c_int)),
+    ("cf_builder_document_limits", c_int, (B, c_size_t, c_size_t)),
+    ("cf_builder_document_write_depth", c_int, (B, c_size_t)),
     ("cf_config_free", None, (C,)),
     ("cf_config_ref", None, (C,)),
     ("cf_has", c_int, (C, c_char_p)),

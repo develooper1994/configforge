@@ -728,6 +728,15 @@ CF_API cf_bool cf_builder_limits(cf_builder* b, const cf_limit_options* o);
 CF_NODISCARD CF_API cf_bool cf_builder_document_limits(cf_builder* b, size_t max_depth,
                                                        size_t max_decode_bytes);
 
+/* The most levels of a document that is written from this configuration (cf_emit, a
+   save), the document the first. 0, the default, is the number the readers have:
+   cf_builder_document_limits' when it was set, so that what is written can be read
+   again, and CF_MAX_DEPTH otherwise. False for a NULL builder or a depth above
+   CF_MAX_DEPTH. (2.15, D-330)
+   Guarantee: strong. The limit does not change on refusal. */
+CF_NODISCARD CF_API cf_bool cf_builder_document_write_depth(cf_builder* b,
+                                                            size_t      max_depth);
+
 /* Guarantee: basic. the builder stays valid and holds its first failure;
  * cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_bool(cf_builder* b, const char* key, cf_bool dflt,

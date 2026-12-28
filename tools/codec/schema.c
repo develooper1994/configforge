@@ -6,6 +6,8 @@
 
 #include "codec.h"
 
+#include <configforge/cf_dom.h>
+
 #include <stdio.h>
 #include <string.h>
 
@@ -31,8 +33,50 @@ cf_bool codec_schema_flag(codec_schema* s, const char* arg) {
     return CF_TRUE;
 }
 
+int codec_depth(const char* option, const char* next, size_t* out) {
+    const size_t most = (size_t)CF_MAX_DEPTH;
+    size_t       n    = 0u;
+    const char*  p;
+
+    if (next == NULL || *out != 0u) {
+        return -1;
+    }
+    for (p = next; *p >= '0' && *p <= '9' && n <= most; ++p) {
+        n = n * 10u + (size_t)(*p - '0');
+    }
+    if (p == next || *p != '\0' || n == 0u || n > most) {
+        fprintf(stderr,
+                "codec: %s takes 1 to %u; a build with -DCF_MAX_DEPTH=<n> "
+                "reads deeper\n",
+                option, (unsigned)most);
+        return -1;
+    }
+    *out = n;
+    return 1;
+}
+
+cf_bool codec_within(size_t depth, const cf_codec* c, const cf_blob* blob,
+                     cf_error* err) {
+    cf_dom* dom;
+
+    if (depth == 0u) {
+        return CF_TRUE;
+    }
+    dom = cf_dom_read_within(c, blob, depth, NULL, err);
+    cf_dom_free(dom);
+    /* Any other fault is the command's to say; a build with no tree cannot tell. */
+    return (dom != NULL ||
+            (err->reason != CF_REASON_DEPTH && err->code != CF_E_CAPABILITY))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 int codec_schema_option(codec_schema* s, const char* arg, const char* next) {
     const char** slot;
+
+    if (strcmp(arg, "--max-depth") == 0) {
+        return codec_depth(arg, next, &s->depth);
+    }
 
     if (strcmp(arg, "--schema") == 0) {
         slot = &s->path;

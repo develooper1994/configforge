@@ -532,6 +532,34 @@ func (b *Builder) Unknown(policy UnknownPolicy) *Builder {
 	return b
 }
 
+// DocumentLimits lowers the limits of every document read: levels of nesting,
+// the document the first, and bytes of keys and values. 0 keeps the usual one;
+// a depth past the library's own is Create's error.
+func (b *Builder) DocumentLimits(maxDepth, maxBytes uint) *Builder {
+	if h := b.live(); h != nil {
+		if C.cf_builder_document_limits(h, C.size_t(maxDepth), C.size_t(maxBytes)) == 0 {
+			b.err = pastDepth(maxDepth)
+		}
+	}
+	return b
+}
+
+// DocumentWriteDepth is the levels of a document that is written. 0, the
+// default, is the number of the readers.
+func (b *Builder) DocumentWriteDepth(maxDepth uint) *Builder {
+	if h := b.live(); h != nil {
+		if C.cf_builder_document_write_depth(h, C.size_t(maxDepth)) == 0 {
+			b.err = pastDepth(maxDepth)
+		}
+	}
+	return b
+}
+
+func pastDepth(n uint) error {
+	return &Error{Code: -1, Name: "argument",
+		Message: fmt.Sprintf("a depth of %d is past the library's CF_MAX_DEPTH", n)}
+}
+
 // Close discards a Builder without resolving it. Calling it more than once
 // or after Create is harmless. Do not copy a Builder or share it between threads.
 func (b *Builder) Close() {

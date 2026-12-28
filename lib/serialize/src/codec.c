@@ -316,8 +316,140 @@ cf_bool cfi_codec_decode_raw(const cf_codec* c, const cf_blob* in,
                         ((c != NULL) && (c->name != NULL)) ? c->name : "");
 }
 
+/* ------------------------------------------------------------------ *
+ * A limit of depth below the build's (D-330)
+ *
+ * The room of the readers and the writers is made for CF_MAX_DEPTH levels.
+ * Where fewer are wanted, one sink stands in front of another: the events
+ * pass through and the levels are counted, so that no format has to know.
+ * A reader is held by it (cf_codec_decode) and a writer (cf_dom_write_within).
+ * ------------------------------------------------------------------ */
+
+static cf_bool guard_opens(cfi_depth_guard* g) {
+    if (g->depth >= g->most) {
+        g->over = CF_TRUE;
+        return CF_FALSE;
+    }
+    ++g->depth;
+    return CF_TRUE;
+}
+
+static cf_bool guard_table(void* ctx, const char* name, size_t n) {
+    cfi_depth_guard* const g = (cfi_depth_guard*)ctx;
+
+    return guard_opens(g) && g->to->begin_table(g->to->ctx, name, n);
+}
+
+static cf_bool guard_array(void* ctx, const char* name, size_t n) {
+    cfi_depth_guard* const g = (cfi_depth_guard*)ctx;
+
+    return guard_opens(g) && g->to->begin_array(g->to->ctx, name, n);
+}
+
+static cf_bool guard_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                            cf_bool textual, const cf_loc* at) {
+    const cfi_depth_guard* const g = (const cfi_depth_guard*)ctx;
+
+    return g->to->scalar(g->to->ctx, name, n, v, textual, at);
+}
+
+static cf_bool guard_end(void* ctx) {
+    cfi_depth_guard* const g = (cfi_depth_guard*)ctx;
+
+    if (g->depth > 0u) {
+        --g->depth;
+    }
+    return g->to->end(g->to->ctx);
+}
+
+static char* guard_text(void* ctx, size_t n) {
+    const cfi_depth_guard* const g = (const cfi_depth_guard*)ctx;
+
+    return g->to->reserve_text(g->to->ctx, n);
+}
+
+static void* guard_work(void* ctx, size_t n) {
+    const cfi_depth_guard* const g = (const cfi_depth_guard*)ctx;
+
+    return g->to->reserve_work(g->to->ctx, n);
+}
+
+static cf_bool guard_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                            const char* text, size_t len, const cf_loc* at) {
+    const cfi_depth_guard* const g = (const cfi_depth_guard*)ctx;
+
+    return g->to->number(g->to->ctx, name, n, v, text, len, at);
+}
+
+const cf_doc_sink* cfi_depth_guard_sink(cfi_depth_guard* g, const cf_doc_sink* out,
+                                        size_t most) {
+    g->over = CF_FALSE;
+    if ((out == NULL) || (most == 0u) || (most >= (size_t)CF_MAX_DEPTH)) {
+        return out;
+    }
+    (void)memset(&g->sink, 0, sizeof g->sink);
+    (void)memcpy(&g->sink, out,
+                 (out->size < sizeof g->sink) ? out->size : sizeof g->sink);
+    g->sink.size        = sizeof g->sink;
+    g->sink.begin_table = guard_table;
+    g->sink.begin_array = guard_array;
+    g->sink.scalar      = guard_scalar;
+    g->sink.end         = guard_end;
+    g->sink.ctx         = g;
+    if (g->sink.reserve_text != NULL) {
+        g->sink.reserve_text = guard_text;
+    }
+    if (g->sink.reserve_work != NULL) {
+        g->sink.reserve_work = guard_work;
+    }
+    if (g->sink.number != NULL) {
+        g->sink.number = guard_number;
+    }
+    g->sink.max_depth = 0u;
+    g->to             = out;
+    g->most           = most;
+    g->depth          = 0u;
+    return &g->sink;
+}
+
+cf_bool cfi_depth_guard_said(const cfi_depth_guard* g, cf_bool ok, const char* name,
+                             cf_error* err) {
+    if ((ok == CF_FALSE) && (g->over != CF_FALSE) && (err != NULL)) {
+        const cf_bool  placed = (err->size >= sizeof *err) ? CF_TRUE : CF_FALSE;
+        const unsigned line   = (placed != CF_FALSE) ? err->where.line : 0u;
+        const unsigned column = (placed != CF_FALSE) ? err->where.col : 0u;
+        const size_t   offset = (placed != CF_FALSE) ? err->offset : (size_t)-1;
+        cf_loc         at;
+        char           place[CF_SOURCE_MAX];
+
+        at.file = (name != NULL) ? name : "";
+        at.line = line;
+        at.col  = column;
+        (void)cf_loc_text(&at, place, sizeof place);
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, place,
+                           "%s: the document nests deeper than %zu levels", place,
+                           g->most);
+        cf_error_place_at(err, CF_REASON_DEPTH, line, column, offset);
+    }
+    return ok;
+}
+
+/* The sink to read into: `out`, held to the levels it asks for. */
+static const cf_doc_sink* guard_sink(cfi_depth_guard* g, const cf_doc_sink* out) {
+    const cf_bool asks =
+        ((out != NULL) &&
+         (out->size >= (offsetof(cf_doc_sink, max_depth) + sizeof out->max_depth)))
+            ? CF_TRUE
+            : CF_FALSE;
+
+    return cfi_depth_guard_sink(g, out, (asks != CF_FALSE) ? out->max_depth : 0u);
+}
+
 cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out,
                         cf_error* err) {
+    cfi_depth_guard    g;
+    const cf_doc_sink* to;
+
     /* Every text codec reads UTF-8 and nothing else (D-108): XML declares
        its own encoding, and a binary format checks its text strings as it
        reads them. */
@@ -326,23 +458,34 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
         !cf_encoding_check(in->name, in->p, in->n, err)) {
         return CF_FALSE;
     }
-    return cfi_codec_decode_raw(c, in, out, err);
+    to = guard_sink(&g, out);
+    return cfi_depth_guard_said(&g, cfi_codec_decode_raw(c, in, to, err),
+                                (in != NULL) ? in->name : NULL, err);
 }
 
 cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name,
                                const cf_doc_sink* out, cf_error* err) {
 #if CF_WITH_INSITU && (CF_WITH_JSON || CF_WITH_CBOR)
+    cfi_depth_guard    g;
+    const cf_doc_sink* to;
+
     if ((c != NULL) && (buf != NULL)) {
 #if CF_WITH_JSON
         if (c == &cf_codec_json) {
             /* The UTF-8 check of cf_codec_decode, before a byte is changed. */
-            return cf_encoding_check(name, buf, n, err) &&
-                   cfi_json_decode_insitu(buf, n, name, out, err);
+            if (!cf_encoding_check(name, buf, n, err)) {
+                return CF_FALSE;
+            }
+            to = guard_sink(&g, out);
+            return cfi_depth_guard_said(
+                &g, cfi_json_decode_insitu(buf, n, name, to, err), name, err);
         }
 #endif
 #if CF_WITH_CBOR
         if (c == &cf_codec_cbor) {
-            return cfi_cbor_decode_insitu(buf, n, name, out, err);
+            to = guard_sink(&g, out);
+            return cfi_depth_guard_said(
+                &g, cfi_cbor_decode_insitu(buf, n, name, to, err), name, err);
         }
 #endif
     }
@@ -400,7 +543,10 @@ cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink
     name = (in->name != NULL) ? in->name : "<feed>";
     if ((c != NULL) && (c->size >= CODEC_SIZE_1_0) &&
         ((c->caps & CF_CODEC_READ) != 0u) && codec_has_stream(c)) {
-        return c->decode_stream(c, in, out, err);
+        cfi_depth_guard          g;
+        const cf_doc_sink* const to = guard_sink(&g, out);
+
+        return cfi_depth_guard_said(&g, c->decode_stream(c, in, to, err), name, err);
     }
     if (!cf_codec_can_read(c)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, name,

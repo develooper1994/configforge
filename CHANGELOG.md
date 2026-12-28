@@ -10,11 +10,14 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge query` works on texts: `upper`, `lower`, `trim`, `replace`, `substr`, `length` and `||`, in what is selected, in conditions and in sort keys (D-327)
 - A text named like a secret (`password`, `token`, `api_key`) is shown by no diagnostic, marked `CF_SENSITIVE` or not; `CF_NOT_SECRET` says that a name misleads (D-329)
 - `cf_explain_revealed`, and its like in every binding: `cf_explain` with the secrets in it, for a program that means to show them (D-329)
+- A document's depth is limited while the program runs by every reader: `cf_doc_sink.max_depth`, `cf_dom_read_within`, `codec ... --max-depth <n>`, and `cf_builder_document_limits` from C++, Python, Rust, Go and .NET (D-330)
+- Writing has a depth of its own, by default the readers': `cf_builder_document_write_depth`, `cf_dom_write_within`, `codec convert --max-write-depth <n>` (D-330)
 - `UPDATE` sets a column to a text made of the row's own values, in a document and in a table: `SET name = replace(name, '-prod', '')` (D-328)
 
 ### Changed
 
 - A hidden value is `<sensitive>`; its length is no longer said (D-329)
+- `cf_emit` and a save refuse a document deeper than `cf_builder_document_limits` lets the same program read; they wrote it before (D-330)
 - The fingerprint of a configuration with a text named like a secret changes once (D-329)
 
 ## 2.14.0 — 2026-12-27

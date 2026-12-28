@@ -544,6 +544,12 @@ extern "C" {
     ) -> cf_bool;
     pub fn cf_builder_open(b: *mut cf_builder, prefix: *const c_char) -> cf_bool;
     pub fn cf_builder_unknown(b: *mut cf_builder, policy: c_int);
+    pub fn cf_builder_document_limits(
+        b: *mut cf_builder,
+        max_depth: usize,
+        max_decode_bytes: usize,
+    ) -> cf_bool;
+    pub fn cf_builder_document_write_depth(b: *mut cf_builder, max_depth: usize) -> cf_bool;
     pub fn cf_number_options_init(o: *mut cf_number_options);
     pub fn cf_builder_numbers(b: *mut cf_builder, o: *const cf_number_options) -> cf_bool;
     pub fn cf_get_number_text(

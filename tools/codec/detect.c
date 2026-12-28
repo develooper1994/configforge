@@ -200,6 +200,16 @@ int codec_read(const char* path, const char* as, codec_packing packing, cf_arena
         fprintf(stderr, "codec: format '%s' can be written but not read\n", c->name);
         return 2;
     }
+    if (by != NULL && by->depth != 0u) {
+        cf_error err = CF_ERROR_INIT;
+
+        if (!codec_within(by->depth, c, out, &err)) {
+            fputs("codec: ", stderr);
+            tool_line(stderr, err.message);
+            codec_report(&err);
+            return 1;
+        }
+    }
     *codec = c;
     return 0;
 }
@@ -260,6 +270,7 @@ typedef struct ck_run {
     codec_packing   packing;
     unsigned        jobs;
     codec_schema    by;
+    size_t          depth; /* --max-depth, said of each file by ck_file */
     const cf_codec* named; /* --as, for ck_job */
     unsigned char*  held;  /* one a file: 1 when ck_job found it well formed */
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
@@ -276,7 +287,7 @@ static cf_bool ck_holds(const ck_run* r, const cf_codec* c, const cf_blob* blob,
 #else
     (void)r;
 #endif
-    return cf_codec_check(c, blob, ar, err);
+    return codec_within(r->depth, c, blob, err) && cf_codec_check(c, blob, ar, err);
 }
 
 /* The file `i`, on any thread, without a word: well formed, or for ck_file to look at
@@ -400,6 +411,8 @@ static int ck_args(ck_run* r, int argc, char** argv) {
             }
         }
     }
+    r->depth    = r->by.depth;
+    r->by.depth = 0u;
     return (r->files == 0u || !codec_schema_whole(&r->by, r->as)) ? ck_usage() : 0;
 }
 

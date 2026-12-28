@@ -337,6 +337,10 @@ card. What was decided on the way and still holds:
 
 * Speed never comes at the cost of the `misra` and `minimal` profiles: the
   benchmark measures those profiles against the other libraries too.
+* Beside speed, shared code: what several formats do the same way is one
+  function that all of them use, so that a gain or a fix serves every one
+  (the maintainer, 2026-12-28). It is not shared where that brings a fault in,
+  slows one of them by more than 1%, or joins things that only look alike.
 * A card opens only when `scripts/check/ready.py` passes: no TO DECIDE, every
   option named with its default, every `file:line` finding its symbol, every
   need in the index.

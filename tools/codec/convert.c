@@ -100,6 +100,18 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
             a->strict = CF_TRUE;
         } else if (strcmp(argv[i], "--compact") == 0) {
             a->compact = CF_TRUE;
+        } else if (strcmp(argv[i], "--max-write-depth") == 0) {
+            if (codec_depth(argv[i], (i + 1 < argc) ? argv[i + 1] : NULL,
+                            &a->by.write_depth) != 1) {
+                return CF_FALSE;
+            }
+            ++i;
+        } else if (same && strcmp(argv[i], "--max-depth") == 0) {
+            if (codec_schema_option(&a->by, argv[i],
+                                    (i + 1 < argc) ? argv[i + 1] : NULL) != 1) {
+                return CF_FALSE;
+            }
+            ++i;
         } else if (!same && codec_schema_flag(&a->by, argv[i])) {
             continue;
         } else if (!same &&
@@ -504,6 +516,24 @@ static CF_NOINLINE int cv_to_sql(cv_args* a, cf_arena* ar) {
     return (rc == 0) ? cv_sql_write(a, &t, ar, table, dialect, method) : rc;
 }
 
+/* The levels of what is to be written: --max-write-depth, or what was said of reading
+   (D-330). 0, or 1 with the reason said. */
+static CF_NOINLINE int cv_written_depth(const cv_say* k, const cv_args* a,
+                                        const cv_result* res) {
+    const size_t most = (a->by.write_depth != 0u) ? a->by.write_depth : a->by.depth;
+    cf_error     err  = CF_ERROR_INIT;
+    cf_blob      made;
+
+    cf_blob_mem(&made, res->out.p, res->out.n, "the output");
+    if (codec_within(most, k->target, &made, &err)) {
+        return 0;
+    }
+    fprintf(stderr, "%s: ", k->cmd);
+    tool_line(stderr, err.message);
+    codec_report(&err);
+    return 1;
+}
+
 int codec_convert(int argc, char** argv, cf_bool same_format) {
     cv_args         a;
     cv_say          k;
@@ -529,7 +559,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         cf_arena_free(ar);
         if (same_format) {
             fprintf(stderr, "codec: format <file> [--as <format>] [--out <file>] "
-                            "[--strict] [--compact] [--compress gzip|zstd]\n");
+                            "[--strict] [--compact] [--compress gzip|zstd] "
+                            "[--max-depth <n>] [--max-write-depth <n>]\n");
         } else {
             fprintf(
                 stderr,
@@ -540,7 +571,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
                 "[--table <name>] [--copy]\n                [--key "
                 "<table>=<column>]... "
                 "[--ref <table>.<column>=<table>.<column>]..."
-                " " SCHEMA_USAGE "\n");
+                "\n");
+            fputs("                [--max-write-depth <n>] " SCHEMA_USAGE "\n", stderr);
         }
         return 2;
     }
@@ -581,6 +613,9 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
     if (rc == 0) {
         rc = cv_opened(&a, ar, &blob, from, k.target, &res, &err, &said);
         rc = said ? rc : cv_report(&k, &a, from, rc, &res, &err);
+    }
+    if (rc == 0) {
+        rc = cv_written_depth(&k, &a, &res);
     }
     if (rc == 0) {
         rc = codec_pack_method(a.compress, a.out, &method);

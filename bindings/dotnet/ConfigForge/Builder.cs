@@ -535,6 +535,29 @@ public sealed class Builder : IDisposable
         return this;
     }
 
+    /// <summary>Lower limits for every document: levels of nesting, the document the
+    /// first, and bytes of keys and values. 0 keeps the usual one, and for
+    /// <paramref name="maxWriteDepth"/>, of a document that is written, it is the depth of
+    /// the readers. Throws for a depth past the library's own.</summary>
+    public Builder DocumentLimits(int maxDepth = 0, long maxBytes = 0, int maxWriteDepth = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxDepth);
+        ArgumentOutOfRangeException.ThrowIfNegative(maxBytes);
+        ArgumentOutOfRangeException.ThrowIfNegative(maxWriteDepth);
+        IntPtr b = Live().DangerousGetHandle();
+        if (Native.cf_builder_document_limits(b, (nuint)maxDepth, checked((nuint)maxBytes)) == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxDepth), maxDepth,
+                                                  "past the library's CF_MAX_DEPTH");
+        }
+        if (Native.cf_builder_document_write_depth(b, (nuint)maxWriteDepth) == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxWriteDepth), maxWriteDepth,
+                                                  "past the library's CF_MAX_DEPTH");
+        }
+        return this;
+    }
+
     /// <summary>Resolves everything, once. The builder is spent whatever
     /// happens. Throws <see cref="ConfigForgeException"/>, which names the
     /// key and the place.</summary>

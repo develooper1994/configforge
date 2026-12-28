@@ -705,6 +705,21 @@ class Builder:
         n.lib.cf_builder_unknown(self._live(), policy)
         return self
 
+    def document_limits(self, max_depth: int = 0, max_bytes: int = 0,
+                        max_write_depth: int = 0) -> Builder:
+        """Lower limits for every document: levels of nesting, the document
+        the first, and bytes of keys and values. 0 keeps the usual one, and
+        for ``max_write_depth``, of a document that is written, it is the
+        depth of the readers; a depth past the library's own is a ``ValueError``."""
+        if min(max_depth, max_bytes, max_write_depth) < 0:
+            raise ValueError("a limit is not negative")
+        b = self._live()
+        if not (n.lib.cf_builder_document_limits(b, max_depth, max_bytes)
+                and n.lib.cf_builder_document_write_depth(b, max_write_depth)):
+            raise ValueError("a depth past the library's CF_MAX_DEPTH: "
+                             f"{max(max_depth, max_write_depth)}")
+        return self
+
     def numbers(self, *, keep_text: bool = False, refuse_underflow: bool = False,
                 accept_nonfinite: bool = False, overflow_text: bool = False) -> Builder:
         """How numbers are read (needs a library with

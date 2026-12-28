@@ -68,6 +68,7 @@ struct cf_builder {
     cf_source         sources[CF_BUILDER_SOURCES];
     size_t            nsources;
     size_t            document_depth;
+    size_t            document_write_depth;
     size_t            document_budget;
     cf_defset         defs;
     cf_unknown_policy unknown;
@@ -1989,6 +1990,14 @@ cf_bool cf_builder_document_limits(cf_builder* b, size_t max_depth,
     return CF_TRUE;
 }
 
+cf_bool cf_builder_document_write_depth(cf_builder* b, size_t max_depth) {
+    if ((b == NULL) || (max_depth > (size_t)CF_MAX_DEPTH)) {
+        return CF_FALSE;
+    }
+    b->document_write_depth = max_depth;
+    return CF_TRUE;
+}
+
 void cf_limit_options_init(cf_limit_options* o) {
     if (o != NULL) {
         (void)memset(o, 0, sizeof *o);
@@ -3401,9 +3410,10 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
     cfi_ks_expect(&c->keys, b->expect); /* a reload's guess; zero for none */
     config_ks_sizing(&c->keys, &c->defs);
-    c->keys.document_depth  = b->document_depth;
-    c->keys.document_budget = b->document_budget;
-    c->keys.numbers         = b->numbers;
+    c->keys.document_depth       = b->document_depth;
+    c->keys.document_write_depth = b->document_write_depth;
+    c->keys.document_budget      = b->document_budget;
+    c->keys.numbers              = b->numbers;
     if (b->keep_numbers && !cfi_ks_keep_numbers(&c->keys)) {
         (void)cf_error_set(e, CF_E_MEMORY, NULL, NULL,
                            "no room for the numbers' texts");
@@ -3756,9 +3766,10 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
        less than on the one it came from, which is the wrong direction
        for this library to move in. cf_builder_create loads them, before
        the sources, from here. */
-    b->inherit         = base;
-    b->document_depth  = base->keys.document_depth;
-    b->document_budget = base->keys.document_budget;
+    b->inherit              = base;
+    b->document_depth       = base->keys.document_depth;
+    b->document_write_depth = base->keys.document_write_depth;
+    b->document_budget      = base->keys.document_budget;
     /* Copied: the change's source is named in every explain() of the
        derived configuration, which outlives the caller's string as it
        outlives the caller's pairs (whose values the load copies). */
