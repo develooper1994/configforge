@@ -31,6 +31,7 @@
   <a href="#the-command-line">Command line</a> ·
   <a href="#install">Install</a> ·
   <a href="docs/AI.md">For AI assistants</a> ·
+  <a href="docs/Scenarios.md">What it is good for</a> ·
   <a href="docs/Features.md">Features</a> ·
   <a href="https://develooper1994.github.io/configforge/">Documentation</a>
 </p>

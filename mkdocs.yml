@@ -51,6 +51,7 @@ validation:
 
 nav:
   - Home: README.md
+  - What it is good for: docs/Scenarios.md
   - Features: docs/Features.md
   - Start here:
       - C: docs/start/c.md
