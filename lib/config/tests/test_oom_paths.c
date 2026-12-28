@@ -738,6 +738,54 @@ static int try_emit(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
     return rc;
 }
 
+/* A document past the build's levels, loaded and written with the limit raised
+   (D-331): the readers' and the writers' room, the flattener's frames and the
+   writing walk's probe all come from the builder's allocator. */
+#define DEEP_LEVELS 70u
+static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
+    static char       doc[1024];
+    static char       out[32768];
+    static const char formats[][8] = {"json", "yaml", "toml", "cbor"};
+    cf_builder*       b;
+    cf_config*        c;
+    size_t            n = 0;
+    size_t            i;
+    int               rc = CF_OOM_DONE;
+
+    (void)ctx;
+    *digest = 0;
+    for (i = 1; i < DEEP_LEVELS; ++i) {
+        n += cf_fmt(doc + n, sizeof doc - n, "{\"a\":");
+    }
+    n += cf_fmt(doc + n, sizeof doc - n, "{\"b\":1");
+    for (i = 0; i < DEEP_LEVELS; ++i) {
+        doc[n++] = '}';
+    }
+    doc[n] = '\0';
+    b      = cf_build(a);
+    if (b == NULL) {
+        return no_room(err, "a builder");
+    }
+    (void)cf_builder_document_limits(b, DEEP_LEVELS, 0);
+    (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, doc, n, "json", 0);
+    c = cf_builder_create(b, err);
+    if (c == NULL) {
+        return CF_OOM_FAILED;
+    }
+    for (i = 0; (rc == CF_OOM_DONE) && (i < sizeof formats / sizeof formats[0]); ++i) {
+        if (cf_codec_by_name(formats[i]) == NULL) {
+            continue;
+        }
+        if (cf_emit(c, formats[i], CF_EMIT_ALL, 0, out, sizeof out, err) == 0) {
+            rc = CF_OOM_FAILED;
+        } else {
+            *digest = (*digest * 31u) + hash_text(out);
+        }
+    }
+    cf_config_free(c);
+    return rc;
+}
+
 static void test_emit(void) {
     static char formats[][12] = {"json", "toml", "yaml", "ini", "cbor"};
     size_t      i;
@@ -1057,6 +1105,11 @@ int main(void) {
     }
 #if CF_WITH_EMIT
     test_emit();
+#if CF_WITH_JSON
+    if ((size_t)CF_DEPTH_CEILING >= (size_t)DEEP_LEVELS) {
+        (void)cf_oom_sweep("a document past the build's levels", try_deep, NULL);
+    }
+#endif
 #endif
     test_watcher_open();
 

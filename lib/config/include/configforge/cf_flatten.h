@@ -121,6 +121,10 @@ typedef struct cf_flatten {
     /* The table of the document that is read alone (D-293); NULL, the default,
        reads the document. */
     struct cfi_part* part;
+
+    /* The open containers: stack, or, past CF_MAX_DEPTH and up to the builder's
+       document depth, a block of the bookkeeping's arena. (2.15, D-331) */
+    cf_flatten_frame* frames;
 } cf_flatten;
 
 #if CF_INTERNAL_API
@@ -280,6 +284,9 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks,
 /* The same for one writer, `how` of these. */
 #define CFI_EMIT_OVERRIDES 1u /* preserve decoded array and scalar provenance */
 #define CFI_EMIT_XML 2u       /* a table's declarations before its other values */
+/* The levels a document written from `ks` may have: the depth of writing, else of
+   reading, else CF_MAX_DEPTH. */
+CF_NODISCARD int     cfi_doc_write_depth(const cf_keyspace* ks);
 CF_NODISCARD cf_bool cfi_doc_emit_how(const cf_keyspace* ks, const cf_doc_sink* out,
                                       cf_emit_pred pred, const void* ctx, unsigned how,
                                       cf_error* err);

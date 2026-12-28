@@ -100,15 +100,18 @@ typedef struct emit_probe {
     /* and one of them is more than a list of values - it holds a table
        or an array, or nothing - which CF_CODEC_SCALAR_ARRAYS cannot
        write: INI's name[] lines have no form for any of the three */
-    cf_bool       beyond_values;
-    int           depth;
-    int           arrays; /* arrays open around the current place */
-    unsigned char kind[CF_MAX_DEPTH + 2];
-    unsigned char items[CF_MAX_DEPTH + 2]; /* an array's elements so far, 0 or 1 */
+    cf_bool        beyond_values;
+    int            depth;
+    int            arrays; /* arrays open around the current place */
+    int            cap;    /* the levels kind and items hold */
+    unsigned char* kind;   /* own_kind, or a block for the deeper levels */
+    unsigned char* items;  /* an array's elements so far, 0 or 1 */
+    unsigned char  own_kind[CF_MAX_DEPTH + 2];
+    unsigned char  own_items[CF_MAX_DEPTH + 2];
 } emit_probe;
 
 static cf_bool probe_open(emit_probe* p, unsigned char kind) {
-    if (p->depth >= (int)sizeof p->kind) {
+    if (p->depth >= p->cap) {
         return CF_FALSE;
     }
     if (p->arrays > 0) {
@@ -172,12 +175,63 @@ static cf_bool emit_document(const cf_keyspace* ks, const cf_doc_sink* sink,
         (f->raw ? CFI_EMIT_OVERRIDES : 0u) | (xml ? CFI_EMIT_XML : 0u), err);
 }
 
+/* Room for what is kept past the build's levels (D-331), from the allocator of
+   the key space's arena; NULL when it gives none. *room is freed by the caller. */
+static void* emit_room(const cf_keyspace* ks, cf_arena** room, size_t n) {
+    if (*room == NULL) {
+        *room = cf_arena_new(cf_arena_allocator(ks->arena), 0);
+    }
+    return (*room != NULL) ? cf_arena_calloc(*room, n) : NULL;
+}
+
+/* The encoder behind `state`, given room for the levels past the build's that are
+   to be written. */
+static cf_bool emit_deepen(const cf_keyspace* ks, const cf_codec* codec, void* state,
+                           cf_arena** room, const char* format, cf_error* err) {
+    const size_t most  = (size_t)cfi_doc_write_depth(ks);
+    size_t       bytes = 0u;
+    void*        block = NULL;
+
+    if (most <= (size_t)CF_MAX_DEPTH) {
+        return CF_TRUE;
+    }
+    if (!cfi_encoder_room(codec, most, &bytes)) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, format,
+                            "the '%s' encoder writes at most %d levels", format,
+                            (int)CF_MAX_DEPTH);
+    }
+    if (bytes != 0u) {
+        block = emit_room(ks, room, bytes);
+        if (block == NULL) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, format,
+                                "no memory for the '%s' encoder's levels", format);
+        }
+    }
+    return cfi_encoder_deepen(codec, state, block, bytes, most)
+               ? CF_TRUE
+               : cf_error_set(err, CF_E_CAPABILITY, NULL, format,
+                              "the '%s' encoder cannot write %zu levels", format, most);
+}
+
 /* CF_FALSE when the walk itself failed; `err` says why. */
 static cf_bool find_array(const cf_keyspace* ks, const emit_filter* f,
-                          emit_probe* found, cf_error* err) {
+                          emit_probe* found, cf_arena** room, cf_error* err) {
     cf_doc_sink probe;
+    const int   most = cfi_doc_write_depth(ks);
 
     memset(found, 0, sizeof *found);
+    found->cap   = (int)sizeof found->own_kind;
+    found->kind  = found->own_kind;
+    found->items = found->own_items;
+    if (most > CF_MAX_DEPTH) {
+        found->cap   = most + 2;
+        found->kind  = (unsigned char*)emit_room(ks, room, (size_t)found->cap);
+        found->items = (unsigned char*)emit_room(ks, room, (size_t)found->cap);
+        if ((found->kind == NULL) || (found->items == NULL)) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no memory for %d levels",
+                                most);
+        }
+    }
     memset(&probe, 0, sizeof probe);
     probe.size        = sizeof probe;
     probe.begin_table = probe_table;
@@ -261,8 +315,9 @@ static cf_bool literal_scalar(void* ctx, const char* name, size_t n, const cf_va
 /* The keys of `ks` that `f` keeps, through `codec`, into `buf`: what
    cf_emit does once it has the codec, and what an overrides file writes
    (cfi_emit_keyspace). `format` names the codec in a refusal. */
-static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char* format,
-                       const emit_filter* f, char* buf, size_t cap, cf_error* err) {
+static size_t emit_run_in(const cf_keyspace* ks, const cf_codec* codec,
+                          const char* format, const emit_filter* f, char* buf,
+                          size_t cap, cf_arena** room, cf_error* err) {
     cf_doc_sink   sink;
     cf_doc_sink   literal_sink;
     emit_literals literals;
@@ -297,7 +352,7 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     if ((codec->caps & CF_CODEC_ARRAYS) == 0) {
         emit_probe probe;
 
-        if (!find_array(ks, f, &probe, err)) {
+        if (!find_array(ks, f, &probe, room, err)) {
             return 0;
         }
         /* The promise the encoders make: the caller checks before
@@ -328,6 +383,9 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     cf_sink_init(&out, buf, cap);
     if (!codec->encoder(&out, state.b, &sink)) {
         cf_error_set(err, CF_E_MEMORY, NULL, format, "encoder refused");
+        return 0;
+    }
+    if (!emit_deepen(ks, codec, state.b, room, format, err)) {
         return 0;
     }
     xml = (codec == cf_codec_by_name("xml")) ? CF_TRUE : CF_FALSE;
@@ -365,6 +423,15 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     }
     cf_sink_terminate(&out);
     return out.len;
+}
+
+static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char* format,
+                       const emit_filter* f, char* buf, size_t cap, cf_error* err) {
+    cf_arena*    room = NULL;
+    const size_t n    = emit_run_in(ks, codec, format, f, buf, cap, &room, err);
+
+    cf_arena_free(room);
+    return n;
 }
 
 size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int rank,

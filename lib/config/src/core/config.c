@@ -1982,7 +1982,7 @@ cf_bool cf_builder_limits(cf_builder* b, const cf_limit_options* o) {
 
 cf_bool cf_builder_document_limits(cf_builder* b, size_t max_depth,
                                    size_t max_decode_bytes) {
-    if ((b == NULL) || (max_depth > CF_MAX_DEPTH)) {
+    if ((b == NULL) || (max_depth > (size_t)CF_DEPTH_CEILING)) {
         return CF_FALSE;
     }
     b->document_depth  = max_depth;
@@ -1991,7 +1991,7 @@ cf_bool cf_builder_document_limits(cf_builder* b, size_t max_depth,
 }
 
 cf_bool cf_builder_document_write_depth(cf_builder* b, size_t max_depth) {
-    if ((b == NULL) || (max_depth > (size_t)CF_MAX_DEPTH)) {
+    if ((b == NULL) || (max_depth > (size_t)CF_DEPTH_CEILING)) {
         return CF_FALSE;
     }
     b->document_write_depth = max_depth;

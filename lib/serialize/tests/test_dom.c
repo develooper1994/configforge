@@ -793,6 +793,60 @@ static int try_read(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
     return CF_OOM_DONE;
 }
 
+static size_t deep_json(char* to, size_t levels, cf_bool arrays);
+
+/* A tree read and written past the build's levels (D-331), in every format that
+   writes: the readers' room and the encoder's come from the tree's allocator. */
+static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
+    static const char* const formats[] = {"json", "yaml",  "toml",   "xml",    "cbor",
+                                          "bson", "smile", "ubjson", "msgpack"};
+    static char              text[2048];
+    static char              out[65536];
+    static char              bytes[65536];
+    const size_t             levels = 60u;
+    const size_t             n      = deep_json(text, levels, CF_FALSE);
+    cf_blob                  in;
+    cf_dom*                  d;
+    size_t                   i;
+    int                      rc = CF_OOM_DONE;
+
+    (void)ctx;
+    *digest = 0;
+    cf_blob_mem(&in, text, n, "deep");
+    d = cf_dom_read_within(cf_codec_by_name("json"), &in, levels + 1u, a, err);
+    if (d == NULL) {
+        return CF_OOM_FAILED;
+    }
+    for (i = 0; (rc == CF_OOM_DONE) && (i < sizeof formats / sizeof formats[0]); ++i) {
+        const cf_codec* c = cf_codec_by_name(formats[i]);
+        cf_sink         to;
+        cf_dom*         back;
+
+        if ((c == NULL) || !can_write(c)) {
+            continue;
+        }
+        cf_sink_init(&to, bytes, sizeof bytes);
+        if (!cf_dom_write_within(d, c, levels + 1u, &to, err)) {
+            rc = CF_OOM_FAILED;
+            break;
+        }
+        cf_blob_mem(&in, bytes, to.len, "deep");
+        back = cf_dom_read_within(c, &in, levels + 1u, a, err);
+        if (back == NULL) {
+            rc = CF_OOM_FAILED;
+            break;
+        }
+        cf_sink_init(&to, out, sizeof out);
+        if (!cf_dom_write(back, c, &to, err)) {
+            rc = CF_OOM_FAILED;
+        }
+        *digest = (*digest * 131u) + (cf_u64)to.len;
+        cf_dom_free(back);
+    }
+    cf_dom_free(d);
+    return rc;
+}
+
 static void test_sweep(void) {
     static char long_text[3000];
     static char text[3200];
@@ -808,6 +862,9 @@ static void test_sweep(void) {
     sc.text    = text;
     sc.payload = long_text;
     (void)cf_oom_sweep("cf_dom_read", try_read, &sc);
+    if ((size_t)CF_DEPTH_CEILING > 61u) {
+        (void)cf_oom_sweep("cf_dom_write_within", try_deep, NULL);
+    }
 }
 
 /* What a tree of `from`'s reading of `text` is when written through `to`
