@@ -43,9 +43,8 @@ CF_API size_t cf_ks_inspect(const cf_keyspace* ks, const cf_source_view* sv, cha
                             size_t cap);
 #endif /* CF_INTERNAL_API */
 
-/* The same two, with every value of a key that `ds` marks CF_SENSITIVE
-   shown as "<sensitive>", and as "<sensitive, N bytes>" when it is text:
-   what a blind report gives, and nothing more. The chain - which source
+/* The same two, with every value of a key that is a secret in `ds`
+   (cfi_entry_secret) shown as "<sensitive>". The chain - which source
    won, which lost, and where each was set - is shown in full, because
    that is the question and it is not the secret.
 

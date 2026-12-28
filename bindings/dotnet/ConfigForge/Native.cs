@@ -219,6 +219,10 @@ internal static partial class Native
     internal static unsafe partial nuint cf_explain(ConfigHandle c, string key, byte* buf,
                                                     nuint cap);
 
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial nuint cf_explain_revealed(ConfigHandle c, string key, byte* buf,
+                                                             nuint cap);
+
     [LibraryImport(Library)]
     internal static partial int cf_builder_define(IntPtr b, IntPtr def);
 

@@ -240,6 +240,7 @@ for _name, _res, _args in [
     ("cf_try_int", c_int, (C, c_char_p, POINTER(c_int64))),
     ("cf_try_text", c_int, (C, c_char_p, POINTER(POINTER(c_char)), POINTER(c_size_t))),
     ("cf_explain", c_size_t, (C, c_char_p, c_char_p, c_size_t)),
+    ("cf_explain_revealed", c_size_t, (C, c_char_p, c_char_p, c_size_t)),
     ("cf_inspect", c_size_t, (C, c_char_p, c_size_t)),
     ("cf_diff_text", c_size_t, (C, C, c_char_p, c_size_t)),
     ("cf_schema", c_size_t, (C, c_char_p, c_char_p, c_size_t)),

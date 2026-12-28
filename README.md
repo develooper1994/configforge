@@ -3,8 +3,9 @@
 ![ConfigForge: Every setting has a source. Multiple inputs converge on one selected value.](docs/assets/configforge-cover.webp)
 
 <p align="center">
-  <b>Configuration resolution for C that answers <i>why</i> a value is what it is.</b><br>
-  Every key keeps the chain of sources it came from: file, environment, command line, default.
+  <b>The configuration library that answers <i>why</i>.</b><br>
+  Which file, line, variable or flag set this value, what it beat, and never the password itself.<br>
+  For C, C++, Rust, Python, Go and .NET. No dependency.
 </p>
 
 <p align="center">
@@ -35,6 +36,22 @@
   <a href="docs/Features.md">Features</a> ·
   <a href="https://develooper1994.github.io/configforge/">Documentation</a>
 </p>
+
+## Not one more converter
+
+Several projects are called ConfigForge, and most of them turn one file into another.
+This one does that too, and it is not what it is for:
+
+| | |
+| --- | --- |
+| **It knows why** | `--cf.explain=server.port` names the winner and everything it beat, with file, line and column |
+| **It keeps secrets** | a password is hidden in every message, report and diff, even one that you forgot to mark |
+| **It refuses early** | an unknown key stops the start and is told what it meant: `did you mean 'log'?` |
+| **It changes while it runs** | a broken edit is refused and the old settings go on; one that made things worse is taken back |
+| **It asks across files** | SQL over YAML, TOML, JSON and a database together, and `UPDATE` that keeps the comments |
+| **It fits anywhere** | C89, from a server to a chip with no files and no heap |
+
+Each with what you type and what comes back: [What it is good for](docs/Scenarios.md).
 
 ## Ask why
 

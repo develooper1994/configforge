@@ -6,7 +6,7 @@
  * library exists to answer, and the place a secret is most often pasted
  * - into a ticket, a chat, a log somebody else reads - so the chain is
  * shown in full and the value is not: which source won, which lost and
- * where each was set, then "<sensitive, N bytes>" where the value would
+ * where each was set, then "<sensitive>" where the value would
  * be. The same goes for the reason a value was refused, which explain()
  * shows and a strict definition raises as an error.
  */
@@ -55,7 +55,8 @@ static void test_explain_and_inspect(void) {
     cf_explain(c, "db.password", buf, sizeof buf);
     lacks(buf, "hunter2", "explain() does not show the winning secret");
     lacks(buf, "older-secret", "or the one it shadowed");
-    has(buf, "<sensitive, 13 bytes>", "it shows that there is one, and its length");
+    has(buf, "<sensitive>", "it shows that there is one");
+    lacks(buf, "bytes", "and not how long it is");
     if (has_ini) {
         has(buf, "cf_secret.ini:3", "and the whole chain: where it was set");
     } else {

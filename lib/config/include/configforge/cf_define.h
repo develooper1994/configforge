@@ -69,11 +69,17 @@ enum {
        beside the type. */
     CF_NULLABLE = 1u << 10,
 
+    /* The name says that the value is a secret, and it is none: a "token" of a
+       grammar (2.15, D-329). Without it the value of a text named password, token,
+       api_key and the like is shown by no diagnostic, CF_SENSITIVE or not. A schema
+       has it as "writeOnly": false. CF_SENSITIVE beside it wins. */
+    CF_NOT_SECRET = 1u << 11,
+
     /* Every definition flag this library knows; bits 16 and up are the
        source flags' (cf_source.h). */
     CF_DEF_FLAGS = CF_REQUIRED | CF_SENSITIVE | CF_DEPRECATED | CF_TRANSIENT |
                    CF_RESTART | CF_UNIQUE | CF_FILE_RELATIVE | CF_COUNTED | CF_COMMAND |
-                   CF_HIDDEN | CF_NULLABLE
+                   CF_HIDDEN | CF_NULLABLE | CF_NOT_SECRET
 };
 
 typedef enum cf_on_invalid {
@@ -666,8 +672,14 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const
 const cf_def* cfi_defset_near(const cf_defset* ds, const char* key, size_t keylen,
                               size_t* walk);
 
-/* Whether `e` is shown as a secret: its definition is CF_SENSITIVE,
-   or it has none and is marked CF_CAND_SECRET_LIKE. Internal. */
+/* Whether a value of `type` at `key` is shown as a secret, `d` being the key's
+   definition or NULL: CF_SENSITIVE, or a name that says so (D-329). What a program
+   may do with a key is asked of CF_SENSITIVE alone; this is for what is shown.
+   Internal. */
+cf_bool cfi_named_secret(const cf_def* d, const char* key, size_t keylen, cf_type type);
+
+/* Whether `e` is shown as a secret: cfi_named_secret, or it has no definition
+   and is marked CF_CAND_SECRET_LIKE. Internal. */
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e);
 
 /* A table in a list, members.c. Internal (D-270). */

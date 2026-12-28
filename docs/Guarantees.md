@@ -342,6 +342,7 @@ allocation words (the default where its header says none).
 | `cf_error_set_long` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
 | `cf_explain` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_explain_json` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_explain_revealed` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_extensions_parse` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_feature_at` | `cf_version.h` | nothrow | distinct objects | unsafe | may |
 | `cf_feature_count` | `cf_version.h` | nothrow | distinct objects | unsafe | may |
@@ -623,7 +624,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 204, strong 151, basic 105, not yet 0
+nothrow 204, strong 152, basic 105, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

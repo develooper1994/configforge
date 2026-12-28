@@ -64,6 +64,9 @@ public enum DefineFlags : uint
     /// <summary>A document may have a null here, which says nothing: the sources below
     /// and the default count (2.9).</summary>
     Nullable = 1u << 10,
+
+    /// <summary>Its name says that it is a secret, and it is none.</summary>
+    NotSecret = 1u << 11,
 }
 
 /// <summary>A file source's flags.</summary>

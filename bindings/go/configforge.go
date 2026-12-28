@@ -81,6 +81,8 @@ const (
 	Hidden = uint(C.CF_HIDDEN)
 	// A document may have a null here, which says nothing: the sources below and the default count.
 	Nullable = uint(C.CF_NULLABLE)
+	// NotSecret is a key whose name says that it is a secret, and it is none.
+	NotSecret = uint(C.CF_NOT_SECRET)
 )
 
 // What a configuration does with a key no definition names.
@@ -706,6 +708,27 @@ func (c *Config) Explain(key string) (string, error) {
 		buf := (*C.char)(C.malloc(n + 1))
 		defer C.free(unsafe.Pointer(buf))
 		m := C.cf_explain(h, k, buf, n+1)
+		if m > n {
+			m = n
+		}
+		s = C.GoStringN(buf, C.int(m))
+		return C.CF_OK
+	})
+	return s, err
+}
+
+// ExplainRevealed is Explain with every secret shown: who reads the text is
+// the caller's to answer for.
+func (c *Config) ExplainRevealed(key string) (string, error) {
+	var s string
+	err := c.read(key, func(h *C.cf_config, k *C.char) C.cf_code {
+		n := C.cf_explain_revealed(h, k, nil, 0)
+		if n == 0 {
+			return C.CF_OK
+		}
+		buf := (*C.char)(C.malloc(n + 1))
+		defer C.free(unsafe.Pointer(buf))
+		m := C.cf_explain_revealed(h, k, buf, n+1)
 		if m > n {
 			m = n
 		}

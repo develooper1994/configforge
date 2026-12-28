@@ -728,6 +728,17 @@ class Config {
     std::string explain(const char* key) const {
         return render(key);
     }
+    /* With every secret shown (2.15, D-329): who reads the text is the caller's to
+       answer for. */
+    std::string explain_revealed(const char* key) const {
+        size_t n = cf_explain_revealed(c_, key, 0, 0);
+        if (n == 0) {
+            return std::string();
+        }
+        std::string s(n, '\0');
+        cf_explain_revealed(c_, key, &s[0], n + 1);
+        return s;
+    }
     std::string inspect() const {
         return render(0);
     }
@@ -2334,8 +2345,10 @@ constexpr detail::flags_t command = {CF_COMMAND};
 constexpr detail::flags_t hidden = {CF_HIDDEN};
 /* A document may have a null here, which says nothing: the sources below and the
    default count (2.9, D-304). A std::optional has it of itself. */
-constexpr detail::flags_t    nullable = {CF_NULLABLE};
-constexpr detail::argument_t argument = {0};
+constexpr detail::flags_t nullable = {CF_NULLABLE};
+/* The name says that it is a secret, and it is none (2.15, D-329). */
+constexpr detail::flags_t    not_secret = {CF_NOT_SECRET};
+constexpr detail::argument_t argument   = {0};
 
 constexpr detail::flags_t flags(unsigned bits) {
     return detail::flags_t{bits};

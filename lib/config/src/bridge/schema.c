@@ -1524,6 +1524,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
     cf_def       d;
     const snode* c;
     const snode* desc = sn_child(s, "description");
+    const snode* shown;
     const snode* body = s;
 
     cf_def_init(&d, CF_TYPE_TEXT, key);
@@ -1559,6 +1560,11 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         desc = sn_child(s, "title");
     }
     d.description = sw_dup(w, desc);
+    shown         = sn_child(s, "writeOnly");
+    if ((shown != NULL) && (shown->kind == SN_SCALAR) &&
+        (shown->value.type == CF_TYPE_BOOL) && (shown->value.u.b == CF_FALSE)) {
+        d.flags |= (unsigned)CF_NOT_SECRET; /* said, and not only left out */
+    }
     if (!sw_flag(w, s, "uniqueItems", "uniqueItems is true or false", CF_UNIQUE,
                  &d.flags) ||
         !sw_flag(w, s, "deprecated", "deprecated is true or false", CF_DEPRECATED,

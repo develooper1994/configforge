@@ -348,6 +348,7 @@ gets reopened every six months.
 | [D-326](decisions/D-326.md) | One reader of dates and times, whose value is a text | adds to D-62, amends D-141, D-142, D-143, D-288 | Built |
 | [D-327](decisions/D-327.md) | `query` works on texts: `upper`, `lower`, `trim`, `length`, `replace`, `substr`, `\|\|` | amends D-246 | Built |
 | [D-328](decisions/D-328.md) | `UPDATE` sets texts made of the row | amends D-320, D-325 | Built |
+| [D-329](decisions/D-329.md) | A value named like a secret is shown only when the program says so | extends D-84 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

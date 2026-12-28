@@ -8,7 +8,14 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `configforge query` works on texts: `upper`, `lower`, `trim`, `replace`, `substr`, `length` and `||`, in what is selected, in conditions and in sort keys (D-327)
+- A text named like a secret (`password`, `token`, `api_key`) is shown by no diagnostic, marked `CF_SENSITIVE` or not; `CF_NOT_SECRET` says that a name misleads (D-329)
+- `cf_explain_revealed`, and its like in every binding: `cf_explain` with the secrets in it, for a program that means to show them (D-329)
 - `UPDATE` sets a column to a text made of the row's own values, in a document and in a table: `SET name = replace(name, '-prod', '')` (D-328)
+
+### Changed
+
+- A hidden value is `<sensitive>`; its length is no longer said (D-329)
+- The fingerprint of a configuration with a text named like a secret changes once (D-329)
 
 ## 2.14.0 — 2026-12-27
 

@@ -1235,9 +1235,10 @@ CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i,
  * No setup, no flag, no build option. The provenance chain is what
  * get() reads, so printing it costs nothing that was not already paid.
  *
- * A key defined CF_SENSITIVE has its chain shown in full and its values
- * shown as "<sensitive, N bytes>": which source won and where it was
- * set is the question, and it is not the secret.
+ * A key defined CF_SENSITIVE, or named like a secret - password, token,
+ * api_key - and not CF_NOT_SECRET, has its chain shown in full and its
+ * values shown as "<sensitive>": which source won and where it was set is
+ * the question, and it is not the secret.
  *
  * The name of a list or a table explains each key it holds, a blank line
  * between them (2.4).
@@ -1246,6 +1247,12 @@ CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i,
 /* Guarantee: strong. The configuration is untouched; the size needed is returned and
  * `buf` is the caller's. */
 CF_API size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap);
+
+/* cf_explain with every secret shown (2.15, D-329). Nothing in this library calls it:
+ * where the text goes, and who reads it there, is the caller's to answer for.
+ * Guarantee: strong. As cf_explain. */
+CF_API size_t cf_explain_revealed(const cf_config* c, const char* key, char* buf,
+                                  size_t cap);
 
 /* Where the value `key` has was set, as every message of this library says it:
  * "app.toml:3:8", "MYAPP_PORT", or the source's name when it has no places of
