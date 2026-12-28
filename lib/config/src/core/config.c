@@ -2663,16 +2663,17 @@ cf_bool cf_builder_missing(cf_builder* b, const char* what, cf_log_level level) 
 }
 
 /* The level said for a name or its other name, else for everything. */
-static cf_log_level missing_level(const missing_rule* r, const char* name,
+static cf_log_level missing_level(const missing_rule* rules, const char* name,
                                   const char* path, cf_bool* named) {
-    cf_log_level all  = CF_MISSING_SILENT;
-    cf_bool      some = CF_FALSE;
+    const missing_rule* r;
+    cf_log_level        wide = CF_MISSING_SILENT;
+    cf_bool             some = CF_FALSE;
 
     *named = CF_FALSE;
-    for (; r != NULL; r = r->next) {
+    for (r = rules; r != NULL; r = r->next) {
         if (r->what == NULL) {
             if (some == CF_FALSE) {
-                all  = r->level;
+                wide = r->level;
                 some = CF_TRUE;
             }
         } else if (((name != NULL) && (strcmp(r->what, name) == 0)) ||
@@ -2683,7 +2684,7 @@ static cf_log_level missing_level(const missing_rule* r, const char* name,
             /* another's */
         }
     }
-    return all;
+    return wide;
 }
 
 /* What a source or a key says of itself: kept as an error while the build may
@@ -2721,13 +2722,17 @@ static cf_bool missing_known(const cf_config* c, const cf_builder* b, cf_error* 
         for (i = 0; !known && (i < c->sv.count); ++i) {
             const char* path = cf_source_path(&c->sources[i]);
 
-            known = ((c->sources[i].name != NULL) &&
-                     (strcmp(r->what, c->sources[i].name) == 0)) ||
-                    ((path != NULL) && (strcmp(r->what, path) == 0));
+            if (((c->sources[i].name != NULL) &&
+                 (strcmp(r->what, c->sources[i].name) == 0)) ||
+                ((path != NULL) && (strcmp(r->what, path) == 0))) {
+                known = CF_TRUE;
+            }
         }
         for (i = 0; !known && (i < c->defs.count); ++i) {
-            known = (strcmp(r->what, c->defs.defs[i].key) == 0) &&
-                    !cfi_member_key(c->defs.defs[i].key);
+            if ((strcmp(r->what, c->defs.defs[i].key) == 0) &&
+                (cfi_member_key(c->defs.defs[i].key) == CF_FALSE)) {
+                known = CF_TRUE;
+            }
         }
         if (!known) {
             (void)cf_error_set(e, CF_E_KEY, r->what, NULL,
@@ -2804,7 +2809,7 @@ static cf_bool config_missed(const cf_config* c, const cf_builder* b, cf_bool fa
             (d->has_default && !named) || !missing_value(c, d, scope)) {
             continue;
         }
-        if (d->has_default) {
+        if (d->has_default != CF_FALSE) {
             (void)cf_fmt(msg, sizeof msg,
                          (level == CF_LOG_ERROR)
                              ? "'%s' is given by no source"
@@ -2888,8 +2893,8 @@ static cf_bool config_ask(cf_config* c, const cf_builder* b) {
         if (!b->ask(b->ask_user, d->key, text, sizeof text)) {
             continue;
         }
-        text[sizeof text - 1u] = '\0';
-        c->keys.resolved       = CF_FALSE;
+        text[(sizeof text) - 1u] = '\0';
+        c->keys.resolved         = CF_FALSE;
         ok = cf_ks_add_text(&c->keys, d->key, strlen(d->key), CF_RANK_DEFAULT - 1, text,
                             strlen(text), NULL);
         for (k = 0; k < sizeof text; ++k) {
