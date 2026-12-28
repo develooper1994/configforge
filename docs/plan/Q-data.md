@@ -54,13 +54,14 @@ No card is open here; two are parked.
   * **Prepare in the repository.** Nothing.
   * **Record to close.** The command and its tests.
 * **decided**:
-  * The language and its engine are jq's own library, `libjq` (MIT), found by CMake as SQLite is and never a dependency of the libraries. Without it the command says so and exits 2.
+  * The engine is jq's own library, `libjq` (MIT), enabled in tool builds with `-DCF_WITH_JQ=ON`. The option defaults to `OFF`. An off build does not look for or link libjq, even when it is installed, and the command reports that jq support is disabled and exits 2.
+  * When enabled, CMake requires the libjq headers and library, including `jv_number_with_literal` from jq 1.7. A missing or incompatible libjq fails configuration with a message naming the option and dependency. Only the jq tool links libjq.
   * The readers' events make the values of `libjq` (`jv_object_set`, `jv_array_append`) with no text of JSON, and its results go to the writers. An integer past 53 bits is given with its digits (`jv_number_with_literal`, jq 1.7).
   * A plain scalar of YAML is typed as the library types such text (D-24), as `query` does, so that a port stays a number.
   * The document is written again, so its comments are lost, which the command says; `UPDATE` (D-320, D-328) keeps them.
 * **files**: to be written when the card opens.
 * **steps**: to be written when the card opens.
-* **accept**: to be written when the card opens: the same answers as `convert --to json | jq` on random documents.
+* **accept**: check an off build on a machine with libjq installed and one without it. Check that an on build fails configuration without a compatible libjq and runs with one. Compare against `convert --to json | jq` on random documents.
 * **stop if**: `libjq` cannot be held to a limit of time and memory.
 * **docs**: `docs/Tools.md`.
 * **notes**: empty.
