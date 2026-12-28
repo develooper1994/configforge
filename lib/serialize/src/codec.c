@@ -426,9 +426,9 @@ const cf_doc_sink* cfi_depth_guard_sink(cfi_depth_guard* g, const cf_doc_sink* o
                                 ? (most + 2u)
                                 : (size_t)CF_DEPTH_CEILING;
     }
-    g->to             = out;
-    g->most           = most;
-    g->depth          = 0u;
+    g->to    = out;
+    g->most  = most;
+    g->depth = 0u;
     return &g->sink;
 }
 
@@ -464,7 +464,7 @@ static cf_bool guard_sink(cfi_depth_guard* g, const cf_doc_sink* out, const char
             ? out->max_depth
             : 0u;
 
-    if ((most > (size_t)CF_MAX_DEPTH) && (most > (size_t)CF_DEPTH_CEILING)) {
+    if (most > (size_t)CF_DEPTH_CEILING) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, name,
                            "%s: %zu levels are asked for, and the most is %d",
                            (name != NULL) ? name : "", most, (int)CF_DEPTH_CEILING);
