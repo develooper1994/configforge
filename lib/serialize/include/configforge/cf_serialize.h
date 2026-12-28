@@ -521,9 +521,10 @@ void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra);
    encoder has just made into that room, aligned for any object, which lasts as
    long as the state does. Writers that keep nothing by level (INI, CSV) keep
    their own limits. */
-CF_API cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n);
-CF_API cf_bool cfi_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n,
-                                  size_t depth);
+CF_NODISCARD CF_API cf_bool cfi_encoder_room(const cf_codec* c, size_t depth,
+                                             size_t* n);
+CF_NODISCARD CF_API cf_bool cfi_encoder_deepen(const cf_codec* c, void* state,
+                                               void* room, size_t n, size_t depth);
 #endif
 
 /* Compiled-in codecs only. NULL when the format exists but this build

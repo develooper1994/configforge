@@ -28,7 +28,8 @@ CF_INLINE cf_bool cfi_doc_sink_has_work(const cf_doc_sink* out) {
 CF_INLINE size_t cfi_doc_sink_depth(const cf_doc_sink* out) {
     size_t most = (size_t)CF_MAX_DEPTH;
 
-    if ((out->size >= (offsetof(cf_doc_sink, max_depth) + sizeof(out->max_depth))) &&
+    if ((out != NULL) &&
+        (out->size >= (offsetof(cf_doc_sink, max_depth) + sizeof(out->max_depth))) &&
         (out->max_depth > most) && cfi_doc_sink_has_work(out)) {
         most = (out->max_depth < (size_t)CF_DEPTH_CEILING) ? out->max_depth
                                                            : (size_t)CF_DEPTH_CEILING;

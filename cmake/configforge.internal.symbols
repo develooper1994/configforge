@@ -184,6 +184,8 @@ cfi_dom_textual
 cfi_edit_config
 cfi_edit_refuse
 cfi_emit_keyspace
+cfi_encoder_deepen
+cfi_encoder_room
 cfi_env_next
 cfi_feed_close
 cfi_feed_open

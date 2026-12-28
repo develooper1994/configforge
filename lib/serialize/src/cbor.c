@@ -1014,7 +1014,8 @@ static void cbor_lazy_scan(cbor_scan* s, const cf_blob* in, size_t at, cf_error*
     s->v.p    = s->v.base + at;
     s->name   = (in->name != NULL) ? in->name : "<cbor>";
     cfi_place_none(&s->place);
-    s->err = err;
+    s->err  = err;
+    s->most = CF_MAX_DEPTH; /* an index keeps the build's levels */
 }
 
 /* Past a string's bytes. */
