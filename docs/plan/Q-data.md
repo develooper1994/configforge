@@ -6,7 +6,7 @@ no language of our own. The study is
 [parallel-formats.md](../research/parallel-formats.md); the five cards chosen
 from them are built, and this page is what came after. The cards before it
 (Q-1 to Q-7), Q-8 (`UPDATE`), Q-9 (many files), Q-10 (JSON Lines), Q-11 (`--jobs`) and
-Q-12 (a script for DuckDB), are in
+Q-12 (a script for DuckDB), Q-13 (`UPDATE` of a table) and Q-15 (texts) are in
 [Done.md](Done.md).
 
 No card is open here; one is parked.
