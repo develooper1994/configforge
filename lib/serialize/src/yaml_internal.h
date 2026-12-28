@@ -16,7 +16,10 @@
    it for a longer line. `*read` is how far the document is read when an alias is
    met. */
 cf_bool cfi_yaml_parse_window(cfi_window* w, const char* file, const cf_yp_events* ev,
-                              size_t* read, cf_error* err);
+                              size_t most, size_t* read, cf_error* err);
+/* cf_yaml_parse of a document of up to `most` levels (D-331). */
+cf_bool cfi_yaml_parse_within(const cf_blob* in, const char* file,
+                              const cf_yp_events* ev, size_t most, cf_error* err);
 #endif
 
 #if CF_WITH_YAML && CF_WITH_EMIT

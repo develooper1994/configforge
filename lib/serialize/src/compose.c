@@ -163,7 +163,11 @@ static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
            to its scalar, never to the lower sink with the filter's context. */
         frame.up.number = NULL;
     }
-    top.size        = sizeof top;
+    top.size = sizeof top;
+    top.max_depth =
+        (down->size >= offsetof(cf_doc_sink, max_depth) + sizeof down->max_depth)
+            ? down->max_depth
+            : 0u;
     top.ctx         = &frame;
     top.begin_table = compose_table;
     top.begin_array = compose_array;

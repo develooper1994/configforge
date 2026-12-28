@@ -116,6 +116,22 @@ typedef struct xml_level {
     unsigned is;
 } xml_level;
 
+/* A place or a count of the document, of which each level has four. */
+#if XML_APART
+typedef cf_u32 xml_far;
+#else
+typedef size_t xml_far;
+#endif
+
+/* An element on the way: its name, its last child's, and their notes. */
+typedef struct xml_ahead {
+    xml_far prev;      /* the last child's name in the document */
+    xml_far nprev;     /* 0 without one */
+    xml_far prev_note; /* the note of the run the last child is of */
+    xml_far note;      /* its own, XML_NO_NOTE without one */
+    cf_bool member;    /* one of a run whose first has the note */
+} xml_ahead;
+
 typedef struct xml_scan {
     cfi_cur c;
     cf_u32  depth; /* elements open; 0 outside the root */
@@ -161,11 +177,12 @@ typedef struct xml_scan {
     cf_u32   wait_n;
     cfi_spot wait_spot;
 
-#if XML_APART
-    xml_level* level; /* CF_MAX_DEPTH + 1 of them */
-#else
-    xml_level level[CF_MAX_DEPTH + 1];
+    xml_level* level; /* most + 1 of them */
+#if !XML_APART
+    xml_level own[CF_MAX_DEPTH + 1];
 #endif
+    xml_ahead* up;   /* xml_look's room, or NULL for its own */
+    cf_u32     most; /* the levels it allows, the document the first */
 } xml_scan;
 
 /* ================================================================== *
@@ -697,22 +714,6 @@ CF_INLINE cf_bool xml_remember(xml_scan* s, cf_u32 at, size_t n, cf_bool attr,
  * The look ahead
  * ================================================================== */
 
-/* A place or a count of the document, of which each level has four. */
-#if XML_APART
-typedef cf_u32 xml_far;
-#else
-typedef size_t xml_far;
-#endif
-
-/* An element on the way: its name, its last child's, and their notes. */
-typedef struct xml_ahead {
-    xml_far prev;      /* the last child's name in the document */
-    xml_far nprev;     /* 0 without one */
-    xml_far prev_note; /* the note of the run the last child is of */
-    xml_far note;      /* its own, XML_NO_NOTE without one */
-    cf_bool member;    /* one of a run whose first has the note */
-} xml_ahead;
-
 #define XML_NO_NOTE 0xFFFFFFFFu
 
 /* Past the rest of a tag. Whether it has attributes and whether it is empty; NULL
@@ -804,7 +805,8 @@ static xml_far xml_note_new(xml_scan* s, cf_bool* full) {
 /* Makes the notes from the element whose name ends at p. What is wrong in the
    document ends the look, and is found when it is read. */
 static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
-    xml_ahead         up[CF_MAX_DEPTH + 1];
+    xml_ahead         own[CF_MAX_DEPTH + 1];
+    xml_ahead* const  up    = (s->up != NULL) ? s->up : own;
     const char* const base  = s->c.base;
     const char* const end   = s->c.end;
     const char*       p     = &name[n];
@@ -873,7 +875,7 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
             up[d].prev_note = note;
         }
         if (!empty) {
-            if (d >= (size_t)CF_MAX_DEPTH) {
+            if (d >= (size_t)s->most) {
                 break;
             }
             ++d;
@@ -1786,7 +1788,7 @@ static cf_bool xml_open(xml_scan* s) {
     if (!xml_take_name(s, "a < that begins no tag", CF_FALSE, &at, &n)) {
         return CF_FALSE;
     }
-    if (s->depth >= (cf_u32)CF_MAX_DEPTH) {
+    if (s->depth >= s->most) {
         return xml_fail_name(s, &w, CF_REASON_DEPTH, "nesting is too deep", at, n);
     }
     if (s->depth > 0u) {
@@ -2241,6 +2243,24 @@ static cf_bool xml_start(xml_scan* s, const cf_blob* in, const cf_doc_sink* out,
     return CF_TRUE;
 }
 
+/* The room for the levels past the build's that the sink asks for (D-331). */
+static cf_bool xml_raise(xml_scan* s) {
+    const cf_doc_sink* const out  = s->c.out;
+    const size_t             most = cfi_doc_sink_depth(out);
+
+    if (most > (size_t)CF_MAX_DEPTH) {
+        s->level =
+            (xml_level*)cfi_doc_sink_room(out, NULL, 0u, most + 1u, sizeof *s->level);
+        s->up = (xml_ahead*)cfi_doc_sink_room(out, NULL, 0u, most + 1u, sizeof *s->up);
+        if ((s->level == NULL) || (s->up == NULL)) {
+            return cfi_cur_fail(&s->c, CF_REASON_STORAGE,
+                                "no work storage for the levels asked for");
+        }
+        s->most = (cf_u32)most;
+    }
+    return CF_TRUE;
+}
+
 static cf_bool xml_read(xml_scan* s) {
     cf_bool rooted = CF_FALSE;
 
@@ -2310,7 +2330,11 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
 
 #if XML_APART
     s.level = level;
+#else
+    s.level = s.own;
 #endif
+    s.up        = NULL;
+    s.most      = (cf_u32)CF_MAX_DEPTH;
     s.depth     = 0u;
     s.opened    = 0u;
     s.names     = names;
@@ -2339,7 +2363,8 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     s.at.at     = NULL;
     s.at.line   = 1u;
     s.at.col    = 1u;
-    return (xml_start(&s, in, out, err) && xml_read(&s)) ? CF_TRUE : CF_FALSE;
+    return (xml_start(&s, in, out, err) && xml_raise(&s) && xml_read(&s)) ? CF_TRUE
+                                                                          : CF_FALSE;
 }
 
 #if XML_APART

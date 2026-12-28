@@ -46,6 +46,7 @@
  */
 
 #include "codecs_internal.h"
+#include "doc_sink_internal.h"
 #include "window_internal.h"
 #include "yaml_internal.h"
 #include "configforge/cf_serialize.h"
@@ -151,7 +152,9 @@ typedef struct yaml_scan {
     const char*        file;
     const cf_doc_sink* out;
     cf_error*          err;
-    yaml_level         level[CF_MAX_DEPTH];
+    yaml_level*        level; /* own_level, or the sink's: most of them */
+    yaml_level         own_level[CF_MAX_DEPTH];
+    int                most;  /* the levels it allows, the document the first */
     int                depth; /* -1 before the top-level mapping */
     char*              key;   /* key_inl, or a block the sink lent (D-176) */
     size_t             kcap;
@@ -178,7 +181,8 @@ typedef struct yaml_scan {
     cf_u32*       buckets;
     size_t        nbuckets;
     cf_u32        seed; /* what every hash of an anchor name starts from */
-    int           open[CF_MAX_DEPTH + 1]; /* anchors whose node is open */
+    int*          open; /* anchors whose node is open: own_open, or the sink's */
+    int           own_open[CF_MAX_DEPTH + 1];
     int           nopen;
     unsigned long read;
     unsigned long replayed;
@@ -313,7 +317,7 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
             "an anchor needs reader workspace, which this sink does not "
             "lend (cf_doc_sink.reserve_work)");
     }
-    if (s->nopen > CF_MAX_DEPTH) {
+    if (s->nopen > s->most) {
         return yaml_fail_at(s, line, col, CF_REASON_DEPTH, "nesting is too deep");
     }
     /* A name anchored again takes over its entry: an alias means the
@@ -467,7 +471,7 @@ static cf_bool yaml_open(yaml_scan* s, const yaml_ev* e) {
         if (!yaml_name(s, e, &name, &n)) {
             return CF_FALSE;
         }
-        if ((s->depth + 1) >= CF_MAX_DEPTH) {
+        if ((s->depth + 1) >= s->most) {
             return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_DEPTH,
                                  "nesting is too deep");
         }
@@ -888,6 +892,9 @@ static void yaml_scan_init(yaml_scan* s, const cf_blob* in, const cf_doc_sink* o
     s->out     = out;
     s->err     = err;
     s->depth   = -1;
+    s->level   = s->own_level;
+    s->open    = s->own_open;
+    s->most    = CF_MAX_DEPTH;
     s->key     = s->key_inl;
     s->kcap    = sizeof s->key_inl;
     s->klimit  = cf_sink_key_limit(out);
@@ -1512,13 +1519,34 @@ static void yaml_b_events(cf_yp_events* ev, yaml_scan* s) {
     ev->pair       = yaml_b_pair;
 }
 
+/* The room for the levels past the build's that the sink asks for (D-331): the
+   built-in parser's alone. */
+static cf_bool yaml_raise(yaml_scan* s) {
+    const size_t most = cfi_doc_sink_depth(s->out);
+
+    if (most > (size_t)CF_MAX_DEPTH) {
+        s->level =
+            (yaml_level*)cfi_doc_sink_room(s->out, NULL, 0u, most, sizeof *s->level);
+        s->open = (int*)cfi_doc_sink_room(s->out, NULL, 0u, most + 1u, sizeof *s->open);
+        if ((s->level == NULL) || (s->open == NULL)) {
+            return yaml_fail_at(s, 0u, 0u, CF_REASON_STORAGE,
+                                "no work storage for the levels asked for");
+        }
+        s->most = (int)most;
+    }
+    return CF_TRUE;
+}
+
 static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
     yaml_scan    s;
     cf_yp_events ev;
 
     yaml_scan_init(&s, in, out, err);
     yaml_b_events(&ev, &s);
-    return cf_yaml_parse(in, s.file, &ev, err);
+    return (yaml_raise(&s) &&
+            cfi_yaml_parse_within(in, s.file, &ev, (size_t)s.most, err))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 #if CF_WITH_STREAM
@@ -1538,7 +1566,10 @@ static cf_bool yaml_decode_stream(const cf_codec* self, cf_feed* in,
     cf_blob_mem(&none, "", 0u, (in->name != NULL) ? in->name : "<feed>");
     yaml_scan_init(&s, &none, out, err);
     yaml_b_events(&ev, &s);
-    return cfi_yaml_parse_window(&w, s.file, &ev, &s.size, err);
+    return (yaml_raise(&s) &&
+            cfi_yaml_parse_window(&w, s.file, &ev, (size_t)s.most, &s.size, err))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 #define YAML_STREAM yaml_decode_stream
 #endif

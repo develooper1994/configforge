@@ -59,7 +59,7 @@ typedef struct bp_scan {
     size_t    bytes; /* of the strings that were reached */
     size_t    bytes_max;
     int       depth; /* of `level`, -1 before the top */
-    bp_level* level; /* CF_MAX_DEPTH of them, the sink's */
+    bp_level* level; /* b.most of them, the sink's */
 } bp_scan;
 
 /* A big-endian number of `n` bytes, 1 to 8, at `off`: they are there. */
@@ -253,7 +253,7 @@ static cf_bool bp_begin(bp_scan* s, size_t start, unsigned marker, const char* n
     cf_bool            opened;
     int                i;
 
-    if ((s->depth + 1) >= CF_MAX_DEPTH) {
+    if ((s->depth + 1) >= s->b.most) {
         return cfi_bin_deep(&s->b, start);
     }
     if (!bp_count(s, start, marker, &n) ||

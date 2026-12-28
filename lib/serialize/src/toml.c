@@ -156,6 +156,7 @@ typedef struct toml_scan {
     const char**         last_append;   /* by depth, only in the ordered second pass */
     const char*          section_close; /* source end of the last replayed section */
     int                  depth;         /* nesting inside one value */
+    int                  most;          /* and what it may reach (D-331) */
     toml_open            open[TOML_MAX_DEPTH]; /* the header path currently open */
     int                  nopen;
     char*                names; /* names_buf, or a block the sink lent (D-176) */
@@ -2029,7 +2030,7 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
     cf_u32  count = 0;
     cf_bool run   = CF_FALSE; /* whether toml_numbers is to be asked */
 
-    if (++s->depth > TOML_MAX_DEPTH) {
+    if (++s->depth > s->most) {
         return toml_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
     if (!toml_emit_begin(s, name, nlen, CF_TRUE, s->t.p)) {
@@ -2107,7 +2108,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
     cf_u32  body  = s->body;
     cf_u32  many  = s->many;
 
-    if (++s->depth > TOML_MAX_DEPTH) {
+    if (++s->depth > s->most) {
         return toml_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
     if (!toml_emit_begin(s, name, nlen, CF_FALSE, s->t.p)) {
@@ -3087,6 +3088,7 @@ static cf_bool toml_document(toml_scan* s, const cf_doc_sink* out, cf_error* err
     s->ncap         = sizeof s->names_buf;
     s->klimit       = cf_sink_key_limit(out);
     s->numbers      = cfi_sink_numbers(out);
+    s->most         = (int)cfi_doc_sink_depth(out);
     if (s->klimit > (size_t)65535u) {
         s->klimit = 65535u;
     }

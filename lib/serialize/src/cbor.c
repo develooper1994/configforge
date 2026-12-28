@@ -57,6 +57,7 @@ typedef struct cbor_scan {
     const cf_doc_sink* out;
     cf_error*          err;
     int                depth;
+    int                most; /* the levels it allows, the document the first */
     cf_bool            writeback;
     unsigned char*     wbase;   /* in situ: the caller's writable `base`, else NULL */
     cfi_gather         keep[2]; /* a stream's texts and keys, by CBOR_VALUE */
@@ -548,10 +549,10 @@ static void cbor_recount(cbor_scan* s, const cbor_head* h, size_t body) {
 /* A map or an array's entry: one level deeper, as the flattener and every
    other reader count them. */
 static cf_bool cbor_enter(cbor_scan* s, size_t start) {
-    if (++s->depth > CF_MAX_DEPTH) {
+    if (++s->depth > s->most) {
         (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                            "%s, byte %zu: nests deeper than %d levels", s->name, start,
-                           (int)CF_MAX_DEPTH);
+                           s->most);
         cf_error_place_at(s->err, CF_REASON_DEPTH, 0, 0, start);
         return CF_FALSE;
     }
@@ -931,6 +932,7 @@ static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
     s.out       = out;
     s.err       = err;
     s.depth     = 0;
+    s.most      = (int)cfi_doc_sink_depth(out);
     s.writeback = writeback;
     s.wbase     = wbase;
 #ifdef CF_CBOR_PROJECTION_PILOT
@@ -972,6 +974,7 @@ static cf_bool cbor_decode_stream(const cf_codec* self, cf_feed* in,
     s.name   = (in->name != NULL) ? in->name : "<feed>";
     s.out    = out;
     s.err    = err;
+    s.most   = (int)cfi_doc_sink_depth(out);
     s.v.w    = &w;
     return cbor_document(&s);
 }

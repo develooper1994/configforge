@@ -214,7 +214,7 @@ CF_INLINE cf_bool mp_near(mp_scan* s, size_t* at, cf_value* v) {
 static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen);
 
 static cf_bool mp_enter(mp_scan* s, size_t start) {
-    return (++s->depth > CF_MAX_DEPTH) ? cfi_bin_deep(&s->b, start) : CF_TRUE;
+    return (++s->depth > s->b.most) ? cfi_bin_deep(&s->b, start) : CF_TRUE;
 }
 
 static cf_bool mp_close(mp_scan* s) {

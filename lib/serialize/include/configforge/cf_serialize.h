@@ -189,6 +189,15 @@ CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
    above a filter, whose callbacks may not know it. (2.5, D-149) */
 #define CF_SINK_TEXT_LENT 0x100u
 
+/* The most levels of tables and arrays a program can ask for while it runs
+   (cf_doc_sink.max_depth and what passes a number to it): the largest a build
+   may have. A build with CF_FIXED_LIMITS does not raise its depth. (2.15) */
+#if CF_FIXED_LIMITS
+#define CF_DEPTH_CEILING CF_MAX_DEPTH
+#else
+#define CF_DEPTH_CEILING 1024
+#endif
+
 /* Zero-initialize a reader's sink before filling its callbacks and
    `size`. A later member is called only when `size` reaches past it.
    Encoders fill only the 1.0 prefix: an older caller may have supplied
@@ -249,10 +258,15 @@ typedef struct cf_doc_sink {
 
     /* The most levels of tables and arrays the document may have, itself the
        first, as cf_builder_document_limits counts them. 0, the zeroed default,
-       is the build's CF_MAX_DEPTH, and a larger number does not raise it: the
-       readers' own room is made for that many. cf_codec_decode, _insitu and
-       _stream refuse a deeper document with CF_REASON_DEPTH; the sink sees no
-       event of the level that is too many. (2.15, D-330) */
+       is the build's CF_MAX_DEPTH. Fewer are held whatever the format. More,
+       up to CF_DEPTH_CEILING, raises the depth for the readers that
+       docs/Limits.md names; the sink then lends reserve_work, where a reader
+       keeps what it keeps by level, and it takes stack as deep as the
+       document goes. cf_codec_decode, _insitu and _stream refuse a deeper
+       document with CF_REASON_DEPTH; the sink sees no event of the level that
+       is too many. They refuse with the same reason, before reading, a number
+       past CF_DEPTH_CEILING and one past CF_MAX_DEPTH from a sink with no
+       reserve_work. (2.15, D-331) */
     size_t max_depth;
 } cf_doc_sink;
 

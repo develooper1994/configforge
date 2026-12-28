@@ -81,6 +81,7 @@ typedef struct js_scan {
     size_t             klimit;  /* the longest a name may be (cf_sink_key_limit) */
     unsigned           numbers; /* CF_NUMBERS_* the sink asked for */
     int                depth;
+    int                most; /* the levels it allows, the document the first */
     cf_bool            json5;
     cf_bool     near16;  /* a name of 15 bytes or less may be taken where it lies */
     const char* counted; /* behind the last member with a whole number */
@@ -1029,7 +1030,7 @@ static JS_ALIGNED cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
     cf_bool first = CF_TRUE;
     int     got;
 
-    if (++s->depth > JS_MAX_DEPTH) {
+    if (++s->depth > s->most) {
         return js_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
     if (!s->out->begin_table(s->out->ctx, name, nlen)) {
@@ -1142,7 +1143,7 @@ static JS_ALIGNED cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
     cf_bool first = CF_TRUE;
     int     got;
 
-    if (++s->depth > JS_MAX_DEPTH) {
+    if (++s->depth > s->most) {
         return js_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
     if (!s->out->begin_array(s->out->ctx, name, nlen)) {
@@ -1524,6 +1525,7 @@ static void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool 
     s->out     = out;
     s->err     = err;
     s->depth   = 0;
+    s->most    = (int)cfi_doc_sink_depth(out);
     s->json5   = json5;
     s->kbuf    = s->scratch;
     s->kcap    = sizeof s->scratch;

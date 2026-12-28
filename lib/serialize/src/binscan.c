@@ -3,6 +3,7 @@
  */
 
 #include "binscan_internal.h"
+#include "doc_sink_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_numeric.h"
@@ -30,6 +31,7 @@ void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
     s->format = format;
     s->out    = out;
     s->err    = err;
+    s->most   = CF_MAX_DEPTH;
 }
 
 #if CF_WITH_STREAM
@@ -48,6 +50,7 @@ cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* 
     s->format = format;
     s->out    = out;
     s->err    = err;
+    s->most   = CF_MAX_DEPTH;
     return CF_TRUE;
 }
 #endif
@@ -73,7 +76,7 @@ cf_bool cfi_bin_over(cfi_bin* s, size_t start, cf_u64 n, const char* of, size_t 
 cf_bool cfi_bin_deep(cfi_bin* s, size_t start) {
     (void)cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                        "%s, byte %zu: nests deeper than %d levels", s->name, start,
-                       (int)CF_MAX_DEPTH);
+                       s->most);
     cf_error_place_at(s->err, CF_REASON_DEPTH, 0, 0, start);
     return CF_FALSE;
 }
@@ -287,6 +290,26 @@ void* cfi_bin_work(const cfi_bin* s, size_t n) {
 }
 #endif
 
+void cfi_bin_raise(cfi_bin* s) {
+    s->most = (int)cfi_doc_sink_depth(s->out);
+}
+
+#if CF_WITH_SMILE || CF_WITH_BENCODE
+void* cfi_bin_room(cfi_bin* s, void* fixed, size_t each) {
+    void* room;
+
+    cfi_bin_raise(s);
+    room =
+        cfi_doc_sink_room(s->out, fixed, (size_t)CF_MAX_DEPTH, (size_t)s->most, each);
+    if (room == NULL) {
+        (void)cfi_bin_fail(s, 0u, CF_REASON_STORAGE,
+                           "the document needs work storage of its sink, which lends "
+                           "none");
+    }
+    return room;
+}
+#endif
+
 #if CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO || CF_WITH_THRIFT
 cf_bool cfi_bin_share(cfi_bin* s, size_t start, size_t n) {
     const size_t floor = (size_t)1 << 20;
@@ -303,7 +326,10 @@ cf_bool cfi_bin_share(cfi_bin* s, size_t start, size_t n) {
 
 #if CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_ION || CF_WITH_PLIST
 void* cfi_bin_levels(cfi_bin* s, size_t each) {
-    void* room = cfi_bin_work(s, (size_t)CF_MAX_DEPTH * each);
+    void* room;
+
+    cfi_bin_raise(s);
+    room = cfi_bin_work(s, (size_t)s->most * each);
 
     if (room == NULL) {
         (void)cfi_bin_fail(s, 0u, CF_REASON_STORAGE,

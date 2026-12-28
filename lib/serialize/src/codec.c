@@ -317,12 +317,14 @@ cf_bool cfi_codec_decode_raw(const cf_codec* c, const cf_blob* in,
 }
 
 /* ------------------------------------------------------------------ *
- * A limit of depth below the build's (D-330)
+ * A limit of depth a program says (D-330, D-331)
  *
  * The room of the readers and the writers is made for CF_MAX_DEPTH levels.
- * Where fewer are wanted, one sink stands in front of another: the events
- * pass through and the levels are counted, so that no format has to know.
- * A reader is held by it (cf_codec_decode) and a writer (cf_dom_write_within).
+ * Where a number is said, one sink stands in front of another: the events
+ * pass through and the levels are counted, so that no format has to know how
+ * many are allowed. A number past the build's is also passed on, and the
+ * readers that can, take room for it. A reader is held by it (cf_codec_decode)
+ * and a writer (cf_dom_write_within).
  * ------------------------------------------------------------------ */
 
 static cf_bool guard_opens(cfi_depth_guard* g) {
@@ -384,7 +386,7 @@ static cf_bool guard_number(void* ctx, const char* name, size_t n, const cf_valu
 const cf_doc_sink* cfi_depth_guard_sink(cfi_depth_guard* g, const cf_doc_sink* out,
                                         size_t most) {
     g->over = CF_FALSE;
-    if ((out == NULL) || (most == 0u) || (most >= (size_t)CF_MAX_DEPTH)) {
+    if ((out == NULL) || (most == 0u)) {
         return out;
     }
     (void)memset(&g->sink, 0, sizeof g->sink);
@@ -405,7 +407,7 @@ const cf_doc_sink* cfi_depth_guard_sink(cfi_depth_guard* g, const cf_doc_sink* o
     if (g->sink.number != NULL) {
         g->sink.number = guard_number;
     }
-    g->sink.max_depth = 0u;
+    g->sink.max_depth = (most > (size_t)CF_MAX_DEPTH) ? most : 0u;
     g->to             = out;
     g->most           = most;
     g->depth          = 0u;
@@ -434,15 +436,33 @@ cf_bool cfi_depth_guard_said(const cfi_depth_guard* g, cf_bool ok, const char* n
     return ok;
 }
 
-/* The sink to read into: `out`, held to the levels it asks for. */
-static const cf_doc_sink* guard_sink(cfi_depth_guard* g, const cf_doc_sink* out) {
-    const cf_bool asks =
+/* The sink to read into: `out`, held to the levels it asks for; NULL, with the
+   error, when they cannot be given (D-331). `out` itself may be NULL. */
+static cf_bool guard_sink(cfi_depth_guard* g, const cf_doc_sink* out, const char* name,
+                          cf_error* err, const cf_doc_sink** to) {
+    const size_t most =
         ((out != NULL) &&
          (out->size >= (offsetof(cf_doc_sink, max_depth) + sizeof out->max_depth)))
-            ? CF_TRUE
-            : CF_FALSE;
+            ? out->max_depth
+            : 0u;
 
-    return cfi_depth_guard_sink(g, out, (asks != CF_FALSE) ? out->max_depth : 0u);
+    if ((most > (size_t)CF_MAX_DEPTH) && (most > (size_t)CF_DEPTH_CEILING)) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, name,
+                           "%s: %zu levels are asked for, and the most is %d",
+                           (name != NULL) ? name : "", most, (int)CF_DEPTH_CEILING);
+        cf_error_place_at(err, CF_REASON_DEPTH, 0, 0, (size_t)-1);
+        return CF_FALSE;
+    }
+    if ((most > (size_t)CF_MAX_DEPTH) && !cfi_doc_sink_has_work(out)) {
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+                           "%s: more than %d levels need a sink that lends "
+                           "reserve_work",
+                           (name != NULL) ? name : "", (int)CF_MAX_DEPTH);
+        cf_error_place_at(err, CF_REASON_DEPTH, 0, 0, (size_t)-1);
+        return CF_FALSE;
+    }
+    *to = cfi_depth_guard_sink(g, out, most);
+    return CF_TRUE;
 }
 
 cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out,
@@ -458,7 +478,9 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
         !cf_encoding_check(in->name, in->p, in->n, err)) {
         return CF_FALSE;
     }
-    to = guard_sink(&g, out);
+    if (!guard_sink(&g, out, (in != NULL) ? in->name : NULL, err, &to)) {
+        return CF_FALSE;
+    }
     return cfi_depth_guard_said(&g, cfi_codec_decode_raw(c, in, to, err),
                                 (in != NULL) ? in->name : NULL, err);
 }
@@ -476,14 +498,18 @@ cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const cha
             if (!cf_encoding_check(name, buf, n, err)) {
                 return CF_FALSE;
             }
-            to = guard_sink(&g, out);
+            if (!guard_sink(&g, out, name, err, &to)) {
+                return CF_FALSE;
+            }
             return cfi_depth_guard_said(
                 &g, cfi_json_decode_insitu(buf, n, name, to, err), name, err);
         }
 #endif
 #if CF_WITH_CBOR
         if (c == &cf_codec_cbor) {
-            to = guard_sink(&g, out);
+            if (!guard_sink(&g, out, name, err, &to)) {
+                return CF_FALSE;
+            }
             return cfi_depth_guard_said(
                 &g, cfi_cbor_decode_insitu(buf, n, name, to, err), name, err);
         }
@@ -543,9 +569,12 @@ cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink
     name = (in->name != NULL) ? in->name : "<feed>";
     if ((c != NULL) && (c->size >= CODEC_SIZE_1_0) &&
         ((c->caps & CF_CODEC_READ) != 0u) && codec_has_stream(c)) {
-        cfi_depth_guard          g;
-        const cf_doc_sink* const to = guard_sink(&g, out);
+        cfi_depth_guard    g;
+        const cf_doc_sink* to;
 
+        if (!guard_sink(&g, out, name, err, &to)) {
+            return CF_FALSE;
+        }
         return cfi_depth_guard_said(&g, c->decode_stream(c, in, to, err), name, err);
     }
     if (!cf_codec_can_read(c)) {
