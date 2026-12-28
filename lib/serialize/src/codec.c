@@ -418,7 +418,14 @@ const cf_doc_sink* cfi_depth_guard_sink(cfi_depth_guard* g, const cf_doc_sink* o
     if (g->sink.number != NULL) {
         g->sink.number = guard_number;
     }
-    g->sink.max_depth = (most > (size_t)CF_MAX_DEPTH) ? most : 0u;
+    /* Past the build's number the reader takes room for two more than is asked,
+       so that the count here is what refuses, in the same words as below it. */
+    g->sink.max_depth = 0u;
+    if (most > (size_t)CF_MAX_DEPTH) {
+        g->sink.max_depth = (most < ((size_t)CF_DEPTH_CEILING - 2u))
+                                ? (most + 2u)
+                                : (size_t)CF_DEPTH_CEILING;
+    }
     g->to             = out;
     g->most           = most;
     g->depth          = 0u;
@@ -927,7 +934,9 @@ cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
 #if CF_WITH_EMIT
     const deeper* const d = deeper_of(c);
 
-    if ((d != NULL) && (depth <= (size_t)CF_DEPTH_CEILING)) {
+    /* An encoder that cannot be deepened keeps the levels it was built with. */
+    if ((d != NULL) && (depth <= (size_t)CF_DEPTH_CEILING) &&
+        ((depth <= (size_t)CF_MAX_DEPTH) || (d->deepen != NULL))) {
         *n =
             ((depth > (size_t)CF_MAX_DEPTH) && (d->room != NULL)) ? d->room(depth) : 0u;
         return CF_TRUE;

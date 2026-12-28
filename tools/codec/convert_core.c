@@ -941,8 +941,9 @@ static void cv_emit(cv_out* o, cv_node* n) {
 
 /* The tree into the target's encoder, which writes into `out`. False
    when the encoder or the walk failed. */
-static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink* out,
-                      cv_result* res, unsigned encode_flags) {
+static cf_bool cv_run(const cv_tree* t, const cf_codec* c, cv_node* root,
+                      cv_check* check, cf_sink* out, cv_result* res,
+                      unsigned encode_flags) {
     cf_doc_sink sink;
     cv_out      o;
     /* The encoder's state, as cf_emit holds it, aligned through the
@@ -957,6 +958,18 @@ static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink
     memset(&o, 0, sizeof o);
     if (!c->encoder(out, state.b, &sink)) {
         return CF_FALSE;
+    }
+    if (t->write_depth > (size_t)CF_MAX_DEPTH) {
+        size_t bytes = 0u;
+        void*  room  = NULL;
+
+        if (cfi_encoder_room(c, t->write_depth, &bytes)) {
+            room = (bytes != 0u) ? cf_arena_alloc(t->ar, bytes) : NULL;
+            if (((bytes != 0u) && (room == NULL)) ||
+                !cfi_encoder_deepen(c, state.b, room, bytes, t->write_depth)) {
+                return CF_FALSE;
+            }
+        }
     }
     if (encode_flags != 0u) {
         state.head.flags |= encode_flags;
@@ -995,6 +1008,9 @@ static int cv_record(const cf_codec* from, const cf_blob* blob, cv_tree* t,
     sink.reserve_text = cv_rec_text;
     sink.reserve_work = cv_rec_work;
     sink.numbers      = CF_SINK_TEXT_LENT;
+    if (t->read_depth > (size_t)CF_MAX_DEPTH) {
+        sink.max_depth = t->read_depth;
+    }
     if (cf_codec_decode(from, blob, &sink, err)) {
         return 0;
     }
@@ -1277,14 +1293,20 @@ int cv_rows(cv_tree* t, const char* name, const cf_codec* from, const cf_codec* 
 }
 
 /* The three passes. False when the encoder refused the document. */
-static cf_bool cv_find(cv_check* k, cv_node* root, cv_result* res) {
-    const cf_codec* c = k->target;
+static cf_bool cv_find(cv_check* k, const cv_tree* t, cv_result* res) {
+    const cf_codec* c    = k->target;
+    cv_node*        root = t->root;
+    size_t          bytes;
     cf_sink         nothing;
 
     k->known = (c->name != NULL && cf_format_holds(c->name, &k->holds) &&
                 cf_format_limits(c->name, &k->max_path, &k->max_depth))
                    ? CF_TRUE
                    : CF_FALSE;
+    if (k->known && (t->write_depth > (size_t)CF_MAX_DEPTH) &&
+        cfi_encoder_room(c, t->write_depth, &bytes)) {
+        k->max_depth += t->write_depth - (size_t)CF_MAX_DEPTH;
+    }
     if (k->known) {
         /* Some readers limit each name separately from the path. */
         k->max_name = cv_max_name(c->name);
@@ -1297,7 +1319,7 @@ static cf_bool cv_find(cv_check* k, cv_node* root, cv_result* res) {
         }
     }
     cf_sink_init(&nothing, NULL, 0);
-    if (!cv_run(c, root, k, &nothing, res, 0u)) {
+    if (!cv_run(t, c, root, k, &nothing, res, 0u)) {
         return CF_FALSE;
     }
     if (k->known) {
@@ -1308,8 +1330,9 @@ static cf_bool cv_find(cv_check* k, cv_node* root, cv_result* res) {
 
 static cf_bool cv_pass_out(const cv_tree* t, const cf_codec* target, cf_sink* out,
                            unsigned encode_flags) {
-    return cv_is_table(target) ? cv_run_rows(t, target, out, NULL)
-                               : cv_run(target, t->root, NULL, out, NULL, encode_flags);
+    return cv_is_table(target)
+               ? cv_run_rows(t, target, out, NULL)
+               : cv_run(t, target, t->root, NULL, out, NULL, encode_flags);
 }
 
 /* The tree as bytes in the target's format, from the arena. */
@@ -1371,12 +1394,18 @@ cf_bool cv_empty_tree(cv_tree* t, cf_arena* ar, const char* name) {
     return (t->file != NULL) ? CF_TRUE : CF_FALSE;
 }
 
+int cv_read_within(cf_arena* ar, const cf_blob* in, const cf_codec* from, cv_tree* t,
+                   size_t depth, cf_error* err) {
+    memset(t, 0, sizeof *t);
+    t->ar         = ar;
+    t->seed       = cf_text_seed(t);
+    t->read_depth = depth;
+    return cv_read_into(in, from, t, err);
+}
+
 int cv_read(cf_arena* ar, const cf_blob* in, const cf_codec* from, cv_tree* t,
             cf_error* err) {
-    memset(t, 0, sizeof *t);
-    t->ar   = ar;
-    t->seed = cf_text_seed(t);
-    return cv_read_into(in, from, t, err);
+    return cv_read_within(ar, in, from, t, 0u, err);
 }
 
 int cv_read_beside(cv_tree* with, const cf_blob* in, const cf_codec* from, cv_tree* t,
@@ -1419,7 +1448,7 @@ int cv_write(cv_tree* t, const cf_codec* to, cv_result* res, unsigned encode_fla
             t->rows->nlen = sizeof CV_ROWS - 1u;
             k.nomem       = (k.nomem || t->rows->name == NULL) ? CF_TRUE : CF_FALSE;
         }
-        held = k.nomem || cv_find(&k, t->root, res);
+        held = k.nomem || cv_find(&k, t, res);
     }
     res->findings  = k.list;
     res->nfindings = k.n;

@@ -26,11 +26,13 @@ static cf_bool ignore_value_text(void* ctx, const char* key, size_t len) {
 }
 
 /* cf_codec_check for strict JSON, the values' texts checked and not kept. */
-static cf_bool check_strict_json(const cf_blob* blob, cf_arena* ar, cf_error* err) {
+static cf_bool check_strict_json(const cf_blob* blob, cf_arena* ar, size_t depth,
+                                 cf_error* err) {
     const cf_projection_probe discard = {ignore_value_text, NULL};
     cf_doc_sink               sink;
 
     codec_empty_sink(&sink, ar);
+    sink.max_depth = (depth > (size_t)CF_MAX_DEPTH) ? depth : 0u;
     return cfi_json_projection_probe(blob, &sink, err, &discard);
 }
 #endif
@@ -243,9 +245,17 @@ static cf_bool ck_holds(const ck_run* r, const cf_codec* c, const cf_blob* blob,
     }
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
     if (c == r->strict_json) {
-        return check_strict_json(blob, ar, err);
+        return check_strict_json(blob, ar, r->depth, err);
     }
 #endif
+    /* cf_codec_check holds the build's number: a larger one is asked of the reader. */
+    if (r->depth > (size_t)CF_MAX_DEPTH) {
+        cf_doc_sink sink;
+
+        codec_empty_sink(&sink, ar);
+        sink.max_depth = r->depth;
+        return cf_codec_decode(c, blob, &sink, err);
+    }
     return cf_codec_check(c, blob, ar, err);
 }
 

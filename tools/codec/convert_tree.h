@@ -58,6 +58,10 @@ typedef struct cv_tree {
     cv_node*  columns; /* and a table with its records' names */
     cf_bool   over;
     cf_bool   nomem;
+    /* --max-depth and, for the writing, the larger of it and --max-write-depth; 0:
+       the build's. */
+    size_t read_depth;
+    size_t write_depth;
 } cv_tree;
 
 /* A member of the open node, or NULL with `over` or `nomem` set, or for an
@@ -82,6 +86,10 @@ cf_bool cv_adopt(cv_tree* t, cv_node* parent, cv_node* n, cv_node* old);
 void cv_beside(cv_tree* made, const cv_tree* t);
 /* After `made` was filled: `t` has the members the two share. */
 void cv_shared(cv_tree* t, const cv_tree* made);
+
+/* cv_read of a document that may have `depth` levels; 0: the build's. */
+int cv_read_within(cf_arena* ar, const cf_blob* in, const cf_codec* from, cv_tree* t,
+                   size_t depth, cf_error* err);
 
 /* `in` read through `from` into `t`, which is made here: 0, or the exit code
    convert would give with `err` set (cv_convert). */

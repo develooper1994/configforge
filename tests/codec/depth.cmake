@@ -1,8 +1,9 @@
-# `--max-depth <n>` (D-330): a document of more levels is refused with its place, by
-# every command that reads one, and a number past the build's says how to get there.
+# `--max-depth <n>` (D-330, D-331): a document of more levels is refused with its
+# place, by every command that reads one, and a number past the build's is read that
+# deep, up to the ceiling.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>
-#   -DJSON=ON|OFF
+#   -DJSON=ON|OFF  -DFIXED=ON|OFF
 
 if(NOT JSON)
   message(STATUS "skipped: json is not in this build")
@@ -38,7 +39,39 @@ if(EMIT)
   run(1 "the output:3:10: the document nests deeper than 2 levels" format deep.json --max-write-depth 2)
   run(0 "\"c\": 1" format deep.json --max-write-depth 3 --max-depth 4)
 endif()
-run(2 "-DCF_MAX_DEPTH" check deep.json --max-depth 99999)
+run(2 "--max-depth takes 1 to" check deep.json --max-depth 99999)
 run(2 "--max-depth takes" check deep.json --max-depth 0)
 run(2 "" check deep.json --max-depth)
+
+# Past the build's levels, unless the build fixes its limits.
+if(NOT FIXED)
+  foreach(levels 100 1024)
+    math(EXPR inside "${levels} - 1")
+    string(REPEAT "{\"a\":" ${inside} opened)
+    string(REPEAT "}" ${levels} closed)
+    file(WRITE ${WORK}/${levels}.json "${opened}{\"b\":1${closed}\n")
+    run(0 ": ok" check ${levels}.json --max-depth ${levels})
+    run(1 "deeper than ${inside} levels" check ${levels}.json --max-depth ${inside})
+    run(1 "reason: depth" check ${levels}.json)
+    run(0 "a.a.a" dump ${levels}.json --max-depth ${levels})
+    run(0 "a.a.a" textconv ${levels}.json --max-depth ${levels})
+    if(EMIT)
+      run(0 "\"b\": 1" format ${levels}.json --max-depth ${levels})
+      run(1 "deeper than ${inside} levels" format ${levels}.json --max-write-depth
+          ${inside} --max-depth ${levels})
+      set(targets)
+      foreach(format YAML TOML CBOR MSGPACK BSON UBJSON SMILE)
+        # TOML's table paths stop at CF_KEY_MAX bytes, which 1024 levels pass.
+        if(${format} AND NOT (format MATCHES "^TOML$" AND levels EQUAL 1024))
+          string(TOLOWER ${format} name)
+          list(APPEND targets ${name})
+        endif()
+      endforeach()
+      foreach(name ${targets})
+        run(0 "" convert ${levels}.json --to ${name} --out ${levels}.${name} --max-depth ${levels})
+        run(0 "\"b\": " convert ${levels}.${name} --to json --max-depth ${levels})
+      endforeach()
+    endif()
+  endforeach()
+endif()
 file(REMOVE_RECURSE ${WORK})

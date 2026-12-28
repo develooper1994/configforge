@@ -196,9 +196,7 @@ static cf_bool emit_deepen(const cf_keyspace* ks, const cf_codec* codec, void* s
         return CF_TRUE;
     }
     if (!cfi_encoder_room(codec, most, &bytes)) {
-        return cf_error_set(err, CF_E_CAPABILITY, NULL, format,
-                            "the '%s' encoder writes at most %d levels", format,
-                            (int)CF_MAX_DEPTH);
+        return CF_TRUE; /* it keeps its own levels, and refuses what is past them */
     }
     if (bytes != 0u) {
         block = emit_room(ks, room, bytes);
