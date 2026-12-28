@@ -1376,8 +1376,8 @@ tables: the rows are such a list, one table a row, the columns in the
 statement's order. `--name <key>` puts the list under a key; TOML, XML and
 BSON, whose top is a table, need it, and `table`, `csv`, `tsv` and `jsonl` have no
 place for it. What a format cannot hold is exit 2 with nothing printed, never
-a changed value: a NULL in TOML, XML or another format without null (`COALESCE`
-or a `WHERE` says what is meant), a BLOB, two columns of one name, and in XML a
+a changed value: a NULL in TOML, XML or another format without null (a
+`WHERE` leaves it out), a BLOB, two columns of one name, and in XML a
 list of no row or of one, which would not read back as a list.
 
 A document is the table of its nodes, `(path, type, value, present)`, one
@@ -1441,7 +1441,11 @@ one value is set by its path:
 configforge query "UPDATE app SET value = 8081 WHERE path = 'server.port'" --source app.toml --write
 ```
 
-* A value is a number, a string, `TRUE`, `FALSE` or `NULL`. A column of the
+* A value is a number, a string, `TRUE`, `FALSE`, `NULL`, or a text made of the
+  row's own values by the [functions](#the-portable-subset) and `||`:
+  `SET name = replace(name, '-prod', '')`, `SET host = name || '.local'`.
+  Every value of a row is made of what the row was before the change. A column
+  of the
   records keeps its one type; a whole number in a column of reals is a real.
 * One `--source`: a document in a format that `codec set`
   [edits](#editing-a-document), or [a table](#a-table-of-a-database).

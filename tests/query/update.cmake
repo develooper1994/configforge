@@ -66,6 +66,27 @@ if(YAML)
   string(REPLACE "port: 80" "port: -1" app "${app}")
   both(app.yaml "s=app.yaml" "services[0].port: 80 -> -1\n" "${app}"
        "UPDATE s SET value = -1 WHERE path = 'services[0].port'")
+  # Values made of the row's own, in every row another; one that is as it was is
+  # not said.
+  string(REPLACE "name: web " "name: \"WEB\" " app "${app}")
+  string(REPLACE "port: -1" "port: 3" app "${app}")
+  up(1 "services[0].name: \"web\" -> \"WEB\"\nservices[0].port: -1 -> 3\nservices[1].port: 5433 -> 2\n"
+     "^$" "UPDATE s SET name = upper(name), port = length(name)" --source
+     "s=app.yaml#services")
+  up(0 "services[0].name: \"web\" -> \"WEB\"\nservices[0].port: -1 -> 3\n" "^$"
+     "UPDATE s SET name = upper(name), port = length(name) WHERE name LIKE 'w%'"
+     --source "s=app.yaml#services" --write)
+  is(app.yaml "${app}")
+  up(0 "services[1].name: \"82\" -> \"db-5433\"\n" "^$"
+     "UPDATE s SET name = 'db-' || port WHERE port > 100" --source
+     "s=app.yaml#services" --write)
+  string(REPLACE "\"82\"" "\"db-5433\"" app "${app}")
+  is(app.yaml "${app}")
+  up(0 "name: \"it's\" -> \"my it's\"\n" "^$"
+     "UPDATE s SET value = 'my ' || value WHERE path = 'name'" --source s=app.yaml
+     --write)
+  string(REPLACE "\"it's\"" "\"my it's\"" app "${app}")
+  is(app.yaml "${app}")
   # No row is no change.
   up(0 "" "^$" "UPDATE s SET port = 1 WHERE name = 'no'" --source
      "s=app.yaml#services" --write)
@@ -77,6 +98,10 @@ if(YAML)
     "s=app.yaml#services|UPDATE s SET nope = 1|no such column 'nope'"
     "s=app.yaml#services|UPDATE s SET port = 1, PORT = 2|a column is set twice"
     "s=app.yaml#services|UPDATE s SET port = port|a number, a string"
+    "s=app.yaml#services|UPDATE s SET port = upper(name)|is string, and the column 'port' is int"
+    "s=app.yaml#services|UPDATE s SET name = upper(max(name))|an aggregate is not allowed here"
+    "s=app.yaml#services|UPDATE s SET name = upper(nope)|no such column 'nope'"
+    "s=app.yaml#services|UPDATE s SET name = (port = 1)|a number, a string"
     "s=app.yaml#services|UPDATE s SET port = 1 LIMIT 1|outside the portable subset"
     "s=app.yaml#services|UPDATE s SET s.port = 1|names a column alone"
     "s=app.yaml#services|UPDATE s port = 1|where SET is expected"

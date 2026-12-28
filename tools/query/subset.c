@@ -1132,19 +1132,59 @@ static q_set* setting(ps* p, const q_set* before) {
     if (is_word(t, "null") || is_word(t, "true") || is_word(t, "false")) {
         s->word = is_word(t, "null") ? "null" : is_word(t, "true") ? "true" : "false";
         (void)take(p);
-    } else if (t->kind == T_NUMBER || t->kind == T_STRING ||
-               (is_punct(t, "-") && peek(p, 1)->kind == T_NUMBER)) {
-        s->as = primary(p);
     } else {
-        fail_tok(p, t, "where a number, a string, TRUE, FALSE or NULL is expected");
+        q_expr* e = operand(p);
+
+        if (e != NULL && (e->kind == QX_NUMBER || e->kind == QX_STRING)) {
+            s->as = e;
+        } else if (e != NULL && (e->kind == QX_TEXT || e->kind == QX_JOIN)) {
+            s->made = e;
+        } else if (!p->failed) {
+            fail_tok(p, t,
+                     "where a number, a string, TRUE, FALSE, NULL, a function of "
+                     "texts or values joined by || are expected");
+        } else {
+            /* said */
+        }
     }
     return p->failed ? NULL : s;
 }
 
-/* UPDATE <table> SET <column> = <literal>[, ...]. The one item of its plan is the
-   row, which update.c names. */
+/* The value that `s` makes, as the item `at` of the rows. All but length() are
+   texts, and are made one here: replace() of a number that finds nothing gives the
+   number in some versions of SQLite. */
+static q_item* made_item(ps* p, q_set* s, int at) {
+    q_item* it = (q_item*)zalloc(p, sizeof *it);
+
+    if (it == NULL) {
+        return NULL;
+    }
+    s->from  = at;
+    it->name = "made";
+    it->e    = s->made;
+    if (s->made->kind == QX_TEXT && strcmp(s->made->text, "length") != 0) {
+        q_expr* whole = node(p, QX_JOIN, s->made->at);
+        q_expr* none  = node(p, QX_STRING, s->made->at);
+
+        if (whole == NULL || none == NULL) {
+            return NULL;
+        }
+        none->text    = "";
+        whole->args   = s->made;
+        s->made->next = none;
+        it->e         = whole;
+        s->made       = whole;
+    }
+    return it;
+}
+
+/* UPDATE <table> SET <column> = <value>[, ...]. The first item of its plan is the
+   row, which update.c names, and the others are the values that are made. */
 static void update(ps* p, q_plan* plan) {
     q_set** tail = &plan->set;
+    q_set*  s;
+    q_item* last;
+    int     at = 0;
 
     relation(p, plan, 0);
     if (!p->failed && plan->rel[0].locator != NULL) {
@@ -1163,6 +1203,13 @@ static void update(ps* p, q_plan* plan) {
         plan->items->name = "row";
         if (plan->items->e != NULL) {
             plan->items->e->text = "1";
+        }
+    }
+    last = plan->items;
+    for (s = plan->set; s != NULL && last != NULL && !p->failed; s = s->next) {
+        if (s->made != NULL) {
+            last->next = made_item(p, s, ++at);
+            last       = last->next;
         }
     }
 }
@@ -1660,6 +1707,8 @@ int q_bind(cf_arena* ar, q_plan* p, const q_table* tables, size_t ntables,
     (void)bind_expr(&b, p->where, 0, p->nrel, 0);
     for (u = p->set; u != NULL; u = u->next) {
         (void)bind_expr(&b, u->to, 0, p->nrel, 0);
+        /* Bound as an item already; here to have no aggregate. */
+        (void)bind_expr(&b, u->made, 0, p->nrel, 0);
     }
     for (g = p->group; g != NULL; g = g->next) {
         (void)bind_expr(&b, g, 0, p->nrel, 0);

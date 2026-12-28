@@ -6637,7 +6637,7 @@
 - lite_number 512-514
 - change_sql 516-537
 - bound 539-557
-- lite_change 560-615
+- lite_change 560-617
 `tools/query/main.c`
 - struct q_guard 48-52
 - q_authorize 60-80
@@ -6749,14 +6749,14 @@
 - pg_value 1016-1049
 - pg_done 1052-1068
 - sent_type 1071-1075
-- pg_change_rows 1079-1113
-- pg_change 1115-1169
-- pg_forget 1210-1224
-- pg_table 1228-1288
-- pg_col 1290-1299
-- pg_keyed 1302-1349
-- pg_schema 1352-1406
-- q_pg_whole 1408-1443
+- pg_change_rows 1079-1116
+- pg_change 1118-1172
+- pg_forget 1213-1227
+- pg_table 1231-1291
+- pg_col 1293-1302
+- pg_keyed 1305-1352
+- pg_schema 1355-1409
+- q_pg_whole 1411-1446
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36
@@ -6790,8 +6790,8 @@
 - struct q_relation 160-174
 - struct q_item 176-183
 - struct q_sort 185-191
-- struct q_set 194-199
-- struct q_plan 201-212
+- struct q_set 195-202
+- struct q_plan 204-216
 `tools/query/resolve.c`
 - look_up 31-62
 - struct lookup 66-70
@@ -6982,48 +6982,51 @@
 - order_by 1030-1068
 - row_count 1071-1079
 - fetch 1082-1104
-- setting 1107-1142
-- update 1146-1168
-- finished 1171-1184
-- statement 1186-1216
-- q_parse 1218-1236
-- q_bind_locators 1242-1261
-- struct binder 1263-1266
-- names 1269-1276
-- bind_column 1279-1305
-- bind_expr 1310-1332
-- check_grouped 1336-1360
-- find_table 1364-1395
-- reserved_name 1398-1408
-- name_taken 1411-1425
-- two_tables 1429-1432
-- write_names 1436-1470
-- name_relations 1474-1521
-- expand_stars 1524-1570
-- name_items 1574-1594
-- bind_sort 1597-1618
-- q_bind 1620-1689
+- setting 1107-1151
+- made_item 1156-1179
+- update 1183-1215
+- finished 1218-1231
+- statement 1233-1263
+- q_parse 1265-1283
+- q_bind_locators 1289-1308
+- struct binder 1310-1313
+- names 1316-1323
+- bind_column 1326-1352
+- bind_expr 1357-1379
+- check_grouped 1383-1407
+- find_table 1411-1442
+- reserved_name 1445-1455
+- name_taken 1458-1472
+- two_tables 1476-1479
+- write_names 1483-1517
+- name_relations 1521-1568
+- expand_stars 1571-1617
+- name_items 1621-1641
+- bind_sort 1644-1665
+- q_bind 1667-1738
 `tools/query/update.c`
 - q_update_open 17-44
 - q_update_close 46-49
 - q_update_row 51-66
-- struct seen 69-73
-- look 75-105
-- key_of 109-131
-- key_kept 133-148
-- value_of 151-208
-- same 210-231
-- show 233-244
-- target 247-279
-- struct edits 281-287
-- column_type 290-304
-- type_of 306-312
-- types_kept 316-329
-- gather 331-398
-- reads_back 403-445
-- timed_alloc 448-450
-- timed_release 452-455
-- q_update_make 457-517
+- q_row_of 68-70
+- q_set_of 72-102
+- struct seen 105-109
+- look 111-141
+- key_of 145-167
+- key_kept 169-184
+- value_of 187-244
+- same 246-267
+- show 269-280
+- target 283-315
+- struct edits 317-323
+- column_type 326-340
+- type_of 342-348
+- types_kept 352-365
+- gather 367-437
+- reads_back 442-484
+- timed_alloc 487-489
+- timed_release 491-494
+- q_update_make 496-556
 `tools/query/update.h`
 - struct q_update 13-19
 `tools/query/update_db.c`
@@ -7036,14 +7039,15 @@
 - datum_of 144-194
 - same 196-210
 - show 212-251
-- struct found 257-262
-- staged_sql 265-285
-- kept 288-324
-- no_room 326-329
-- find 332-385
-- show_row 388-398
-- blame 402-422
-- q_update_table 424-503
+- struct found 257-263
+- staged_sql 266-286
+- kept 289-325
+- no_room 327-330
+- values_of 333-350
+- find 353-410
+- show_row 413-423
+- blame 427-447
+- q_update_table 449-532
 `tools/query/whole.c`
 - enum w_type 18-25
 - enum w_gap 27-35

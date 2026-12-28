@@ -36,7 +36,7 @@ Tags stay the maintainer's.
 
 Each has the status `parked: not now` or `parked: when asked`, and needs the
 maintainer's own accounts, repository settings, hardware or word: Y-50-m
-(OpenZL), P-21-m (many cores), Q-14-m (C code from a query), G-12-m (the posting), M-37-m (the repository), L-30-m (MISRA C++),
+(OpenZL), P-21-m (many cores), Q-14-m (C code from a query), Q-17-m (jq programs), G-12-m (the posting), M-37-m (the repository), L-30-m (MISRA C++),
 L-17-m, L-19-m, P-15-m, M-19-m, M-23-m, M-25-m, M-29-m, M-30-m, G-9-m, M-38-m
 (the release day of 2.2.0). The SIMD backend as a library of its own and the GPU
 are not cards.

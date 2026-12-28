@@ -258,6 +258,7 @@ typedef struct found {
     q_changes c;
     q_datum*  key; /* c.key, while it is filled */
     q_datum*  was; /* a row's values of c.col after another's */
+    q_datum*  to;  /* and what they are to be, c.to */
     size_t    nkey;
 } found;
 
@@ -328,6 +329,26 @@ static int no_room(char* err, size_t cap) {
     return 2;
 }
 
+/* What the columns of row `k` are to be, into `to`. */
+static int values_of(q_datum* to, const q_update* u, const q_staged* s,
+                     const q_plan* plan, const q_result* r, long k, char* err,
+                     size_t cap) {
+    char         digits[CF_VALUE_TEXT_MAX];
+    const q_set* set;
+    q_set        one;
+    q_expr       as;
+    int          rc = 0;
+
+    for (set = plan->set; set != NULL && rc == 0; set = set->next) {
+        rc = q_set_of(&one, &as, digits, set, r, k, err, cap);
+        if (rc == 0) {
+            rc = datum_of(to, u, &s->d.column[set->to->col], &one, err, cap);
+        }
+        ++to;
+    }
+    return rc;
+}
+
 /* The rows of `r` whose values are not yet what they are to be. */
 static int find(sqlite3* db, q_update* u, const q_staged* s, const q_plan* plan,
                 const q_result* r, found* f, char* err, size_t cap) {
@@ -352,9 +373,10 @@ static int find(sqlite3* db, q_update* u, const q_staged* s, const q_plan* plan,
         return 2;
     }
     for (k = 0; k < r->rows && rc == 0; ++k) {
-        const cf_i64 row     = r->cells[k].i;
+        const cf_i64 row     = q_row_of(r, k);
         q_datum*     key     = &f->key[f->c.rows * f->nkey];
         q_datum*     was     = &f->was[f->c.rows * f->c.cols];
+        q_datum*     to      = &f->to[f->c.rows * f->c.cols];
         cf_bool      changes = CF_FALSE;
 
         if (sqlite3_bind_int64(st, 1, (sqlite3_int64)row) != SQLITE_OK ||
@@ -367,13 +389,16 @@ static int find(sqlite3* db, q_update* u, const q_staged* s, const q_plan* plan,
 
             rc = (kept(u->ar, st, (int)i, d) == 0) ? 0 : no_room(err, cap);
         }
+        if (rc == 0) {
+            rc = values_of(to, u, s, plan, r, k, err, cap);
+        }
         if (rc == 0 && s->d.nkey == 0u) {
             memset(key, 0, sizeof *key);
             key->kind = Q_D_INT;
             key->i    = s->p->number(s->state, (size_t)(row - 1));
         }
         for (i = 0; i < f->c.cols && rc == 0; ++i) {
-            if (!same(&was[i], &f->c.to[i], &s->d.column[f->c.col[i]])) {
+            if (!same(&was[i], &to[i], &s->d.column[f->c.col[i]])) {
                 changes = CF_TRUE;
             }
         }
@@ -427,7 +452,7 @@ int q_update_table(sqlite3* db, q_update* u, q_staged* s, const q_plan* plan,
     const q_set* set;
     found        f;
     size_t*      col;
-    q_datum*     to;
+    q_datum      first;
     size_t       n  = 0u, i, k;
     int          rc = 0;
 
@@ -437,20 +462,23 @@ int q_update_table(sqlite3* db, q_update* u, q_staged* s, const q_plan* plan,
     }
     f.nkey = (s->d.nkey != 0u) ? s->d.nkey : 1u;
     col    = (size_t*)cf_arena_calloc(u->ar, n * sizeof *col);
-    to     = (q_datum*)cf_arena_calloc(u->ar, n * sizeof *to);
-    f.key  = (q_datum*)cf_arena_calloc(u->ar,
-                                       ((size_t)r->rows + 1u) * f.nkey * sizeof *f.key);
+    f.to  = (q_datum*)cf_arena_calloc(u->ar, ((size_t)r->rows + 1u) * n * sizeof *f.to);
+    f.key = (q_datum*)cf_arena_calloc(u->ar,
+                                      ((size_t)r->rows + 1u) * f.nkey * sizeof *f.key);
     f.was =
         (q_datum*)cf_arena_calloc(u->ar, ((size_t)r->rows + 1u) * n * sizeof *f.was);
-    if (col == NULL || to == NULL || f.key == NULL || f.was == NULL) {
+    if (col == NULL || f.to == NULL || f.key == NULL || f.was == NULL) {
         return no_room(err, cap);
     }
     f.c.col = col;
-    f.c.to  = to;
+    f.c.to  = f.to;
     f.c.key = f.key;
     for (set = plan->set; set != NULL && rc == 0; set = set->next) {
         col[f.c.cols] = (size_t)set->to->col;
-        rc = datum_of(&to[f.c.cols], u, &s->d.column[col[f.c.cols]], set, err, cap);
+        if (set->made == NULL) {
+            /* Said where no row is chosen, too. */
+            rc = datum_of(&first, u, &s->d.column[col[f.c.cols]], set, err, cap);
+        }
         ++f.c.cols;
     }
     if (rc == 0) {
@@ -472,13 +500,14 @@ int q_update_table(sqlite3* db, q_update* u, q_staged* s, const q_plan* plan,
         for (i = 0; i < f.c.cols; ++i) {
             const q_column* c   = &s->d.column[col[i]];
             const q_datum*  was = &f.was[k * f.c.cols + i];
+            const q_datum*  to  = &f.to[k * f.c.cols + i];
 
-            if (!same(was, &to[i], c)) {
+            if (!same(was, to, c)) {
                 show_row(plan, s, &f, k);
                 printf(".%s: ", c->name);
                 show(was, c);
                 fputs(" -> ", stdout);
-                show(&to[i], c);
+                show(to, c);
                 putchar('\n');
             }
         }

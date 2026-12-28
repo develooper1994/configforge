@@ -74,6 +74,17 @@ def running(pid):
         return True
 
 
+class ShardTest(unittest.TestCase):
+    def test_a_shard_ends_before_its_step(self):
+        with open(
+            os.path.join(mutation.ROOT, ".github", "workflows", "mutation.yml"),
+            encoding="utf-8",
+        ) as handle:
+            step = handle.read().split("under mull-runner", 1)[1]
+        minutes = int(step.split("timeout-minutes:", 1)[1].split()[0])
+        self.assertLess(mutation.SHARD_LIMIT, (minutes - 5) * 60)
+
+
 class ReportTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

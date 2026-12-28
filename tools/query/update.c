@@ -65,6 +65,42 @@ int q_update_row(q_plan* plan, char* err, size_t cap) {
     return 2;
 }
 
+cf_i64 q_row_of(const q_result* r, long k) {
+    return r->cells[(size_t)k * (size_t)r->cols].i;
+}
+
+int q_set_of(q_set* out, q_expr* as, char digits[CF_VALUE_TEXT_MAX], const q_set* set,
+             const q_result* r, long k, char* err, size_t cap) {
+    const q_cell* c;
+
+    *out = *set;
+    if (set->made == NULL) {
+        return 0;
+    }
+    c = &r->cells[(size_t)k * (size_t)r->cols + (size_t)set->from];
+    memset(as, 0, sizeof *as);
+    if (c->type == SQLITE_NULL) {
+        out->word = "null";
+        return 0;
+    }
+    out->as = as;
+    if (c->type == SQLITE_INTEGER) {
+        /* length(), which is not negative */
+        as->kind = QX_NUMBER;
+        as->text = digits;
+        (void)cf_fmt(digits, CF_VALUE_TEXT_MAX, "%I", c->i);
+        return 0;
+    }
+    as->kind = QX_STRING;
+    as->text = c->text;
+    if (c->type != SQLITE_TEXT || strlen(c->text) != c->n) {
+        (void)cf_fmt(err, cap, "the value made for '%s' is no text without a NUL",
+                     set->to->column);
+        return 2;
+    }
+    return 0;
+}
+
 /* The document as the rows were selected from it, and what is asked of it often. */
 typedef struct seen {
     q_view  v;
@@ -348,11 +384,14 @@ static int gather(q_update* u, const q_plan* plan, const q_result* r, const seen
     }
     for (k = 0; k < r->rows; ++k) {
         for (set = plan->set; set != NULL; set = set->next) {
-            const long     at = target(u, plan, d, r->cells[k].i, set, err, cap);
+            const long     at = target(u, plan, d, q_row_of(r, k), set, err, cap);
             cf_doc_change* ch = &e->ch[e->n];
+            char           digits[CF_VALUE_TEXT_MAX];
+            q_set          one;
+            q_expr         as;
             q_type         is;
 
-            if (at < 0) {
+            if (at < 0 || q_set_of(&one, &as, digits, set, r, k, err, cap) != 0) {
                 return 2;
             }
             is = v->rows[at].type;
@@ -360,7 +399,7 @@ static int gather(q_update* u, const q_plan* plan, const q_result* r, const seen
                 /* A null has its column's type. */
                 is = column_type(d, plan->rel[0].table->column[set->to->col]);
             }
-            if (value_of(&ch->value, u, set, &v->rows[at], is, err, cap) != 0) {
+            if (value_of(&ch->value, u, &one, &v->rows[at], is, err, cap) != 0) {
                 return 2;
             }
             if (same(&ch->value, &v->rows[at].value)) {

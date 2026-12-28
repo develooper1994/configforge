@@ -582,11 +582,13 @@ static int lite_change(void* state, q_changes* c, char* err, size_t cap) {
         rc = said(s, err, cap);
     }
     free(text);
-    for (i = 0; i < c->cols && rc == 0; ++i) {
-        rc = (bound(st, i + 1u, &c->to[i]) == SQLITE_OK) ? 0 : said(s, err, cap);
-    }
     for (k = 0; k < c->rows && rc == 0; ++k) {
         c->at = k;
+        for (i = 0; i < c->cols && rc == 0; ++i) {
+            rc = (bound(st, i + 1u, &c->to[k * c->cols + i]) == SQLITE_OK)
+                     ? 0
+                     : said(s, err, cap);
+        }
         for (i = 0; i < nkey && rc == 0; ++i) {
             rc = (bound(st, c->cols + i + 1u, &c->key[k * nkey + i]) == SQLITE_OK)
                      ? 0

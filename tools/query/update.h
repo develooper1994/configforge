@@ -24,6 +24,12 @@ int  q_update_open(q_update* u, const q_entries* list, char* err, size_t cap);
 void q_update_close(q_update* u);
 /* The item of a bound UPDATE made the number of the row: 0, or 2. */
 int q_update_row(q_plan* plan, char* err, size_t cap);
+/* `set` as it is for row `k` of `r`: a value that is made becomes the literal in
+   `as`, whose text is the row's or in `digits`. 0, or 2. */
+int q_set_of(q_set* out, q_expr* as, char digits[CF_VALUE_TEXT_MAX], const q_set* set,
+             const q_result* r, long k, char* err, size_t cap);
+/* The number of row `k`. */
+cf_i64 q_row_of(const q_result* r, long k);
 /* The rows of `r` changed as the plan says. What changes goes to standard output, a
    line each; the file is replaced whole with `write`, unless another program wrote it
    meanwhile. 0; 1 when there is a change and it was not written; 2 with the reason and
