@@ -49,6 +49,15 @@ typedef enum cf_dom_node_kind {
 CF_NODISCARD CF_API cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in,
                                         const cf_allocator* alloc, cf_error* err);
 
+/* cf_dom_read of a document of at most `max_depth` levels, itself the first;
+   0 is the build's CF_MAX_DEPTH, and a larger number does not raise it. A
+   deeper one is refused with CF_REASON_DEPTH. (2.15, D-330)
+   Guarantee: strong. As cf_dom_read. */
+CF_NODISCARD CF_API cf_dom* cf_dom_read_within(const cf_codec* c, const cf_blob* in,
+                                               size_t              max_depth,
+                                               const cf_allocator* alloc,
+                                               cf_error*           err);
+
 /* The tree's arena zeroed and given back. NULL does nothing.
    Guarantee: nothrow. */
 CF_API void cf_dom_free(cf_dom* dom);
@@ -112,6 +121,14 @@ CF_API cf_loc cf_dom_at(const cf_dom_node* n);
    Guarantee: basic. The tree is not changed; `out` may hold a part. */
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c,
                                          cf_sink* out, cf_error* err);
+
+/* cf_dom_write of at most `max_depth` levels, the document the first: 0 is the
+   build's CF_MAX_DEPTH, which is the readers' too, and a larger number does not
+   raise it. A deeper tree is refused with CF_REASON_DEPTH. (2.15, D-330)
+   Guarantee: basic. As cf_dom_write. */
+CF_NODISCARD CF_API cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c,
+                                                size_t max_depth, cf_sink* out,
+                                                cf_error* err);
 
 #if CF_INTERNAL_API
 /* The reader's flag of a value, as it gave it: the document has no types, or

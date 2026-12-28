@@ -31,8 +31,99 @@ cf_bool codec_schema_flag(codec_schema* s, const char* arg) {
     return CF_TRUE;
 }
 
+int codec_depth(const char* option, const char* next, size_t* out) {
+    const size_t most = (size_t)CF_MAX_DEPTH;
+    size_t       n    = 0u;
+    const char*  p;
+
+    if (next == NULL || *out != 0u) {
+        return -1;
+    }
+    for (p = next; *p >= '0' && *p <= '9' && n <= most; ++p) {
+        n = n * 10u + (size_t)(*p - '0');
+    }
+    if (p == next || *p != '\0' || n == 0u || n > most) {
+        fprintf(stderr,
+                "codec: %s takes 1 to %u; a build with -DCF_MAX_DEPTH=<n> "
+                "reads deeper\n",
+                option, (unsigned)most);
+        return -1;
+    }
+    *out = n;
+    return 1;
+}
+
+static cf_bool keep_table(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool keep_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                           cf_bool textual, const cf_loc* at) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    (void)at;
+    return CF_TRUE;
+}
+
+static cf_bool keep_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+static char* lend_text(void* ctx, size_t n) {
+    return (char*)cf_arena_alloc((cf_arena*)ctx, n);
+}
+
+static void* lend_work(void* ctx, size_t n) {
+    return cf_arena_alloc((cf_arena*)ctx, n);
+}
+
+void codec_empty_sink(cf_doc_sink* sink, cf_arena* ar) {
+    memset(sink, 0, sizeof *sink);
+    sink->size         = sizeof *sink;
+    sink->begin_table  = keep_table;
+    sink->begin_array  = keep_table;
+    sink->scalar       = keep_scalar;
+    sink->end          = keep_end;
+    sink->ctx          = ar;
+    sink->reserve_text = lend_text;
+    sink->reserve_work = lend_work;
+}
+
+cf_bool codec_within(size_t depth, const cf_codec* c, const cf_blob* blob,
+                     cf_error* err) {
+    cf_arena*   ar;
+    cf_doc_sink sink;
+    cf_bool     ok;
+
+    if (depth == 0u) {
+        return CF_TRUE;
+    }
+    ar = cf_arena_new(NULL, 0);
+    if (ar == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, blob->name, "out of memory");
+    }
+    codec_empty_sink(&sink, ar);
+    sink.numbers   = CF_SINK_TEXT_LENT;
+    sink.max_depth = depth;
+    ok             = cf_codec_decode(c, blob, &sink, err);
+    cf_arena_free(ar);
+    /* Any other fault is the command's to say. */
+    return (ok || err->reason != CF_REASON_DEPTH) ? CF_TRUE : CF_FALSE;
+}
+
 int codec_schema_option(codec_schema* s, const char* arg, const char* next) {
     const char** slot;
+
+    if (strcmp(arg, "--max-depth") == 0) {
+        return codec_depth(arg, next, &s->depth);
+    }
 
     if (strcmp(arg, "--schema") == 0) {
         slot = &s->path;

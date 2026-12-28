@@ -1134,9 +1134,10 @@ static cf_bool overrides_value(const cf_source* rd, const cf_codec* codec, cf_ar
    the write reads too. */
 static void overrides_policy(cf_keyspace* ks, const cf_keyspace* from) {
     cfi_ks_limits(ks, from->key_limit, from->text_limit);
-    ks->document_depth  = from->document_depth;
-    ks->document_budget = from->document_budget;
-    ks->numbers         = from->numbers;
+    ks->document_depth       = from->document_depth;
+    ks->document_write_depth = from->document_write_depth;
+    ks->document_budget      = from->document_budget;
+    ks->numbers              = from->numbers;
 }
 
 /* The output must satisfy the actual reader, not just the input value

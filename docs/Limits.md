@@ -123,6 +123,15 @@ if (!cf_builder_document_limits(b, 8, 256u * 1024u)) {
 }
 ```
 
+The bindings have it as `documentLimits` (C++), `document_limits` (Python, Rust) and
+`DocumentLimits` (Go, .NET). A reader without a configuration takes the depth from its
+sink, `cf_doc_sink.max_depth`, or from `cf_dom_read_within`; the tool from
+`--max-depth <n>` (2.15, D-330). A document that is written has the same number, or
+one of its own: `cf_builder_document_write_depth`, `cf_dom_write_within`,
+`--max-write-depth <n>`. None of them goes past `CF_MAX_DEPTH`, which sizes the
+room of both: a program that has to read deeper is built with
+`-DCF_MAX_DEPTH=128`.
+
 Either argument can be 0 to keep the corresponding default. The byte
 ceiling is applied per flattened document, never in place of a smaller
 D-82 budget; it is not a limit on total process memory or bytes read. The

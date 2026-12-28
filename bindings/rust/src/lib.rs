@@ -317,6 +317,22 @@ impl Keep {
         self.nul.map(|at| nul_refusal("a string", at))
     }
 
+    /// A depth the library did not take is kept to be refused when the builder is made.
+    fn depth_taken(&mut self, ok: bool, depth: usize) {
+        if !ok && self.refused.is_none() {
+            self.refused = Some(Error {
+                code: sys::CF_E_POLICY,
+                reason: String::new(),
+                line: 0,
+                column: 0,
+                name: text_of(unsafe { sys::cf_code_name(sys::CF_E_POLICY) }),
+                key: String::new(),
+                source: String::new(),
+                message: format!("a depth of {depth} is past the library's CF_MAX_DEPTH"),
+            });
+        }
+    }
+
     /// `flags` with the encoding of `name` in them (cf_encoding_by_name),
     /// or as they were when there is none. A name the library does not
     /// know is kept to be refused when the builder is made.
@@ -1328,6 +1344,23 @@ impl Builder {
             Unknown::Reject => sys::CF_UNKNOWN_REJECT,
         };
         unsafe { sys::cf_builder_unknown(self.b, p) };
+        self
+    }
+
+    /// Lower limits for every document read: levels of nesting, the document the
+    /// first, and bytes of keys and values. 0 keeps the usual one; a depth past the
+    /// library's own is the error of [`Builder::create`].
+    pub fn document_limits(mut self, max_depth: usize, max_bytes: usize) -> Builder {
+        let ok = unsafe { sys::cf_builder_document_limits(self.b, max_depth, max_bytes) };
+        self.keep.depth_taken(ok != 0, max_depth);
+        self
+    }
+
+    /// The levels of a document that is written. 0, the default, is the number of the
+    /// readers.
+    pub fn document_write_depth(mut self, max_depth: usize) -> Builder {
+        let ok = unsafe { sys::cf_builder_document_write_depth(self.b, max_depth) };
+        self.keep.depth_taken(ok != 0, max_depth);
         self
     }
 

@@ -261,6 +261,7 @@ typedef struct cf_keyspace {
 
     /* Optional, tighter application ceilings for document flattening. */
     size_t document_depth;
+    size_t document_write_depth; /* 0: as document_depth */
     size_t document_budget;
 
     /* The `expr` extension (Y-41-m): the evaluator a source that has it on

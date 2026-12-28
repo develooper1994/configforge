@@ -1541,6 +1541,18 @@ class Builder {
         return *this;
     }
 
+    /* Lower limits for every document this builder reads (cf_builder_document_limits):
+       levels of nesting, the document the first, and bytes of keys and values; 0
+       keeps the usual one. False, and nothing changed, for a depth past the build's
+       CF_MAX_DEPTH. (2.15, D-330) */
+    bool documentLimits(size_t maxDepth, size_t maxBytes = 0) {
+        return b_ && cf_builder_document_limits(b_, maxDepth, maxBytes) != CF_FALSE;
+    }
+    /* The levels of a document that is written; 0 is the number of the readers. */
+    bool documentWriteDepth(size_t maxDepth) {
+        return b_ && cf_builder_document_write_depth(b_, maxDepth) != CF_FALSE;
+    }
+
     Builder& unknown(cf_unknown_policy p) {
         if (b_) {
             cf_builder_unknown(b_, p);

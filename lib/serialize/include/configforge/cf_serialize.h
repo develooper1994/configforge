@@ -246,6 +246,14 @@ typedef struct cf_doc_sink {
        number to `number` as a text value, its literal. (2.2, D-241)
        CF_SINK_TEXT_LENT is a bit of this word too. (2.5) */
     unsigned numbers;
+
+    /* The most levels of tables and arrays the document may have, itself the
+       first, as cf_builder_document_limits counts them. 0, the zeroed default,
+       is the build's CF_MAX_DEPTH, and a larger number does not raise it: the
+       readers' own room is made for that many. cf_codec_decode, _insitu and
+       _stream refuse a deeper document with CF_REASON_DEPTH; the sink sees no
+       event of the level that is too many. (2.15, D-330) */
+    size_t max_depth;
 } cf_doc_sink;
 
 #if CF_INTERNAL_API

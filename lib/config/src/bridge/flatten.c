@@ -1802,9 +1802,21 @@ static cf_bool emit_refused(const cf_keyspace* ks, cf_error* err, const cf_entry
     return fl_key_fail(ks, err, CF_E_SOURCE, NULL, "sink refused '%s'", e->key);
 }
 
-static cf_bool too_deep(cf_error* err) {
+/* The levels a document made of `ks` may have: what the program said of writing, or
+   of reading, or the build's. */
+static int write_depth(const cf_keyspace* ks) {
+    size_t most = ks->document_write_depth;
+
+    if (most == 0u) {
+        most = ks->document_depth;
+    }
+    return ((most == 0u) || (most > (size_t)CF_EMIT_MAX_DEPTH)) ? CF_EMIT_MAX_DEPTH
+                                                                : (int)most;
+}
+
+static cf_bool too_deep(const cf_keyspace* ks, cf_error* err) {
     return cf_error_set(err, CF_E_KEY, NULL, NULL,
-                        "the document nests deeper than %d levels", CF_EMIT_MAX_DEPTH);
+                        "the document nests deeper than %d levels", write_depth(ks));
 }
 
 /* One container: [i, j) are its keys and `n` is the length of its
@@ -1832,8 +1844,8 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
         return fl_key_fail(ks, err, CF_E_CAPABILITY, e->key,
                            "cannot change the shape of an array: '%s'", e->key);
     }
-    if (depth + 1 >= CF_EMIT_MAX_DEPTH) {
-        return too_deep(err);
+    if (depth + 1 >= write_depth(ks)) {
+        return too_deep(ks, err);
     }
     if (!(is_array ? out->begin_array(out->ctx, name, nlen)
                    : out->begin_table(out->ctx, name, nlen))) {
@@ -1963,10 +1975,10 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
 }
 
 /* The empty tables from `*next` up to `index`, which have no keys. */
-static cf_bool emit_empties(const cf_doc_sink* out, cf_u64* next, cf_u64 index,
-                            int depth, cf_error* err) {
-    if (*next < index && depth + 1 >= CF_EMIT_MAX_DEPTH) {
-        return too_deep(err);
+static cf_bool emit_empties(const cf_keyspace* ks, const cf_doc_sink* out, cf_u64* next,
+                            cf_u64 index, int depth, cf_error* err) {
+    if (*next < index && depth + 1 >= write_depth(ks)) {
+        return too_deep(ks, err);
     }
     for (; *next < index; ++*next) {
         if (!out->begin_table(out->ctx, NULL, 0) || !out->end(out->ctx)) {
@@ -2017,7 +2029,8 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             }
         }
         if (want == 0) {
-            return emit_empties(out, &next, array_length(ks, lo, hi, plen), depth, err);
+            return emit_empties(ks, out, &next, array_length(ks, lo, hi, plen), depth,
+                                err);
         }
 
         i = lo;
@@ -2034,7 +2047,7 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             j = leaf ? i + 1u : run_end(ks, i, hi, plen, n);
             if (any_included(ks, NULL, i, j)) {
                 if (index_value(e->key + plen, n, &at) &&
-                    !emit_empties(out, &next, at, depth, err)) {
+                    !emit_empties(ks, out, &next, at, depth, err)) {
                     return CF_FALSE;
                 }
                 ++next;

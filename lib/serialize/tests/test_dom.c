@@ -1193,6 +1193,60 @@ static void test_binary_places(void) {
 #endif
 }
 
+/* A document's levels held to fewer than the build's, itself the first (D-330). */
+static void test_within(void) {
+    static const struct {
+        const char* format;
+        const char* text; /* four levels, the document's own counted */
+    } docs[] = {{"json", "{\"a\":{\"b\":[{\"c\":1}]}}"},
+                {"json5", "{a:{b:[{c:1}]}}"},
+                {"toml", "[[a.b]]\nc = 1\n"},
+                {"yaml", "a:\n  b:\n    - c: 1\n"},
+                {"xml", "<r><a><b><c><d>1</d></c></b></a></r>"},
+                {"ini", "[a.b.c]\nd = 1\n"},
+                {"cbor", "\xA1\x61\x61\xA1\x61\x62\x81\xA1\x61\x63\x01"},
+                {"msgpack", "\x81\xA1\x61\x81\xA1\x62\x91\x81\xA1\x63\x01"}};
+    size_t i;
+
+    for (i = 0; i < (sizeof docs / sizeof docs[0]); ++i) {
+        const cf_codec* const c   = cf_codec_by_name(docs[i].format);
+        cf_error              err = CF_ERROR_INIT;
+        cf_blob               in;
+        cf_dom*               d;
+
+        if (c == NULL) {
+            continue;
+        }
+        cf_blob_mem(&in, docs[i].text, strlen(docs[i].text), "deep");
+        d = cf_dom_read_within(c, &in, 4u, NULL, &err);
+        check(d != NULL, docs[i].format);
+        if (d == NULL) {
+            printf("  %s\n", err.message);
+        }
+        cf_dom_free(d);
+        d = cf_dom_read_within(c, &in, 3u, NULL, &err);
+        check(d == NULL && err.reason == CF_REASON_DEPTH, docs[i].format);
+        has(err.message, "deeper than 3 levels", docs[i].format);
+        cf_dom_free(d);
+        d = cf_dom_read_within(c, &in, (size_t)CF_MAX_DEPTH + 1u, NULL, &err);
+        check(d != NULL, "a number past the build's is the build's");
+        if ((d != NULL) && ((c->caps & CF_CODEC_WRITE) != 0u)) {
+            static char out[512];
+            cf_sink     to;
+
+            cf_sink_init(&to, out, sizeof out);
+            check(cf_dom_write_within(d, c, 4u, &to, &err), "written as deep as it is");
+            cf_sink_init(&to, out, sizeof out);
+            check(!cf_dom_write_within(d, c, 3u, &to, &err) &&
+                      err.reason == CF_REASON_DEPTH,
+                  "and no deeper than is said");
+            has(err.message, "deeper than 3 levels", "in the reader's words");
+        }
+        cf_dom_free(d);
+        cf_error_clear(&err);
+    }
+}
+
 int main(void) {
     test_fixtures();
     test_binary_room();
@@ -1210,6 +1264,7 @@ int main(void) {
     test_accessors();
     test_refusals();
     test_sweep();
+    test_within();
     return cf_test_done();
 }
 

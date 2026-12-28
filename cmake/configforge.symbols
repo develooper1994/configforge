@@ -51,6 +51,7 @@ cf_builder_digest_key
 cf_builder_dir
 cf_builder_document
 cf_builder_document_limits
+cf_builder_document_write_depth
 cf_builder_dotenv
 cf_builder_env
 cf_builder_env_document
@@ -151,9 +152,11 @@ cf_dom_kind
 cf_dom_name
 cf_dom_next
 cf_dom_read
+cf_dom_read_within
 cf_dom_root
 cf_dom_value
 cf_dom_write
+cf_dom_write_within
 cf_edit_abort
 cf_edit_begin
 cf_edit_changes

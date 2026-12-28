@@ -193,6 +193,12 @@ internal static partial class Native
     internal static partial void cf_builder_unknown(IntPtr b, int policy);
 
     [LibraryImport(Library)]
+    internal static partial int cf_builder_document_limits(IntPtr b, nuint maxDepth, nuint maxDecodeBytes);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_document_write_depth(IntPtr b, nuint maxDepth);
+
+    [LibraryImport(Library)]
     internal static partial void cf_config_free(IntPtr c);
 
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]

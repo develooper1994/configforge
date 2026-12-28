@@ -325,7 +325,7 @@ configforge codec formats [--format text|markdown]
                                the built-in codecs and their kind
 configforge codec detect <file> [--no-unpack]
                                the format of a file, and how it was told
-configforge codec check <file>... [--as <format>] [--no-unpack] [--jobs <n>]
+configforge codec check <file>... [--as <format>] [--no-unpack] [--jobs <n>] [--max-depth <n>]
                                whether each file is well formed
 configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
