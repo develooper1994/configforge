@@ -5504,12 +5504,12 @@
 - codec_detect 217-256
 - ck_usage 258-262
 - struct ck_run 266-279
-- ck_holds 281-291
-- ck_job 296-322
-- ck_file 325-352
-- ck_jobs 355-373
-- ck_args 376-417
-- codec_check 419-454
+- ck_holds 281-292
+- ck_job 297-323
+- ck_file 326-353
+- ck_jobs 356-374
+- ck_args 377-418
+- codec_check 420-455
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-48

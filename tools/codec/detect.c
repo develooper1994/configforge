@@ -280,14 +280,15 @@ typedef struct ck_run {
 
 static cf_bool ck_holds(const ck_run* r, const cf_codec* c, const cf_blob* blob,
                         cf_arena* ar, cf_error* err) {
+    if (!codec_within(r->depth, c, blob, err)) {
+        return CF_FALSE;
+    }
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
     if (c == r->strict_json) {
         return check_strict_json(blob, ar, err);
     }
-#else
-    (void)r;
 #endif
-    return codec_within(r->depth, c, blob, err) && cf_codec_check(c, blob, ar, err);
+    return cf_codec_check(c, blob, ar, err);
 }
 
 /* The file `i`, on any thread, without a word: well formed, or for ck_file to look at
