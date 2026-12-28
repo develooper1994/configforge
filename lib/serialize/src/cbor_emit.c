@@ -148,7 +148,7 @@ static void cbor_put_byte(cf_sink* out, unsigned b) {
    depth json.c refuses, CF_MAX_DEPTH levels with the document's: the
    walk refuses first, and this is the last line of defence. */
 static cf_bool cbor_enc_open(cbor_enc* e, const char* name, size_t n, unsigned opener) {
-    if (e->depth < -1 || e->depth >= CF_MAX_DEPTH - 1) {
+    if (e->depth < -1 || e->depth >= e->most - 1) {
         return CF_FALSE;
     }
     if (e->depth >= 0 && name != NULL) {
@@ -225,6 +225,7 @@ cf_bool cfi_cbor_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     memset(e, 0, sizeof *e);
     e->out   = out;
     e->depth = -1;
+    e->most  = CF_MAX_DEPTH;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = cbor_enc_table;
@@ -233,6 +234,16 @@ cf_bool cfi_cbor_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->end         = cbor_enc_end;
     sink->ctx         = e;
     return CF_TRUE;
+}
+
+size_t cfi_cbor_enc_room(size_t most) {
+    (void)most;
+    return 0u;
+}
+
+void cfi_cbor_enc_deepen(void* state, void* room, size_t most) {
+    (void)room;
+    ((cbor_enc*)state)->most = (int)most;
 }
 
 #endif /* CF_WITH_CBOR && CF_WITH_EMIT */

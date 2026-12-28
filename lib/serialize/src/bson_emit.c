@@ -67,7 +67,7 @@ static cf_bool bs_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape
 }
 
 static cf_bool bs_enc_open(bs_enc* e, const char* name, size_t n, unsigned type) {
-    if (e->depth < -1 || (e->depth >= (CF_MAX_DEPTH - 1))) {
+    if (e->depth < -1 || (e->depth >= (e->most - 1))) {
         return CF_FALSE;
     }
     if ((e->depth >= 0) && !bs_head(e, type, name, n)) {
@@ -180,6 +180,8 @@ cf_bool cfi_bson_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     (void)memset(e, 0, sizeof *e);
     e->out   = out;
     e->depth = -1;
+    e->most  = CF_MAX_DEPTH;
+    e->open  = e->own;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = bs_enc_table;
@@ -188,6 +190,18 @@ cf_bool cfi_bson_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->end         = bs_enc_end;
     sink->ctx         = e;
     return CF_TRUE;
+}
+
+size_t cfi_bson_enc_room(size_t most) {
+    return most * sizeof(bs_open);
+}
+
+void cfi_bson_enc_deepen(void* state, void* room, size_t most) {
+    bs_enc* const e = (bs_enc*)state;
+
+    (void)memset(room, 0, cfi_bson_enc_room(most));
+    e->open = (bs_open*)room;
+    e->most = (int)most;
 }
 
 #endif /* CF_WITH_BSON && CF_WITH_EMIT */

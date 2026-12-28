@@ -516,6 +516,8 @@ static cf_bool mp_document(mp_scan* s) {
     unsigned b;
     cf_u64   pairs;
 
+    cfi_bin_raise(&s->b);
+
     if (!cfi_view_has(&s->b.v, 1u)) {
         if (!cfi_view_ended(&s->b.v)) {
             return CF_FALSE;

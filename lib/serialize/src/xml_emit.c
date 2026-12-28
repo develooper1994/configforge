@@ -135,22 +135,53 @@ static cf_bool xe_name(const char* p, size_t n, size_t* pre) {
     return cfi_xml_name_ok(p, n);
 }
 
+/* Where the parts of the block are, for `most` levels (xml_internal.h). */
+static unsigned xe_slots(const xml_enc* e) {
+    return (2u * e->most) + 2u;
+}
+
+static cf_u16* xe_from(const xml_enc* e) {
+    return (cf_u16*)e->block;
+}
+
+static unsigned char* xe_is(const xml_enc* e) {
+    return &((unsigned char*)e->block)[(size_t)xe_slots(e) * 2u];
+}
+
+static char* xe_path(const xml_enc* e) {
+    return &((char*)e->block)[(size_t)xe_slots(e) * 3u];
+}
+
+/* The room of the open names: what a key may be, and past the build's levels
+   eight bytes each, as CF_KEY_MAX has for its 32; from[] holds sixteen bits. */
+static size_t xe_names(unsigned most) {
+    const size_t names =
+        (size_t)CF_KEY_MAX + (8u * ((size_t)most - (size_t)CF_MAX_DEPTH));
+
+    return (names < (size_t)60000u) ? names : (size_t)60000u;
+}
+
+/* The path's bytes, the prefixes' with the names'. */
+static size_t xe_size(const xml_enc* e) {
+    return xe_names(e->most) + (2u * (size_t)e->most) + 8u;
+}
+
 /* What stands before a prefix that is kept: the frame, two bytes, and the length. */
 #define XE_HEAD 3u
 
 static unsigned xe_owner(const xml_enc* e) {
-    return ((unsigned)(unsigned char)e->path[e->low] << 8) |
-           (unsigned)(unsigned char)e->path[e->low + 1];
+    return ((unsigned)(unsigned char)xe_path(e)[e->low] << 8) |
+           (unsigned)(unsigned char)xe_path(e)[e->low + 1];
 }
 
 /* Whether an open element declares the prefix. */
 static cf_bool xe_declared(const xml_enc* e, const char* pre, size_t n) {
     size_t i = e->low;
 
-    while ((i + 2u) < sizeof e->path) {
-        const size_t len = (size_t)(unsigned char)e->path[i + 2u];
+    while ((i + 2u) < xe_size(e)) {
+        const size_t len = (size_t)(unsigned char)xe_path(e)[i + 2u];
 
-        if (len == n && memcmp(e->path + i + XE_HEAD, pre, n) == 0) {
+        if (len == n && memcmp(xe_path(e) + i + XE_HEAD, pre, n) == 0) {
             return CF_TRUE;
         }
         i += len + XE_HEAD;
@@ -171,11 +202,11 @@ static cf_bool xe_known(const xml_enc* e, const char* p, size_t n) {
 static cf_bool xe_settled(xml_enc* e) {
     const unsigned top = e->frames - 1u;
 
-    if ((e->is[top] & XE_ASKS) == 0u) {
+    if ((xe_is(e)[top] & XE_ASKS) == 0u) {
         return CF_TRUE;
     }
-    e->is[top] ^= (unsigned char)XE_ASKS; /* it is set */
-    return xe_known(e, e->path + e->from[top], e->plen - e->from[top]);
+    xe_is(e)[top] ^= (unsigned char)XE_ASKS; /* it is set */
+    return xe_known(e, xe_path(e) + xe_from(e)[top], e->plen - xe_from(e)[top]);
 }
 
 cf_bool cfi_xml_declares(const char* name, size_t n) {
@@ -346,7 +377,7 @@ static void xe_add(xml_enc* e, const char* name, size_t n, const char* p, size_t
     cf_sink* const out = e->out;
     cf_sink        size;
 
-    if ((e->is[e->frames - 1u] & XE_TEXT) == 0u) {
+    if ((xe_is(e)[e->frames - 1u] & XE_TEXT) == 0u) {
         xe_insert(e, name, n, p, len, refs);
         return;
     }
@@ -383,26 +414,27 @@ static void xe_tag(xml_enc* e, cf_bool end, const char* name, size_t n) {
 
 /* A frame, with a name of its own where `name` is not NULL. */
 static void xe_push(xml_enc* e, const char* name, size_t n, unsigned is) {
-    e->from[e->frames] =
-        (cf_u16)((name != NULL || e->frames == 0u) ? e->plen : e->from[e->frames - 1u]);
-    e->is[e->frames++] = (unsigned char)is;
+    xe_from(e)[e->frames] =
+        (cf_u16)((name != NULL || e->frames == 0u) ? e->plen
+                                                   : xe_from(e)[e->frames - 1u]);
+    xe_is(e)[e->frames++] = (unsigned char)is;
     if (name != NULL) {
-        memcpy(e->path + e->plen, name, n);
+        memcpy(xe_path(e) + e->plen, name, n);
         e->plen += n;
     }
 }
 
 /* Whether there is room for a name of `n` bytes, or prefix, below the open ones. */
 static cf_bool xe_room(const xml_enc* e, size_t n) {
-    return (n < (size_t)CF_KEY_MAX - e->plen && n <= e->low - e->plen) ? CF_TRUE
-                                                                       : CF_FALSE;
+    return (n < xe_names(e->most) - e->plen && n <= e->low - e->plen) ? CF_TRUE
+                                                                      : CF_FALSE;
 }
 
 /* A declaration of the last table, whose start tag is the last thing written but for
    its text and its other attributes. */
 static cf_bool xe_declare(xml_enc* e, const char* name, size_t n, const char* p,
                           size_t len, cf_bool refs) {
-    unsigned char* const is = &e->is[e->frames - 1u];
+    unsigned char* const is = &xe_is(e)[e->frames - 1u];
 
     if ((*is & (XE_HOLDS | XE_TEXT)) == XE_HOLDS) {
         return CF_FALSE;
@@ -419,11 +451,11 @@ static cf_bool xe_declare(xml_enc* e, const char* name, size_t n, const char* p,
             if (k > 255u || !xe_room(e, k + XE_HEAD)) {
                 return CF_FALSE;
             }
-            e->low -= k + XE_HEAD;
-            e->path[e->low]     = (char)(unsigned char)(e->frames >> 8);
-            e->path[e->low + 1] = (char)(unsigned char)(e->frames & 0xFFu);
-            e->path[e->low + 2] = (char)(unsigned char)k;
-            memcpy(e->path + e->low + XE_HEAD, pre, k);
+            e->low -= (unsigned)(k + XE_HEAD);
+            xe_path(e)[e->low]     = (char)(unsigned char)(e->frames >> 8);
+            xe_path(e)[e->low + 1] = (char)(unsigned char)(e->frames & 0xFFu);
+            xe_path(e)[e->low + 2] = (char)(unsigned char)k;
+            memcpy(xe_path(e) + e->low + XE_HEAD, pre, k);
         }
     }
     if ((*is & (XE_TEXT | XE_ATTR)) == 0u) {
@@ -447,22 +479,22 @@ static cf_bool xe_table(void* ctx, const char* name, size_t n) {
         return CF_TRUE;
     }
     top = e->frames - 1u;
-    if ((e->is[top] & XE_TEXT) != 0u || e->level >= (unsigned)CF_MAX_DEPTH ||
-        e->frames >= (unsigned)XE_FRAMES || !xe_settled(e)) {
+    if ((xe_is(e)[top] & XE_TEXT) != 0u || e->level >= e->most ||
+        e->frames >= xe_slots(e) || !xe_settled(e)) {
         return CF_FALSE;
     }
-    if ((e->is[top] & XE_ARRAY) != 0u) {
+    if ((xe_is(e)[top] & XE_ARRAY) != 0u) {
         xe_push(e, NULL, 0u, XE_MEMBER);
     } else if (xe_name(name, n, &pre) && xe_room(e, n)) {
-        e->is[top] |= XE_HOLDS;
+        xe_is(e)[top] |= XE_HOLDS;
         xe_push(e, name, n, 0u);
     } else {
         return CF_FALSE;
     }
-    name = e->path + e->from[top + 1u];
-    n    = e->plen - e->from[top + 1u];
+    name = xe_path(e) + xe_from(e)[top + 1u];
+    n    = e->plen - xe_from(e)[top + 1u];
     if (!xe_known(e, name, n)) {
-        e->is[top + 1u] |= XE_ASKS;
+        xe_is(e)[top + 1u] |= XE_ASKS;
     }
     xe_line(e, e->level);
     xe_tag(e, CF_FALSE, name, n);
@@ -479,19 +511,20 @@ static cf_bool xe_array(void* ctx, const char* name, size_t n) {
         return CF_FALSE;
     }
     top = e->frames - 1u;
-    if ((e->is[top] & (XE_ARRAY | XE_TEXT)) != 0u || e->frames >= (unsigned)XE_FRAMES ||
+    if ((xe_is(e)[top] & (XE_ARRAY | XE_TEXT)) != 0u || e->frames >= xe_slots(e) ||
         !xe_settled(e) || !xe_name(name, n, &pre) || !xe_room(e, n)) {
         return CF_FALSE;
     }
-    e->is[top] |= XE_HOLDS;
+    xe_is(e)[top] |= XE_HOLDS;
     xe_push(e, name, n, XE_ARRAY);
     return CF_TRUE;
 }
 
 /* One element more of the array in the frame `at`. */
 static void xe_count(xml_enc* e, unsigned at) {
-    if ((e->is[at] & XE_ARRAY) != 0u) {
-        e->is[at] |= (unsigned char)(((e->is[at] & XE_ONE) != 0u) ? XE_TWO : XE_ONE);
+    if ((xe_is(e)[at] & XE_ARRAY) != 0u) {
+        xe_is(e)[at] |=
+            (unsigned char)(((xe_is(e)[at] & XE_ONE) != 0u) ? XE_TWO : XE_ONE);
     }
 }
 
@@ -523,17 +556,17 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         return CF_FALSE;
     }
 
-    if ((e->is[top] & XE_ARRAY) == 0u) {
+    if ((xe_is(e)[top] & XE_ARRAY) == 0u) {
         if (n == 5u && name != NULL && memcmp(name, "#text", 5) == 0) {
             /* First in its table, so the start tag is the last thing
                written. */
-            if ((e->is[top] & (XE_HOLDS | XE_ATTR)) != 0u || len == 0u ||
+            if ((xe_is(e)[top] & (XE_HOLDS | XE_ATTR)) != 0u || len == 0u ||
                 !xe_trimmed(p, len)) {
                 return CF_FALSE;
             }
             e->mark = e->out->len - 1u;
             xe_escape(e->out, p, len, CF_FALSE, refs);
-            e->is[top] |= XE_TEXT | XE_HOLDS;
+            xe_is(e)[top] |= XE_TEXT | XE_HOLDS;
             return CF_TRUE;
         }
         if (cfi_xml_declares(name, n)) {
@@ -542,25 +575,25 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         if (!xe_settled(e)) {
             return CF_FALSE;
         }
-        if ((e->is[top] & XE_TEXT) != 0u) {
+        if ((xe_is(e)[top] & XE_TEXT) != 0u) {
             if (!xe_known(e, name, n)) {
                 return CF_FALSE;
             }
             xe_add(e, name, n, p, len, refs);
-            e->is[top] |= XE_ATTR;
+            xe_is(e)[top] |= XE_ATTR;
             return CF_TRUE;
         }
         if (!xe_known(e, name, n) || !xe_room(e, n)) {
             return CF_FALSE;
         }
     } else {
-        name = e->path + e->from[top];
-        n    = e->plen - e->from[top];
+        name = xe_path(e) + xe_from(e)[top];
+        n    = e->plen - xe_from(e)[top];
         if (!xe_known(e, name, n)) {
             return CF_FALSE;
         }
     }
-    if (e->level >= (unsigned)CF_MAX_DEPTH || !xe_trimmed(p, len)) {
+    if (e->level >= e->most || !xe_trimmed(p, len)) {
         return CF_FALSE;
     }
     xe_line(e, e->level);
@@ -571,7 +604,7 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         xe_escape(e->out, p, len, CF_FALSE, refs);
     }
     xe_tag(e, CF_TRUE, name, n);
-    e->is[top] |= XE_HOLDS;
+    xe_is(e)[top] |= XE_HOLDS;
     xe_count(e, top);
     return CF_TRUE;
 }
@@ -586,15 +619,15 @@ static cf_bool xe_end(void* ctx) {
     if (e->frames == 0u || !xe_settled(e)) {
         return CF_FALSE;
     }
-    while ((e->low + XE_HEAD) <= sizeof e->path && xe_owner(e) == e->frames) {
-        e->low += (size_t)(unsigned char)e->path[e->low + 2] + XE_HEAD;
+    while ((e->low + XE_HEAD) <= xe_size(e) && xe_owner(e) == e->frames) {
+        e->low += (unsigned)(unsigned char)xe_path(e)[e->low + 2] + XE_HEAD;
     }
     top  = --e->frames;
-    is   = e->is[top];
-    name = e->path + e->from[top];
-    n    = e->plen - e->from[top];
+    is   = xe_is(e)[top];
+    name = xe_path(e) + xe_from(e)[top];
+    n    = e->plen - xe_from(e)[top];
     if ((is & XE_MEMBER) == 0u) {
-        e->plen = e->from[top];
+        e->plen = xe_from(e)[top];
     }
     if ((is & XE_ARRAY) != 0u) {
         return ((is & XE_TWO) != 0u) ? CF_TRUE : CF_FALSE;
@@ -635,8 +668,10 @@ cf_bool cfi_xml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
         return CF_FALSE;
     }
     memset(e, 0, sizeof *e);
-    e->out = out;
-    e->low = sizeof e->path;
+    e->out   = out;
+    e->most  = (unsigned)CF_MAX_DEPTH;
+    e->block = e->own;
+    e->low   = (unsigned)xe_size(e);
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = xe_table;
@@ -645,6 +680,22 @@ cf_bool cfi_xml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->end         = xe_end;
     sink->ctx         = e;
     return CF_TRUE;
+}
+
+size_t cfi_xml_enc_room(size_t most) {
+    xml_enc e;
+
+    e.most = (unsigned)most;
+    return ((size_t)xe_slots(&e) * 3u) + xe_size(&e);
+}
+
+void cfi_xml_enc_deepen(void* state, void* room, size_t most) {
+    xml_enc* const e = (xml_enc*)state;
+
+    (void)memset(room, 0, cfi_xml_enc_room(most));
+    e->block = room;
+    e->most  = (unsigned)most;
+    e->low   = (unsigned)xe_size(e);
 }
 
 #endif /* CF_WITH_XML && CF_WITH_EMIT */

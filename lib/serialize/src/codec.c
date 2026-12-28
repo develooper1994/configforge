@@ -12,6 +12,17 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"
 #include "codecs_internal.h"
+#include "bson_internal.h"
+#include "cbor_internal.h"
+#include "csv_internal.h"
+#include "ini_internal.h"
+#include "json_internal.h"
+#include "msgpack_internal.h"
+#include "smile_internal.h"
+#include "toml_internal.h"
+#include "ubjson_internal.h"
+#include "xml_internal.h"
+#include "yaml_internal.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 
@@ -845,4 +856,110 @@ cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t kee
     *buf = block;
     *cap = more;
     return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
+ * An encoder given more levels than the build's (D-331)
+ *
+ * The state is the caller's and stays as large as it is: what is kept by level
+ * moves into room the caller gets. Only the library's own encoders can.
+ * ------------------------------------------------------------------ */
+
+#if CF_WITH_EMIT
+typedef struct deeper {
+    cf_bool (*encoder)(cf_sink* out, void* state, cf_doc_sink* sink);
+    size_t (*room)(size_t most); /* NULL: nothing by level, the build's limits hold */
+    void (*deepen)(void* state, void* room, size_t most);
+} deeper;
+
+static const deeper* deeper_of(const cf_codec* c) {
+    static const deeper all[] = {
+#if CF_WITH_JSON
+        {cfi_json_encoder, cfi_json_enc_room, cfi_json_enc_deepen},
+#endif
+#if CF_WITH_JSONL
+        {cfi_jsonl_encoder, cfi_json_enc_room, cfi_jsonl_enc_deepen},
+#endif
+#if CF_WITH_YAML
+        {cfi_yaml_encoder, cfi_yaml_enc_room, cfi_yaml_enc_deepen},
+#endif
+#if CF_WITH_TOML
+        {cfi_toml_encoder, cfi_toml_enc_room, cfi_toml_enc_deepen},
+#endif
+#if CF_WITH_XML
+        {cfi_xml_encoder, cfi_xml_enc_room, cfi_xml_enc_deepen},
+#endif
+#if CF_WITH_CBOR
+        {cfi_cbor_encoder, cfi_cbor_enc_room, cfi_cbor_enc_deepen},
+#endif
+#if CF_WITH_MSGPACK
+        {cfi_msgpack_encoder, cfi_msgpack_enc_room, cfi_msgpack_enc_deepen},
+#endif
+#if CF_WITH_BSON
+        {cfi_bson_encoder, cfi_bson_enc_room, cfi_bson_enc_deepen},
+#endif
+#if CF_WITH_UBJSON
+        {cfi_ubjson_encoder, cfi_ubjson_enc_room, cfi_ubjson_enc_deepen},
+#endif
+#if CF_WITH_SMILE
+        {cfi_smile_encoder, cfi_smile_enc_room, cfi_smile_enc_deepen},
+#endif
+#if CF_WITH_INI
+        {cfi_ini_encoder, NULL, NULL},
+#endif
+#if CF_WITH_CSV
+        {cfi_csv_encoder, NULL, NULL},
+        {cfi_tsv_encoder, NULL, NULL},
+#endif
+        {NULL, NULL, NULL}};
+    size_t i;
+
+    for (i = 0; all[i].encoder != NULL; ++i) {
+        if ((c != NULL) && (c->encoder == all[i].encoder)) {
+            return &all[i];
+        }
+    }
+    return NULL;
+}
+#endif /* CF_WITH_EMIT */
+
+cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
+#if CF_WITH_EMIT
+    const deeper* const d = deeper_of(c);
+
+    if ((d != NULL) && (depth <= (size_t)CF_DEPTH_CEILING)) {
+        *n =
+            ((depth > (size_t)CF_MAX_DEPTH) && (d->room != NULL)) ? d->room(depth) : 0u;
+        return CF_TRUE;
+    }
+#else
+    (void)c;
+    (void)depth;
+#endif
+    *n = 0u;
+    return CF_FALSE;
+}
+
+cf_bool cfi_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n,
+                           size_t depth) {
+#if CF_WITH_EMIT
+    const deeper* const d    = deeper_of(c);
+    size_t              need = 0u;
+
+    if (!cfi_encoder_room(c, depth, &need) || (n < need) || (state == NULL) ||
+        ((need != 0u) && (room == NULL))) {
+        return CF_FALSE;
+    }
+    if ((depth > (size_t)CF_MAX_DEPTH) && (d->deepen != NULL)) {
+        d->deepen(state, room, depth);
+    }
+    return CF_TRUE;
+#else
+    (void)c;
+    (void)state;
+    (void)room;
+    (void)n;
+    (void)depth;
+    return CF_FALSE;
+#endif
 }

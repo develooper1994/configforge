@@ -1263,8 +1263,9 @@ static size_t deep_json(char* to, size_t levels, cf_bool arrays) {
                              (arrays == CF_FALSE) ? "\"a\":{"
                                                   : ((i == 1u) ? "\"a\":[" : "["));
     }
-    n += (size_t)sprintf(
-        to + n, "%s", (arrays == CF_FALSE) ? "\"b\":1" : ((levels == 1u) ? "" : "1"));
+    n += (size_t)sprintf(to + n, "%s",
+                         (arrays == CF_FALSE) ? "\"b\":\"x\""
+                                              : ((levels == 1u) ? "" : "\"x\""));
     for (i = 1; i < levels; ++i) {
         to[n++] = (arrays == CF_FALSE) ? '}' : ']';
     }
@@ -1278,40 +1279,45 @@ static const char* as_json(const cf_dom* d, char* to, size_t room) {
     cf_sink s;
 
     cf_sink_init(&s, to, room);
-    return cf_dom_write_within(d, cf_codec_by_name("json"), (size_t)CF_DEPTH_CEILING,
-                               &s, NULL)
-               ? to
-               : "";
+    if (!cf_dom_write_within(d, cf_codec_by_name("json"), (size_t)CF_DEPTH_CEILING, &s,
+                             NULL) ||
+        (s.len >= s.cap)) {
+        return "";
+    }
+    to[s.len] = '\0';
+    return to;
 }
 
 #define DEEP_ROOM ((size_t)1 << 23)
 
-static void deep_one(const cf_codec* c, size_t levels, cf_bool arrays, char* text,
+static void deep_one(const cf_codec* c, size_t asked, cf_bool arrays, char* text,
                      char* out, char* a, char* b) {
-    static char note[96];
-    cf_error    err = CF_ERROR_INIT;
-    cf_blob     in;
-    cf_sink     to;
-    cf_dom*     d;
-    cf_dom*     back = NULL;
-    size_t      n    = deep_json(text, levels, arrays);
+    /* XML's leaf is an element too, as for the build's number: one level fewer. */
+    const size_t levels = asked - ((strcmp(c->name, "xml") == 0) ? 1u : 0u);
+    static char  note[96];
+    cf_error     err = CF_ERROR_INIT;
+    cf_blob      in;
+    cf_sink      to;
+    cf_dom*      d;
+    cf_dom*      back = NULL;
+    size_t       n    = deep_json(text, levels, arrays);
 
     (void)sprintf(note, "%s, %lu levels%s", c->name, (unsigned long)levels,
                   (arrays != CF_FALSE) ? " of arrays" : "");
     cf_blob_mem(&in, text, n, "deep");
-    d = cf_dom_read_within(cf_codec_by_name("json"), &in, levels, NULL, &err);
+    d = cf_dom_read_within(cf_codec_by_name("json"), &in, asked, NULL, &err);
     check(d != NULL, note);
     if (d == NULL) {
         printf("  %s: %s\n", note, err.message);
         return;
     }
     cf_sink_init(&to, out, DEEP_ROOM);
-    if (!cf_dom_write_within(d, c, levels, &to, &err) || (to.len >= to.cap)) {
+    if (!cf_dom_write_within(d, c, asked, &to, &err) || (to.len >= to.cap)) {
         check(CF_FALSE, note);
         printf("  %s: written: %s\n", note, err.message);
     } else {
         cf_blob_mem(&in, out, to.len, "deep");
-        back = cf_dom_read_within(c, &in, levels, NULL, &err);
+        back = cf_dom_read_within(c, &in, asked, NULL, &err);
         check(back != NULL, note);
         if (back == NULL) {
             printf("  %s: read back: %s\n", note, err.message);
@@ -1323,6 +1329,9 @@ static void deep_one(const cf_codec* c, size_t levels, cf_bool arrays, char* tex
         }
         cf_dom_free(back);
         back = cf_dom_read_within(c, &in, levels - 1u, NULL, &err);
+        if (!((back == NULL) && (err.reason == CF_REASON_DEPTH))) {
+            printf("  %s: one less: %d %s\n", note, back == NULL, err.message);
+        }
         check((back == NULL) && (err.reason == CF_REASON_DEPTH), note);
         cf_dom_free(back);
     }

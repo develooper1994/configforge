@@ -514,6 +514,18 @@ void cfi_sink_indent(cf_sink* out, size_t levels);
 void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra);
 #endif
 
+#if CF_INTERNAL_API
+/* An encoder's levels past the build's (D-331). cfi_encoder_room says in *n the
+   bytes of room `c` needs to write a document of `depth` levels, CF_FALSE when it
+   cannot: a codec of the program's own. cfi_encoder_deepen moves the state c's
+   encoder has just made into that room, aligned for any object, which lasts as
+   long as the state does. Writers that keep nothing by level (INI, CSV) keep
+   their own limits. */
+CF_API cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n);
+CF_API cf_bool cfi_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n,
+                                  size_t depth);
+#endif
+
 /* Compiled-in codecs only. NULL when the format exists but this build
    left it out, which the caller must report rather than ignore: a
    configuration system whose purpose is explaining where values come
