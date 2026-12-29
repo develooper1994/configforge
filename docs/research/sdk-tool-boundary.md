@@ -87,6 +87,13 @@ from selection of the SQLite SDK store. The proof is a working installed
 `query` with the SDK store disabled and the full SDK's metadata unchanged.
 Preserve the existing SQLite-enabled route during that change.
 
+In a link experiment, the existing query objects linked against the
+SQLite-store-off SDK archive and the SQLite runtime. The same document
+query still returned `web 8080`. The archive had no unresolved `sqlite3_*`
+symbols, and the executable carried the SQLite dependency. This covers the
+link and a sample query. A separate build option still needs a clean compile
+and the query test suite in both SDK store configurations.
+
 A separate tools build against an already installed SDK is a further step.
 The `codec` dependency is a starting point. Audit shared tool support and
 users of the internal API first, including `query`; an installed public SDK

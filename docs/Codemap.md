@@ -7130,25 +7130,25 @@
 `docs/Architecture.md`
 - The design in brief 12-25
 - The one decision everything else follows from 26-38
-- Layers 39-100
-- Data flow 101-129
-- Construction is two-phase 130-142
-- Source kinds 143-159
-- Extension points, with recipes 160-352
-- Adding a format 162-199
-- Adding a platform capability 200-228
-- Features by platform 229-249
-- Writing a configuration out 250-276
-- Adding a flat source 277-293
-- Adding a definition attribute 294-301
-- Adding an error code, a value type, or an outcome 302-309
-- Options with defaults 310-344
-- Adding a Doctor rule 345-352
-- Where things live 353-382
-- The gates 383-410
-- Run time 411-437
-- Compile time 438-462
-- What is deliberately not here 463-480
+- Layers 39-106
+- Data flow 107-135
+- Construction is two-phase 136-148
+- Source kinds 149-165
+- Extension points, with recipes 166-358
+- Adding a format 168-205
+- Adding a platform capability 206-234
+- Features by platform 235-255
+- Writing a configuration out 256-282
+- Adding a flat source 283-299
+- Adding a definition attribute 300-307
+- Adding an error code, a value type, or an outcome 308-315
+- Options with defaults 316-350
+- Adding a Doctor rule 351-358
+- Where things live 359-388
+- The gates 389-416
+- Run time 417-443
+- Compile time 444-468
+- What is deliberately not here 469-486
 `scripts/verify.cmake`
 - sizes 498-510
 - profiles 511-549
