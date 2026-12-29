@@ -168,8 +168,13 @@ jobs:
           for path in configforge.pc configforge_serialize.pc generated/configforge/cf_build_options.h; do
             cmp "build-no-jq/$path" "build-jq/$path"
           done
-          ! readelf -d build-jq/tools/bin/configforge | grep -F libjq
-          readelf -d build-jq/tools/bin/configforge-jq | grep -F libjq
+          readelf -d build-jq/tools/bin/configforge > build-jq/front-deps.txt
+          readelf -d build-jq/tools/bin/configforge-jq > build-jq/jq-deps.txt
+          if grep -F libjq build-jq/front-deps.txt; then
+            echo 'The dispatcher must not link libjq' >&2
+            exit 1
+          fi
+          grep -F libjq build-jq/jq-deps.txt
 
   portable:
     needs: changes
