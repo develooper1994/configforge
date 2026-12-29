@@ -462,6 +462,7 @@ static int run(const char* filter, const char* path, const char* as, const char*
         fputs("configforge jq: cannot install time and memory limits\n", stderr);
         return 0;
     }
+    jv_nomem_handler(jq_memory_exhausted, NULL);
     arena = cf_arena_new(NULL, 0);
     if (arena == NULL || !cf_blob_file(&blob, arena, path, &error)) {
         fprintf(stderr, "configforge jq: %s: %s\n", path,

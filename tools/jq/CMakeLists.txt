@@ -5,20 +5,27 @@ if(NOT CF_JQ_INCLUDE_DIR OR NOT CF_JQ_LIBRARY)
     FATAL_ERROR "CF_WITH_JQ needs libjq 1.7 or later (headers and library)")
 endif()
 include(CheckCSourceCompiles)
+include(CheckCSourceRuns)
 include(CMakePushCheckState)
 cmake_push_check_state(RESET)
 set(CMAKE_REQUIRED_INCLUDES "${CF_JQ_INCLUDE_DIR}")
 set(CMAKE_REQUIRED_LIBRARIES "${CF_JQ_LIBRARY}")
-unset(CF_JQ_LITERAL_API CACHE)
-check_c_source_compiles(
-  "#include <jq.h>
+set(jq_literal_probe
+    "#include <jq.h>
+   #include <string.h>
    int main(void) {
      jv n = jv_number_with_literal(\"9007199254740993\");
-     int ok = jv_number_has_literal(n) && jv_number_get_literal(n) != 0;
+     int ok = jv_number_has_literal(n) &&
+              strcmp(jv_number_get_literal(n), \"9007199254740993\") == 0;
      jv_free(n);
      return ok ? 0 : 1;
-   }"
-  CF_JQ_LITERAL_API)
+   }")
+unset(CF_JQ_LITERAL_API CACHE)
+if(CMAKE_CROSSCOMPILING)
+  check_c_source_compiles("${jq_literal_probe}" CF_JQ_LITERAL_API)
+else()
+  check_c_source_runs("${jq_literal_probe}" CF_JQ_LITERAL_API)
+endif()
 cmake_pop_check_state()
 if(NOT CF_JQ_LITERAL_API)
   message(

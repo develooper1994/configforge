@@ -6596,8 +6596,8 @@
 - error_message 382-391
 - execute 393-433
 - publish 435-448
-- run 450-514
-- tool_main 516-543
+- run 450-515
+- tool_main 517-544
 `tools/node_path.c`
 - bare_key 11-26
 - q_path_put 28-59
