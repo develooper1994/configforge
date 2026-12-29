@@ -240,9 +240,11 @@ function(step label)
       # The summary remains readable when the job's downloadable log is
       # unavailable. Annotate only the first compiler or CTest diagnostics.
       set(diagnostic "verification stopped at: ${label}")
+      # The C++ examples emit C4996 even when they build successfully.
+      string(REGEX REPLACE "[^\r\n]*warning C4996:[^\r\n]*" "" relevant "${out}")
       string(REGEX MATCHALL
              "[^\r\n]*(warning C[0-9]+|error [A-Z]+[0-9]+|error:|CMake Error|\\*\\*\\*Failed|\\*\\*\\*Timeout)[^\r\n]*"
-             failures "${out}")
+             failures "${relevant}")
       set(failure_count 0)
       foreach(failure IN LISTS failures)
         string(APPEND diagnostic "\n${failure}")
