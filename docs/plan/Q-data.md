@@ -52,6 +52,7 @@ Q-17-m is open. Q-14-m, Q-18-m and Q-19-m are parked.
 * **decided**:
   * The engine is jq's own library, `libjq` (MIT), enabled in tool builds with `-DCF_WITH_JQ=ON`. The option defaults to `OFF`. An off build does not look for or link libjq, even when it is installed, and the command reports that jq support is disabled and exits 2.
   * When enabled, CMake requires the libjq headers and library, including `jv_number_with_literal` from jq 1.7. A missing or incompatible libjq fails configuration with a message naming the option and dependency. Only the jq tool links libjq.
+  * Treat libjq as a [tool dependency](../research/sdk-tool-boundary.md). `CF_BUILD_TOOLS=OFF` never discovers it. The `configforge-jq` executable owns the dependency. The SDK feature header, CMake exports, pkg-config files, amalgamation and bindings stay independent. An enabled distribution records libjq under the tool in its dependency manifest or SBOM.
   * The readers' events make the values of `libjq` (`jv_object_set`, `jv_array_append`) with no text of JSON, and its results go to the writers. An integer past 53 bits is given with its digits (`jv_number_with_literal`, jq 1.7).
   * A plain scalar of YAML is typed as the library types such text (D-24), as `query` does, so that a port stays a number.
   * The document is written again, so its comments are lost, which the command says; `UPDATE` (D-320, D-328) keeps them.
@@ -61,8 +62,8 @@ Q-17-m is open. Q-14-m, Q-18-m and Q-19-m are parked.
   2. Verify that the proposed jq execution path can enforce time and memory limits, including for a filter that keeps computing and one that keeps allocating. Stop here if the limits cannot be enforced.
   3. Wire the opt-in tool and dependency check into CMake. Configure with `-DCF_WITH_JQ=OFF` and `-DCF_WITH_JQ=ON` and check dependency handling in both builds.
   4. Connect reader events to libjq values and jq results to the serializers. Run the CLI tests in both builds and compare generated inputs with the reference pipeline.
-  5. Run ACCEPT and document the option, limits and comment loss in the tool guide.
-* **accept**: check an off build on a machine with libjq installed and one without it. Check that an on build fails configuration without a compatible libjq and runs with one. Compare against `convert --to json | jq` on random documents.
+  5. Run the installed SDK consumer and the staged jq checks in ACCEPT. Document the option, limits and comment loss in the tool guide and the tool dependency in `docs/Dependencies.md`.
+* **accept**: check an off build on a machine with libjq installed and one without it. Check that an on build fails configuration without a compatible libjq and runs with one. Install the SDK from both configurations, verify unchanged SDK dependency metadata and run the installed consumer with no libjq. Check dependencies and notices for the installed jq tool separately. Compare against `convert --to json | jq` on random documents.
 * **stop if**: `libjq` cannot be held to a limit of time and memory.
 * **docs**: `docs/Tools.md`.
 * **notes**: empty.
