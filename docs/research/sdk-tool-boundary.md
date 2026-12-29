@@ -34,10 +34,13 @@ the Linux Cloud build. Its two `.pc` files and generated feature header
 were identical to those of the tools build. The static tools-only stage
 contained five executables, and its dispatcher ran `codec formats`.
 
-The SQLite-on Cloud configure stopped because SQLite development files
-were absent. The CMake rules show that enabling the feature appends
-`-lsqlite3` only to the full library's `Libs.private`. Recheck that metadata
-with SQLite development files installed when separating the query option.
+With SQLite 3.46.1 enabled in a shared Linux build, `readelf -d` showed
+`libsqlite3.so.0` in both `libconfigforge.so` and `configforge-query`.
+`libconfigforge_serialize.so` had no SQLite dependency. Only the full SDK's
+`.pc` file gained `-lsqlite3` in `Libs.private`. The query tool returned the
+expected `web 8080` row from a JSON document. The test used a workspace copy
+of Debian's SQLite headers marked as system headers so GCC's C90 warnings
+did not apply to the third-party header.
 
 ## Rules for libjq
 
@@ -45,7 +48,8 @@ with SQLite development files installed when separating the query option.
   built. Do not probe libjq in an SDK-only or jq-disabled build. In an
   enabled tools build, check the header, library and required API together
   at configuration time. Verify literal-number behaviour separately for
-  the actual build of libjq.
+  the actual build of libjq. Scope any include paths or compiler settings
+  that libjq headers require to the tool target.
 - **Link.** Link libjq privately into `configforge-jq`. Keep the adapter
   and `jv` values inside the tool. Read with the serialization APIs and emit
   through the same APIs, with no intermediate JSON text. The dispatcher,
