@@ -241,7 +241,7 @@ function(step label)
       # unavailable. Annotate only the first compiler or CTest diagnostics.
       set(diagnostic "verification stopped at: ${label}")
       string(REGEX MATCHALL
-             "[^\r\n]*(error [A-Z]+[0-9]+|error:|CMake Error|\\*\\*\\*Failed|\\*\\*\\*Timeout)[^\r\n]*"
+             "[^\r\n]*(warning C[0-9]+|error [A-Z]+[0-9]+|error:|CMake Error|\\*\\*\\*Failed|\\*\\*\\*Timeout)[^\r\n]*"
              failures "${out}")
       set(failure_count 0)
       foreach(failure IN LISTS failures)
