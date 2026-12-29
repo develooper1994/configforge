@@ -27,12 +27,17 @@ else()
   message(STATUS "gen needs CF_WITH_SCHEMA and CF_WITH_REPORT; not built")
 endif()
 
-# One SQL statement over documents and SQLite tables (D-246): only where the
-# library's build found sqlite3.
-if(CF_WITH_SQLITE)
+# One SQL statement over documents and SQLite tables (D-246). AUTO preserves
+# the existing default, while ON can use SQLite just for this executable.
+set(CF_BUILD_QUERY
+    AUTO
+    CACHE STRING "Build configforge-query (AUTO, ON or OFF)")
+set_property(CACHE CF_BUILD_QUERY PROPERTY STRINGS AUTO ON OFF)
+if(CF_BUILD_QUERY STREQUAL "ON" OR (CF_BUILD_QUERY STREQUAL "AUTO"
+                                    AND CF_WITH_SQLITE))
   add_subdirectory(query)
-else()
-  message(STATUS "query needs CF_WITH_SQLITE; not built")
+elseif(NOT CF_BUILD_QUERY STREQUAL "OFF" AND NOT CF_BUILD_QUERY STREQUAL "AUTO")
+  message(FATAL_ERROR "CF_BUILD_QUERY must be AUTO, ON or OFF")
 endif()
 
 # The programs, for `cmake --install`: the front door and every tool

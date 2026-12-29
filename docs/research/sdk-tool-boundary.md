@@ -11,7 +11,7 @@ the SDK and add their own dependencies without changing that contract.
 | ---- | ---------------- | ----------- |
 | SDK build | `CF_BUILD_TOOLS=OFF` skips `tools/`. The full and serialization libraries still build. `lib/serialize` also has its own installable `ConfigForgeSerialize` package. | Consumers can already build without the executables. |
 | Dispatch | `configforge` finds and starts sibling executables. `configforge-codec` links the serialization library and tool support. | An optional engine can live in a dedicated executable, with the front end still working when that engine or executable is absent. |
-| Query | `tools/CMakeLists.txt` selects `configforge-query` through `CF_WITH_SQLITE`. The tool links SQLite for its SQL engine. The same option enables the SDK's SQLite store and adds SQLite to the full library's static link metadata. | A release can omit `query` even with the other tools enabled. Turning it on today also changes the SDK. `CF_WITH_PQ` is scoped to the query tool and shows how a second engine dependency can stay private. |
+| Query | `CF_BUILD_QUERY` selects `configforge-query`. In `AUTO` it follows `CF_WITH_SQLITE`, which independently controls the SDK store. In `ON` the tool can use SQLite privately. | A release can include `query` with the SDK store disabled. `CF_WITH_PQ` also stays private to the query tool. |
 | Doctor | The `doctor` executable goes into the `tools` install component. `configforge_doctor`, when built, is also an exported library, and the full install includes Doctor's headers. | An executable, a reusable library and header installation need separate accounting. The location of their sources under `tools/` does not settle the classification. |
 | Distribution | The Python wheel and vcpkg recipe disable tools. Native release staging can bundle libraries and executables together. The `tools` install component contains executables, while shared ConfigForge libraries needed by some of those executables are installed separately. | A bundled archive is compatible with separate dependency contracts. A tools-component install alone is not a self-contained distribution for shared builds. |
 
@@ -81,18 +81,19 @@ did not apply to the third-party header.
 
 ## Follow-on work
 
-The jq card can enforce the boundary within the existing build. The next
-independent candidate is `query`: separate selection of the SQL executable
-from selection of the SQLite SDK store. The proof is a working installed
-`query` with the SDK store disabled and the full SDK's metadata unchanged.
-Preserve the existing SQLite-enabled route during that change.
+The jq card can enforce the boundary within the existing build.
+
+`CF_BUILD_QUERY=ON -DCF_WITH_SQLITE=OFF` builds `query` with the SQLite
+store disabled and the full SDK's SQLite link metadata absent. The seven
+query tests passed in both this shared Linux build and the compatible
+`AUTO` build with the SDK store enabled. The first build carried
+`libsqlite3` only in the query executable's dependencies.
 
 In a link experiment, the existing query objects linked against the
 SQLite-store-off SDK archive and the SQLite runtime. The same document
 query still returned `web 8080`. The archive had no unresolved `sqlite3_*`
-symbols, and the executable carried the SQLite dependency. This covers the
-link and a sample query. A separate build option still needs a clean compile
-and the query test suite in both SDK store configurations.
+symbols, and the executable carried the SQLite dependency. The link
+experiment preceded the clean builds above.
 
 A separate tools build against an already installed SDK is a further step.
 The `codec` dependency is a starting point. Audit shared tool support and

@@ -83,7 +83,7 @@ the program's exit code.
 | `configforge-diff` | Compares two documents by value. | [below](#configforge-diff) |
 | `configforge-doctor` | Reads provenance reports: `explain`, `dump`, `lint`, `diff`, `history`, `blame`, `import-*`. | [Doctor](Doctor.md) |
 | `configforge-codec` | The serialization library's own program: `formats`, `detect`, `check`, `dump`, `textconv`, `convert`, `format` and `recode`, on documents and never on a configuration. | [below](#configforge-codec) |
-| `configforge-query` | One SQL statement over documents and SQLite tables, read or, for a document, `UPDATE`d; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
+| `configforge-query` | One SQL statement over documents and SQLite tables, read or, for a document, `UPDATE`d. Selected by `CF_BUILD_QUERY`. | [below](#configforge-query) |
 | `configforge-gen` | The contract's own program: `configforge gen --schema` writes a JSON Schema contract as C, `configforge gen check` holds files to it, `configforge gen schema --from` drafts one from a sample file, `configforge gen hover` writes it again with a report's origins in its hover text. | [below](#configforge-gen) |
 
 ## configforge diff
@@ -1342,9 +1342,10 @@ language is written here, because it would not be tested.
 
 One SQL statement over documents read by ConfigForge's own
 readers and tables of SQLite and PostgreSQL, with no JSON in between
-(D-246). Built only with `CF_WITH_SQLITE` (the `full` profile turns it on),
-from the sqlite3 the library's build found; the library gains nothing from
-it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)). A statement
+(D-246). `CF_BUILD_QUERY=ON` builds the tool with its own SQLite dependency.
+`CF_BUILD_QUERY=AUTO`, the default, follows the SDK's `CF_WITH_SQLITE` setting.
+`CF_BUILD_QUERY=OFF` leaves the executable out. PostgreSQL needs `CF_WITH_PQ`
+as well ([below](#postgresql)). A statement
 only reads, but for [`UPDATE`](#update) of a document.
 
 ```text
