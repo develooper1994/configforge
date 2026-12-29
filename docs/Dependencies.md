@@ -64,8 +64,10 @@ system, no generated header, no options.
 | sqlite3 | public domain | Building `configforge query` through `CF_BUILD_QUERY` | The tool's private SQL engine (D-246). `CF_WITH_SQLITE` controls the SDK store separately. |
 | libpq | PostgreSQL | `CF_WITH_PQ=ON` with `CF_WITH_INI` and the query tool enabled. Off by default. | `configforge query` reading a PostgreSQL table (D-246). Found by CMake's `FindPostgreSQL`. |
 
-The planned `configforge jq` command puts libjq in this category. Its
-opt-in build and installed dependency checks are specified in
+`configforge-jq` uses libjq (MIT, `jq.h`, `libjq`) only with
+`CF_WITH_JQ=ON` in a Linux tools build. Debian and Ubuntu provide
+`libjq-dev`. The enabled tool links the jq 1.7 literal-number API.
+The opt-in build and installed dependency checks are specified in
 [Q-17-m](plan/Q-data.md#q-17-m) and the
 [SDK and tools study](research/sdk-tool-boundary.md).
 

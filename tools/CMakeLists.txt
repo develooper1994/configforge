@@ -7,6 +7,19 @@ include(GNUInstallDirs)
 # `configforge <command>` runs `configforge-<command>`.
 add_subdirectory(configforge)
 
+option(CF_WITH_JQ "Build configforge-jq (requires libjq)" OFF)
+if(CF_WITH_JQ)
+  if(NOT CF_WITH_EMIT)
+    message(FATAL_ERROR "CF_WITH_JQ requires CF_WITH_EMIT for document output")
+  endif()
+  if(NOT TARGET configforge_front OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(
+      FATAL_ERROR "CF_WITH_JQ requires Linux process time and memory limits")
+  endif()
+  add_subdirectory(jq)
+  target_compile_definitions(configforge_front PRIVATE CF_TOOL_WITH_JQ=1)
+endif()
+
 # The serialization library's program needs neither the JSON option nor
 # the report: it reads whatever formats the build has.
 add_subdirectory(codec)
@@ -49,6 +62,7 @@ foreach(
   configforge_gen
   configforge_codec
   configforge_diff
+  configforge_jq
   configforge_query)
   if(TARGET ${t})
     install(TARGETS ${t} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

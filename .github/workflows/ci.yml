@@ -149,6 +149,33 @@ jobs:
           git show FETCH_HEAD:docs/compliance/deviations.txt > "$RUNNER_TEMP/deviations-base.txt"
           python3 scripts/check/backlog.py "$RUNNER_TEMP/deviations-base.txt"
 
+  jq-tool:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libjq-dev
+      - name: Check the optional tool and SDK metadata
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-no-jq -DCF_BUILD_EXAMPLES=OFF
+          cmake --build build-no-jq --parallel 2 --target configforge_front
+          ctest --test-dir build-no-jq -R '^jq[.]disabled$' --no-tests=error --output-on-failure
+          cmake -S . -B build-jq -DCF_BUILD_EXAMPLES=OFF -DCF_WITH_JQ=ON
+          cmake --build build-jq --parallel 2 --target configforge_front configforge_jq
+          ctest --test-dir build-jq -R '^jq[.]' --no-tests=error --output-on-failure
+          for path in configforge.pc configforge_serialize.pc generated/configforge/cf_build_options.h; do
+            cmp "build-no-jq/$path" "build-jq/$path"
+          done
+          readelf -d build-jq/tools/bin/configforge > build-jq/front-deps.txt
+          readelf -d build-jq/tools/bin/configforge-jq > build-jq/jq-deps.txt
+          if grep -F libjq build-jq/front-deps.txt; then
+            echo 'The dispatcher must not link libjq' >&2
+            exit 1
+          fi
+          grep -F libjq build-jq/jq-deps.txt
+
   portable:
     needs: changes
     if: needs.changes.outputs.core == 'true'
