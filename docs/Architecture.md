@@ -98,6 +98,12 @@ every `configforge/` header it includes; a C++ test is cxx's.
 `configforge_serialize` (D-90); every function of it is in
 `libconfigforge` too.
 
+Command-line tools consume the SDK and can have private dependencies of
+their own. SDK headers, exported targets and link metadata describe what an
+embedding program needs. A release may bundle both products. The
+[SDK and tools study](research/sdk-tool-boundary.md) records the existing
+build and install boundaries and the checks for new tool dependencies.
+
 ## Data flow
 
 Reading:
