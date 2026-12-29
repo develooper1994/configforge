@@ -1,8 +1,7 @@
 # configforge-query (Y-43, D-246): the pilot, its refusals and limits, and
-# the node view's paths. Built only where the tool is (CF_WITH_SQLITE).
+# the node view's paths. Registered when configforge_query is present.
 add_executable(query_make_db make_db.c)
-target_link_libraries(query_make_db PRIVATE ${CF_SQLITE_LIBRARY})
-target_include_directories(query_make_db PRIVATE ${CF_SQLITE_INCLUDE_DIR})
+target_link_libraries(query_make_db PRIVATE configforge_query_sqlite)
 set_target_properties(
   query_make_db
   PROPERTIES C_STANDARD 90
@@ -87,9 +86,8 @@ add_executable(query_replay replay.c ${CMAKE_SOURCE_DIR}/tools/query/source.c
                             ${CMAKE_SOURCE_DIR}/tools/query/lite.c
                             ${CMAKE_SOURCE_DIR}/tools/query/node_view.c
                             ${CMAKE_SOURCE_DIR}/tools/node_path.c)
-target_link_libraries(query_replay PRIVATE configforge ${CF_SQLITE_LIBRARY})
-target_include_directories(query_replay PRIVATE ${CMAKE_SOURCE_DIR}/tools/query
-                                                ${CF_SQLITE_INCLUDE_DIR})
+target_link_libraries(query_replay PRIVATE configforge configforge_query_sqlite)
+target_include_directories(query_replay PRIVATE ${CMAKE_SOURCE_DIR}/tools/query)
 target_compile_definitions(query_replay PRIVATE CF_INTERNAL_API=1)
 set_target_properties(
   query_replay

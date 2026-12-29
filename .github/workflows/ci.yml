@@ -524,6 +524,29 @@ jobs:
 
   # configforge query against a real PostgreSQL (Y-45, D-246). The password
   # is the container's, which ends with the job.
+  query-sdk-off:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libsqlite3-dev
+      - name: Exercise query without the SDK store
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-query -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+            -DCF_BUILD_QUERY=ON -DCF_WITH_SQLITE=OFF
+          cmake --build build-query --parallel 2 --target configforge_query configforge_codec \
+            query_make_db query_path_test query_replay
+          ctest --test-dir build-query -R '^(query[.]|gate[.]trace$)' --no-tests=error --output-on-failure
+          readelf -d build-query/libconfigforge.so > build-query/sdk-deps.txt
+          readelf -d build-query/tools/bin/configforge-query > build-query/query-deps.txt
+          if grep -F libsqlite3 build-query/sdk-deps.txt || grep -i sqlite build-query/configforge.pc; then
+            echo 'The SDK with its SQLite store disabled must not link SQLite' >&2
+            exit 1
+          fi
+          grep -F libsqlite3 build-query/query-deps.txt
+
   query-remote:
     needs: changes
     if: needs.changes.outputs.full == 'true'
