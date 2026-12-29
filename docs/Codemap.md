@@ -5830,13 +5830,13 @@
 - front_alias 466-477
 `tools/configforge/front.h`
 `tools/configforge/main.c`
-- help 30-61
-- front_is_name 63-75
-- is_edit 79-85
-- front_is_ours 87-93
-- front_program 95-109
-- front_start 111-117
-- tool_main 119-151
+- help 30-62
+- front_is_name 64-76
+- is_edit 80-86
+- front_is_ours 88-94
+- front_program 96-110
+- front_start 112-125
+- tool_main 127-162
 `tools/configforge/run_posix.c`
 - out_of_memory 36-39
 - runnable 42-51
@@ -6568,6 +6568,36 @@
 - tool_jobs_run 117-174
 `tools/jobs.h`
 - typedef tool_job 14
+`tools/jq/jq_limits.h`
+`tools/jq/limits.c`
+- stop 14-18
+- deadline 20-25
+- jq_memory_exhausted 27-32
+- jq_limits_start 34-51
+`tools/jq/main.c`
+- struct jq_frame 16-19
+- struct jq_document 21-27
+- key_value 29-31
+- append 34-57
+- begin 59-70
+- table 72-74
+- array 76-78
+- end 80-89
+- read_value 91-122
+- scalar 124-144
+- number 146-183
+- work 185-187
+- text_buffer 189-191
+- decode 193-224
+- output_number 226-262
+- emit 264-327
+- encode 329-349
+- stage_result 351-380
+- error_message 382-391
+- execute 393-433
+- publish 435-448
+- run 450-514
+- tool_main 516-543
 `tools/node_path.c`
 - bare_key 11-26
 - q_path_put 28-59

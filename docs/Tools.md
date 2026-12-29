@@ -1754,6 +1754,32 @@ missing     443              NULL
 unreported  443              NULL
 ```
 
+## configforge jq
+
+`configforge jq FILTER FILE [--as FORMAT] [--to FORMAT]` evaluates a jq
+filter on a document. The reader supplies values directly to libjq, and
+the result goes directly to the output format's writer. There is no
+intermediate JSON document. The output defaults to the input format.
+
+```sh
+configforge jq '.services[].name |= ascii_upcase' app.yaml --to yaml
+configforge jq '.port += 1' app.toml
+```
+
+Build the Linux tool with `-DCF_WITH_JQ=ON` and a libjq with the 1.7
+literal-number API. Without the option, the command reports that jq
+support is disabled and exits 2. Builds without tools do not discover
+libjq. The executable has its own dependency manifest installed with
+the tools.
+
+Unquoted YAML values use ConfigForge's ordinary scalar inference.
+Large integer literals survive an identity filter when the output
+format can represent them. Arithmetic follows libjq's number semantics.
+Output is rewritten, so comments are lost. Only JSON output permits
+multiple results, as a sequence of JSON values. Results are staged until
+the filter and serialization succeed. The tool limits processing to
+two seconds, 128 MiB of process address space and 32 MiB of staged output.
+
 ## From C
 
 No program has to be started for what a command does with documents or with a

@@ -39,6 +39,7 @@ static void help(FILE* to) {
     fputs("  configforge diff ...               compare two documents by value\n"
           "  configforge query ...              one SQL statement, SELECT or UPDATE,\n"
           "                                     over documents and SQLite tables\n"
+          "  configforge jq ...                 apply a jq filter to a document\n"
           "\n",
           to);
     fputs("  Edit: files changed by their values, in every format\n"
@@ -87,7 +88,7 @@ static int is_edit(const char* s) {
 int front_is_ours(const char* s) {
     return (is_edit(s) || strcmp(s, "doctor") == 0 || strcmp(s, "gen") == 0 ||
             strcmp(s, "codec") == 0 || strcmp(s, "diff") == 0 ||
-            strcmp(s, "query") == 0)
+            strcmp(s, "query") == 0 || strcmp(s, "jq") == 0)
                ? 1
                : 0;
 }
@@ -112,6 +113,13 @@ int front_start(char** saved, int n, int argc, char** argv) {
     char program[FRONT_PROGRAM_MAX];
     int  own = is_edit(saved[0]) ? 0 : 1; /* the name is the program's */
 
+#ifndef CF_TOOL_WITH_JQ
+    if (strcmp(saved[0], "jq") == 0) {
+        fputs("configforge: jq support is disabled (build with CF_WITH_JQ=ON)\n",
+              stderr);
+        return 2;
+    }
+#endif
     front_program(program, saved[0]);
     return front_run(program, saved + own, n - own, 2, argc, argv);
 }
@@ -140,6 +148,9 @@ int tool_main(int argc, char** argv) {
     front_self(argv[0]);
     if (strcmp(argv[1], "alias") == 0) {
         return tool_stdout_done("configforge", front_alias(argc - 2, argv + 2));
+    }
+    if (strcmp(argv[1], "jq") == 0) {
+        return front_start(argv + 1, 1, argc, argv);
     }
     front_program(program, argv[1]);
     /* A program, ours or another's, is never hidden by an alias. */
