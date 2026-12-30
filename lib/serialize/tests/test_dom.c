@@ -1289,7 +1289,14 @@ static void test_within(void) {
         has(err.message, "deeper than 3 levels", docs[i].format);
         cf_dom_free(d);
         d = cf_dom_read_within(c, &in, (size_t)CF_MAX_DEPTH + 1u, NULL, &err);
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
         check(d != NULL, "a number past the build's raises it");
+#else
+        check(d == NULL && err.reason == CF_REASON_DEPTH, "fixed limit cannot rise");
+        cf_dom_free(d);
+        cf_error_clear(&err);
+        d = cf_dom_read_within(c, &in, 4u, NULL, &err);
+#endif
         if ((d != NULL) && ((c->caps & CF_CODEC_WRITE) != 0u)) {
             static char out[512];
             cf_sink     to;
@@ -1308,11 +1315,14 @@ static void test_within(void) {
 }
 
 /* A document's levels raised past the build's (D-331). */
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
 static void* deep_work(void* ctx, size_t n) {
     return cf_arena_alloc((cf_arena*)ctx, n);
 }
+#endif
 
 /* {"a":{"a":...1}} of `levels` tables, or {"a":[[...1]]} of arrays, as JSON. */
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH || CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
 static size_t deep_json(char* to, size_t levels, cf_bool arrays) {
     size_t n = 0;
     size_t i;
@@ -1333,7 +1343,9 @@ static size_t deep_json(char* to, size_t levels, cf_bool arrays) {
     to[n]   = '\0';
     return n;
 }
+#endif
 
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
 /* The tree as compact enough text to compare: JSON at any depth. */
 static const char* as_json(const cf_dom* d, char* to, size_t room) {
     cf_sink s;
@@ -1426,7 +1438,7 @@ static void test_depth(void) {
         check(CF_FALSE, "room for the deep documents");
     } else if (cf_codec_by_name("json") == NULL) {
         printf("skipped: the deep documents are made of json\n");
-    } else if ((size_t)CF_DEPTH_CEILING > (size_t)CF_MAX_DEPTH) {
+    } else {
         for (i = 0; i < (sizeof writers / sizeof writers[0]); ++i) {
             const cf_codec* const c = cf_codec_by_name(writers[i].format);
 
@@ -1505,8 +1517,6 @@ static void test_depth(void) {
                 cf_error_clear(&err);
             }
         }
-    } else {
-        /* A build with fixed limits does not raise. */
     }
     cf_arena_free(ar);
     free(text);
@@ -1534,7 +1544,7 @@ static void test_depth_read_only(void) {
         const cf_codec* const c = cf_codec_by_name(docs[i].format);
         size_t                levels;
 
-        if ((c == NULL) || ((size_t)CF_DEPTH_CEILING == (size_t)CF_MAX_DEPTH)) {
+        if (c == NULL) {
             continue;
         }
         for (levels = 200u; levels <= (size_t)CF_DEPTH_CEILING; levels += 824u) {
@@ -1568,6 +1578,7 @@ static void test_depth_read_only(void) {
     }
     free(text);
 }
+#endif
 
 int main(void) {
     test_fixtures();
@@ -1587,8 +1598,10 @@ int main(void) {
     test_refusals();
     test_sweep();
     test_within();
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
     test_depth();
     test_depth_read_only();
+#endif
     return cf_test_done();
 }
 
