@@ -222,6 +222,8 @@ struct cf_config {
     const char** watch_paths;
     cf_stamp*    watch_stamps;
     size_t       watch_count;
+    /* The source load outcomes, kept only for builds with a missing policy. */
+    unsigned char* source_absent;
 
     /* Which sources cf_write may write, by slot: granted by the program
        and able to be written, both checked when this was created. */
@@ -2781,10 +2783,8 @@ static cf_bool config_missed(const cf_config* c, const cf_builder* b, cf_bool fa
         const char* path  = cf_source_path(&c->sources[i]);
         const char* name  = c->sources[i].name;
         const int   level = missing_level(b->missing, name, path, &named);
-        cf_stamp    st;
-
         if ((path == NULL) || (level == CF_MISSING_SILENT) ||
-            cf_platform_stamp(path, &st)) {
+            (c->source_absent[i] == 0u)) {
             continue;
         }
         (void)cf_fmt(msg, sizeof msg, "'%s' is not there", path);
@@ -3380,9 +3380,12 @@ static cf_bool config_load(cf_config* c, cfi_errors* errors, size_t i, cf_error*
     /* What each candidate records as its source: the rank may be
        another source's too. */
     c->keys.loading = (int)i + 1;
-    loaded          = cf_source_load(&c->sources[i], &c->keys);
+    loaded          = cfi_source_load_outcome(&c->sources[i], &c->keys);
     c->keys.loading = 0;
     if (loaded != CF_FALSE) {
+        if ((loaded == CFI_SOURCE_ABSENT) && (c->source_absent != NULL)) {
+            c->source_absent[i] = 1u;
+        }
         return CF_TRUE;
     }
     /* A file source knows a dozen ways to fail and keeps the
@@ -3737,6 +3740,14 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         config_inherit_origins(c, b->inherit);
     }
 
+    if ((b->missed != NULL) && (c->sv.count != 0u)) {
+        c->source_absent = (unsigned char*)cf_arena_calloc(c->arena, c->sv.count);
+        if (c->source_absent == NULL) {
+            (void)cf_error_set(e, CF_E_MEMORY, NULL, NULL,
+                               "no room for the sources' absence records");
+            return create_failed(b, err, e, e);
+        }
+    }
     for (i = 0; i < c->sv.count; ++i) {
         if ((config_choice_of(c, i) == NULL) && !config_load(c, b->errors, i, e)) {
             return create_failed(b, err, e, e);

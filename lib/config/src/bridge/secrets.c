@@ -143,7 +143,7 @@ static cf_bool secrets_load(const cf_source* s, cf_keyspace* ks) {
            that is not there: optional is for the variable. */
         if (n == -1 && st->variable == NULL &&
             cfi_source_excused(st->flags, st->path, &st->err)) {
-            return CF_TRUE;
+            return CFI_SOURCE_ABSENT;
         }
         st->failed = CF_TRUE;
         return CF_FALSE;

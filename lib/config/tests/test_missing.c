@@ -53,6 +53,45 @@ static cf_builder* start(heard* h) {
 static const cf_pair port[]  = {{"server.port", "9000"}};
 static const cf_pair given[] = {{"db.password", "given"}};
 
+static cf_bool appear(const cf_source* source, cf_keyspace* keys) {
+    FILE* file = fopen((const char*)source->ref, "wb");
+    int   written;
+
+    (void)keys;
+    if (file == NULL) {
+        return CF_FALSE;
+    }
+    written = fputs("{}", file);
+    return (fclose(file) == 0 && written >= 0) ? CF_TRUE : CF_FALSE;
+}
+
+static void test_source_appears_late(void) {
+    static const cf_source_vtable vt = {
+        sizeof(cf_source_vtable), "test", appear, NULL, NULL, NULL, NULL};
+    static const char path[] = "test_missing_late.json";
+    heard             h;
+    cf_error          err = CF_ERROR_INIT;
+    cf_builder*       b   = start(&h);
+    cf_source         source;
+    cf_config*        c;
+
+    (void)remove(path);
+    (void)memset(&source, 0, sizeof source);
+    source.vt   = &vt;
+    source.name = "appear";
+    source.rank = CF_RANK_USER_FILE + 1;
+    source.ref  = path;
+    check(cf_builder_file(b, "site", CF_RANK_USER_FILE, path, "json", CF_OPTIONAL),
+          WHERE);
+    check(cf_builder_missing(b, "site", CF_LOG_ERROR), WHERE);
+    check(cf_builder_source(b, &source), WHERE);
+    c = cf_builder_create(b, &err);
+    check(c == NULL && err.code == CF_E_SOURCE, WHERE);
+    cf_config_free(c);
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
 static void test_source(void) {
     heard       h;
     cf_error    err = CF_ERROR_INIT;
@@ -225,6 +264,7 @@ static void test_explain(void) {
 
 int main(void) {
     test_source();
+    test_source_appears_late();
     test_value();
     test_ask();
     test_explain();
