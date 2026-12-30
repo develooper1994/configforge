@@ -742,6 +742,7 @@ static int try_emit(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
    (D-331): the readers' and the writers' room, the flattener's frames and the
    writing walk's probe all come from the builder's allocator. */
 #define DEEP_LEVELS 70u
+#if CF_WITH_JSON && CF_DEPTH_CEILING >= DEEP_LEVELS
 static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
     static char       doc[1024];
     static char       out[32768];
@@ -785,6 +786,7 @@ static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
     cf_config_free(c);
     return rc;
 }
+#endif
 
 static void test_emit(void) {
     static char formats[][12] = {"json", "toml", "yaml", "ini", "cbor"};
@@ -1105,10 +1107,8 @@ int main(void) {
     }
 #if CF_WITH_EMIT
     test_emit();
-#if CF_WITH_JSON
-    if ((size_t)CF_DEPTH_CEILING >= (size_t)DEEP_LEVELS) {
-        (void)cf_oom_sweep("a document past the build's levels", try_deep, NULL);
-    }
+#if CF_WITH_JSON && CF_DEPTH_CEILING >= DEEP_LEVELS
+    (void)cf_oom_sweep("a document past the build's levels", try_deep, NULL);
 #endif
 #endif
     test_watcher_open();

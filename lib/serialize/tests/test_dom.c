@@ -793,6 +793,8 @@ static int try_read(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
     return CF_OOM_DONE;
 }
 
+#define DOM_SWEEP_LEVELS 60u
+#if CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
 static size_t deep_json(char* to, size_t levels, cf_bool arrays);
 
 /* A tree read and written past the build's levels (D-331), in every format that
@@ -803,7 +805,7 @@ static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
     static char              text[2048];
     static char              out[65536];
     static char              bytes[65536];
-    const size_t             levels = 60u;
+    const size_t             levels = DOM_SWEEP_LEVELS;
     const size_t             n      = deep_json(text, levels, CF_FALSE);
     cf_blob                  in;
     cf_dom*                  d;
@@ -846,6 +848,7 @@ static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
     cf_dom_free(d);
     return rc;
 }
+#endif
 
 static void test_sweep(void) {
     static char long_text[3000];
@@ -862,9 +865,9 @@ static void test_sweep(void) {
     sc.text    = text;
     sc.payload = long_text;
     (void)cf_oom_sweep("cf_dom_read", try_read, &sc);
-    if ((size_t)CF_DEPTH_CEILING > 61u) {
-        (void)cf_oom_sweep("cf_dom_write_within", try_deep, NULL);
-    }
+#if CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
+    (void)cf_oom_sweep("cf_dom_write_within", try_deep, NULL);
+#endif
 }
 
 /* What a tree of `from`'s reading of `text` is when written through `to`
