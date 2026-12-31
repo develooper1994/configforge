@@ -10,6 +10,7 @@
 #ifndef CONFIGFORGE_CODEC_H
 #define CONFIGFORGE_CODEC_H
 
+#include "configforge/cf_dom.h"
 #include "configforge/cf_serialize.h"
 
 /* Every built-in codec, its extensions and its kind (formats.c). */
@@ -33,6 +34,14 @@ int codec_recode(int argc, char** argv);
 /* A document its reader refuses, mended where the fault has one meaning (repair.c,
    Q-18-m). */
 int codec_repair(int argc, char** argv);
+/* Whether two trees are the same: names, kinds, values and order. */
+cf_bool codec_same_nodes(const cf_dom_node* a, const cf_dom_node* b);
+/* The fewest spaces that indent a line of YAML, 2 to 8, or 2. */
+size_t codec_yaml_level(const cf_blob* in);
+
+/* Its white space set right and nothing else changed, with `format --keep-comments`
+   (tidy.c, Q-19-m). */
+int codec_tidy(int argc, char** argv);
 
 /* A document written in another format (convert.c): `convert` with
    same_format false, `format` with it true, the target then being the

@@ -434,7 +434,7 @@ static size_t rp_untab(const cf_blob* in, size_t width, char* out) {
     return w;
 }
 
-static cf_bool rp_same(const cf_dom_node* a, const cf_dom_node* b) {
+cf_bool codec_same_nodes(const cf_dom_node* a, const cf_dom_node* b) {
     const cf_dom_node* x = cf_dom_first(a);
     const cf_dom_node* y = cf_dom_first(b);
     cf_value           v, u;
@@ -448,7 +448,7 @@ static cf_bool rp_same(const cf_dom_node* a, const cf_dom_node* b) {
         (has && !cf_value_equal(&v, &u))) {
         return CF_FALSE;
     }
-    while (x != NULL && y != NULL && rp_same(x, y)) {
+    while (x != NULL && y != NULL && codec_same_nodes(x, y)) {
         x = cf_dom_next(x);
         y = cf_dom_next(y);
     }
@@ -456,7 +456,7 @@ static cf_bool rp_same(const cf_dom_node* a, const cf_dom_node* b) {
 }
 
 /* The fewest spaces that indent a line, or 2: how wide a level is here. */
-static size_t rp_level(const cf_blob* in) {
+size_t codec_yaml_level(const cf_blob* in) {
     size_t least = 0u;
     size_t i     = 0u;
 
@@ -532,7 +532,7 @@ static rp_place rp_first_tab(const cf_blob* in) {
 static cf_bool rp_yaml(const char* path, const cf_codec* c, cf_blob* in, char* out,
                        size_t* n) {
     static cf_error err  = CF_ERROR_INIT;
-    const size_t    like = rp_level(in);
+    const size_t    like = codec_yaml_level(in);
     cf_dom*         kept = NULL;
     cf_blob         one  = *in;
     size_t          best = 0u;
@@ -552,7 +552,7 @@ static cf_bool rp_yaml(const char* path, const cf_codec* c, cf_blob* in, char* o
         if (kept == NULL) {
             kept = dom;
         } else {
-            same = rp_same(cf_dom_root(kept), cf_dom_root(dom));
+            same = codec_same_nodes(cf_dom_root(kept), cf_dom_root(dom));
             cf_dom_free(dom);
         }
     }

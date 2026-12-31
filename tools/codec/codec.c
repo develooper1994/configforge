@@ -75,6 +75,10 @@ static void help(FILE* to) {
         "  configforge codec format <file> [--as <format>] [--out <file>] [--strict]\n",
         "                                 [--compact] [--compress gzip|zstd]\n",
         "                                 the document rewritten in its own format\n",
+        "  configforge codec format <file> --keep-comments\n",
+        "                                 [--as json|json5|toml|yaml] [--write | --out "
+        "<file>]\n",
+        "                                 its white space set right, nothing else\n",
         "  configforge codec get <file> <key> [--as <format>]\n",
         "                                 the value of one key\n",
         "  configforge codec set <file> <key> <value> [--as <format>] [--out <file>]\n",
@@ -186,6 +190,13 @@ static int codec_command(int argc, char** argv) {
         return codec_convert(argc - 2, argv + 2, CF_FALSE);
     }
     if (argc >= 2 && strcmp(argv[1], "format") == 0) {
+        int i;
+
+        for (i = 2; i < argc; ++i) {
+            if (strcmp(argv[i], "--keep-comments") == 0) {
+                return codec_tidy(argc - 2, argv + 2);
+            }
+        }
         return codec_convert(argc - 2, argv + 2, CF_TRUE);
     }
     if (argc >= 2 && strcmp(argv[1], "get") == 0) {

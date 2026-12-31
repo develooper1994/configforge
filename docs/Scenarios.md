@@ -195,6 +195,7 @@ path    n    slowest
 | mend a broken file: a missing comma, `True` from Python, tabs in YAML | `configforge codec repair app.json` |
 | mend JSON typed by hand: a comma too many, comments, single quotes | `configforge convert broken.json --as json5 --to json` |
 | lay JSON out to be read | `configforge codec format app.json` |
+| tidy a file and keep its comments | `configforge codec format app.yaml --keep-comments --write` |
 | open a document as a database | `configforge convert app.json --to sql --out app.sql` |
 | know which file a setting of Git came from | `git config --list --show-origin --show-scope \| configforge doctor import-git > git.json`, then `configforge doctor explain git.json user.name` |
 | find what differs between running copies | `configforge doctor drift a.json b.json c.json` |

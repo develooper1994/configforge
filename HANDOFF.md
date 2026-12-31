@@ -13,10 +13,8 @@ to `dev`, then `dev` to `main`; the tag on `main`'s commit is the maintainer's. 
 published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` and `hard.py`.
 
 2.16.0 is `claude/batch-19`: every card that was parked (the maintainer, 2026-12-31), in the
-order of `docs/plan/Layout.md` there. Q-18-m (`codec repair`) is done. Q-14-m (C from a query) too: its
-measurement: a query over the reader's events took 1.5 microseconds for 10 records and
-SQLite 41, and 14 ms against 47 for 100,000. The speed (P-20, P-21-m) is last, just before
-2.16.0 is released. Codex was offered Q-17-m and Q-19-m in PR 410.
+order of `docs/plan/Layout.md` there. The features are done (Q-14-m, Q-17-m, Q-18-m, Q-19-m).
+The speed (P-20, P-21-m) is last, just before 2.16.0 is released.
 
 What is below this section is older.
 

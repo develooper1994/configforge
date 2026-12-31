@@ -44,6 +44,7 @@ set(cf_codec_scripts
     repair
     schema
     textconv
+    tidy
     train)
 if(CF_WITH_EMIT)
   list(APPEND cf_codec_scripts combine convert duckdb embed patch select split sql)

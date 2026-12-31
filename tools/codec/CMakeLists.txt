@@ -23,6 +23,7 @@ add_executable(
   patch.c
   recode.c
   repair.c
+  tidy.c
   schema.c
   split.c
   sql_out.c

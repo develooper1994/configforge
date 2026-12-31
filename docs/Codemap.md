@@ -5440,14 +5440,14 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 39-47
-- help 49-158
-- usage 160-163
-- codec_command 165-236
-- tool_main 238-240
+- help 49-162
+- usage 164-167
+- codec_command 169-247
+- tool_main 249-251
 `tools/codec/codec.h`
-- struct codec_schema 86-95
-- enum codec_missing 104-108
-- enum codec_packing 146-150
+- struct codec_schema 95-104
+- enum codec_missing 113-117
+- enum codec_packing 155-159
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/combine.c`
@@ -5766,8 +5766,8 @@
 - rp_cut_off 341-368
 - rp_json 372-411
 - rp_untab 418-435
-- rp_same 437-456
-- rp_level 459-480
+- codec_same_nodes 437-456
+- codec_yaml_level 459-480
 - rp_tabs 483-513
 - rp_first_tab 516-528
 - rp_yaml 532-570
@@ -5896,6 +5896,48 @@
 - sr_cells 1120-1136
 - sr_write 1138-1184
 - sq_tables 1186-1218
+`tools/codec/tidy.c`
+- struct td_text 26-31
+- td_put 33-50
+- td_spaces 52-56
+- td_blank 58-60
+- td_line_end 63-67
+- td_mark 70-72
+- enum td_kind 78-87
+- struct td_token 89-95
+- td_quoted 98-123
+- td_line_break 125-127
+- td_ends 130-160
+- td_next 162-201
+- td_between 204-228
+- td_marks 232-287
+- td_marked 290-306
+- struct ty_col 313-316
+- struct ty_scan 318-330
+- struct ty_line 333-339
+- ty_look 341-365
+- ty_border 368-376
+- ty_column 380-404
+- ty_plain_end 407-419
+- ty_rest 422-427
+- ty_props 430-440
+- ty_closed 443-478
+- ty_key 481-501
+- ty_moved 504-511
+- ty_block 514-532
+- ty_plain 535-572
+- ty_value 576-618
+- ty_begin 621-626
+- ty_comment 630-655
+- ty_node 658-742
+- ty_lines 744-777
+- td_yaml 779-790
+- td_space 796-798
+- td_bytes 801-821
+- td_run 824-836
+- td_tidy 839-886
+- td_usage 888-893
+- codec_tidy 895-960
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42

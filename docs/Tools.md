@@ -335,6 +335,8 @@ configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [-
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
+configforge codec format <file> --keep-comments [--as json|json5|toml|yaml] [--write | --out <file>]
+                               its white space set right, and every other byte as it was
 configforge codec get <file> <key> [--as <format>]
                                the value of one key
 configforge codec set <file> <key> <value> [--type text|int|real|bool|null] [--as <format>] [--out <file>]
@@ -855,6 +857,35 @@ codec repair: app.json:3:12: 'True' made 'true'
   written; 2 refused, and nothing is shown.
 * Only this command mends. No program that loads a configuration does: a setting
   that was guessed is worse than a file that is refused.
+
+### Tidying a file that has comments
+
+`configforge codec format app.yaml --keep-comments --write` sets the white
+space of a JSON, JSON5, TOML or YAML document right and leaves every other
+byte as it was (D-335).
+
+```text
+$ cat app.toml
+[ server ]
+  port=8080   # the port
+  hosts=[ "a","b" ,
+     "c" ]
+$ configforge codec format app.toml --keep-comments
+[server]
+port = 8080   # the port
+hosts = ["a", "b",
+     "c"]
+```
+
+* A line stays a line: a list on one line is not taken apart. One empty line
+  of several is kept.
+* A level is as deep as the document's first one is, or two spaces.
+* What comes out is read again before it is shown: it has the values and the
+  comments of the document, or it is refused, as YAML with tabs for an
+  indentation is.
+* Without `--write` or `--out` it is printed. A file that is tidy is not written.
+* Without `--keep-comments`, `codec format` writes the document again from its
+  values, in the library's own layout and with no comments.
 
 ### Converting a file to UTF-8
 

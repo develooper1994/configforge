@@ -1,0 +1,21 @@
+
+
+# top
+[ server ]
+  port=8080   # the port
+  name  =  "a  b"
+
+
+
+list=[ 1,2 ,
+      3,  # three
+
+  4
+     ]
+u=[1, ]
+t={a=1,b = [ "x" ]}
+m = """
+  keep   
+   """
+[[ x ]]
+d = 1979-05-27 07:32:00Z

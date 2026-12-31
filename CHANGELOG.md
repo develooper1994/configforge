@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `configforge codec repair` mends a broken JSON or YAML document where the fault has one meaning, says each change with its place, and refuses the rest (D-333)
+- `configforge codec format --keep-comments` tidies the white space of JSON, JSON5, TOML and YAML and leaves every other byte, comments among them; `--write` does it in place (D-335)
 - `configforge query --emit-c <name>` writes a statement as a C function over the library's readers, for a program with no SQLite and no SQL in it (D-334)
 
 ### Fixed

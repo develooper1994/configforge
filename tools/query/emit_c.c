@@ -509,7 +509,11 @@ static void ec_enum(const ec_out* o, cf_sink* out, size_t i) {
     for (s = it->name; *s != '\0'; ++s) {
         const char c = (char)cf_to_upper(*s);
 
-        cf_sink_putc(out, ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) ? c : '_');
+        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+            cf_sink_putc(out, c);
+        } else {
+            cf_sink_putc(out, '_');
+        }
     }
 }
 
