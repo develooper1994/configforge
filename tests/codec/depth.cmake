@@ -3,7 +3,7 @@
 # deep, up to the ceiling.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>
-#   -DJSON=ON|OFF  -DFIXED=ON|OFF
+#   -DJSON=ON|OFF  -DFIXED=ON|OFF  -DYAML_OTHER=ON|OFF
 
 if(NOT JSON)
   message(STATUS "skipped: json is not in this build")
@@ -69,7 +69,9 @@ if(NOT FIXED)
       set(targets)
       foreach(format YAML TOML CBOR MSGPACK BSON UBJSON SMILE)
         # TOML's table paths stop at CF_KEY_MAX bytes, which 1024 levels pass.
-        if(${format} AND NOT (format MATCHES "^TOML$" AND levels EQUAL 1024))
+        # YAML through libyaml or libfyaml keeps the build's levels (docs/Limits.md).
+        if(${format} AND NOT (format MATCHES "^TOML$" AND levels EQUAL 1024)
+           AND NOT (format MATCHES "^YAML$" AND YAML_OTHER))
           string(TOLOWER ${format} name)
           list(APPEND targets ${name})
         endif()
