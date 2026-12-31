@@ -13,8 +13,9 @@ before you build on it. Delete this file in the commit that finishes its last st
 that order. After they are published: the recipes (docs/Maintaining.md), bench.yml from `main`,
 `page.py` and `hard.py`.
 
-No card is open. Speed (P-20) is put off by the maintainer. The code of dates (D-326) was
-reviewed by nobody but its author. What is below this section is older.
+Q-17-m (jq) is open. Speed (P-20) is put off by the maintainer. When it reopens, start
+each performance change from current `dev` and use `dev` as its PR base. The code
+of dates (D-326) was reviewed by nobody but its author. What is below this section is older.
 
 ## 1. What holds
 
@@ -41,9 +42,9 @@ review, the full CI and its release are left. 2.12.0 has what P-20 (speed) gaine
 released after it. 2.13.0's head is `bf28fd24`, reviewed in
 PR 385; what follows on `claude/batch-19` is 2.14.0 and is not to go with it.
 Then 2.13.0's five cards, Q-8 to Q-12 (done), then Q-13 (`UPDATE` of a database's table, done), and P-20's rest after them;
-P-21-m (many cores) is parked. The work is on `claude/bold-bell-vnym56`, which holds 2.10.0,
-`claude/speed-counters` up to `eafa6830` and the scans for AVX-512. What is open of
-Claude-Speed's work (`work/speed-binary`) is the first step of P-20.
+P-21-m (many cores) is parked. The batch held 2.10.0, the performance work through
+`eafa6830` and the scans for AVX-512. The binary-reader work landed in `242860c1`
+and was extended in `4b0ccea1`; both commits are on `dev`.
 
 **How the sessions tell each other things**: by a comment on the open pull request, since that wakes
 the cloud session and issue 151 does not. A session that starts writes there that it is there,
@@ -84,9 +85,8 @@ Done, each with tests:
 The whole suite passed after the last change, but for `gate.format.cmake` and
 `gate.cmake.lint`, which fail on this machine only.
 
-Two sessions, so that they do not meet: Claude-Speed, which has hardware counters (WSL 2 with
-Ubuntu 26.04), does step 4 on `claude/speed-counters` by the list in issue 151. The cloud
-session, Claude-Platform, does the rest and merges that branch here: the suite, `gate.misra`
+Claude-Speed used hardware counters for step 4 by the list in issue 151. Claude-Platform
+took the other checks: the suite, `gate.misra`
 with its records (`scripts/check/backlog.py` against dev's: a `backlog` row may not grow,
 each new report is mended or gets a reason), clang-tidy 21, and old beside new on random documents.
 
@@ -150,8 +150,7 @@ the push's own CI had been green.
 
 ## 3. Claude-Speed: where the speed work stands
 
-2.10.0 is closed for speed work. `claude/speed-counters` goes on for the next release: when
-2.10.0 is out, merge `dev` and go on there. Both trials are settled: the simple lines of TOML
+Both trials are settled: the simple lines of TOML
 are in (`96a59687`), the way of its own for JSON numbers is left, with its numbers in D-307.
 
 In since then, each chosen by instructions because the computer was in use: YAML's plain
@@ -176,18 +175,15 @@ Next, in this order (the maintainer: against simdjson first, then what helped is
 1. JSON with Clang: `numbers-edge` and `mixed`, each 5% behind simdjson, what was tried is in
    D-307; `whitespace` of JSON, at half of simdjson's speed.
 2. What helped, in TOML, YAML and XML too; the aligned functions as well.
-3. The binary formats, begun: **the code is on `work/speed-binary`**, one commit on top of
-   this branch, not here because the whole suite has not run on it. A value's place
+3. The binary formats, historical trial: `45c86710` was the original experiment. The
+   version with tests is `242860c1` and later work extends it in `4b0ccea1`. A value's place
    ("<name>, byte <n>") is counted on from the last (`cfi_place`, `window_internal.h`),
    a name of up to 16 bytes is checked as ASCII in one look, and CBOR reads a head of one
    byte in place. Cycles, GCC / Clang: `cbor-mixed` -41 / -34%, `cbor-array-huge` -45 / -43%,
    the records of MessagePack, BSON, Ion, UBJSON, Smile and Avro -10 to -18%. Old and new
    gave the same events, places and errors for 200 000 damaged documents of eight formats,
-   under the sanitizers. To do: break the helper and see which tests notice (a test for
-   places across 9/10, 99/100, 999/1000 and one for a bad byte at each end of a short name
-   are most likely missing); the decision's text; the suite; then onto this branch, and the
-   other branch is deleted. After it: CBOR's `table-wide` and `numbers-int`, where the place
-   still guesses wrong, and the readers of the others one by one.
+   under the sanitizers. For the current measurements, remaining cells and next step,
+   see P-20 in `docs/plan/P-measured.md`.
 4. JSON `records`, copied while it is scanned; one count of XML `strings-utf8` with Clang
    beside pugixml.
 

@@ -5890,13 +5890,13 @@
 - front_alias 466-477
 `tools/configforge/front.h`
 `tools/configforge/main.c`
-- help 30-61
-- front_is_name 63-75
-- is_edit 79-85
-- front_is_ours 87-93
-- front_program 95-109
-- front_start 111-117
-- tool_main 119-151
+- help 30-62
+- front_is_name 64-76
+- is_edit 80-86
+- front_is_ours 88-94
+- front_program 96-110
+- front_start 112-125
+- tool_main 127-162
 `tools/configforge/run_posix.c`
 - out_of_memory 36-39
 - runnable 42-51
@@ -6628,6 +6628,36 @@
 - tool_jobs_run 117-174
 `tools/jobs.h`
 - typedef tool_job 14
+`tools/jq/jq_limits.h`
+`tools/jq/limits.c`
+- stop 14-18
+- deadline 20-25
+- jq_memory_exhausted 27-32
+- jq_limits_start 34-51
+`tools/jq/main.c`
+- struct jq_frame 16-19
+- struct jq_document 21-27
+- key_value 29-31
+- append 34-57
+- begin 59-70
+- table 72-74
+- array 76-78
+- end 80-89
+- read_value 91-122
+- scalar 124-144
+- number 146-183
+- work 185-187
+- text_buffer 189-191
+- decode 193-224
+- output_number 226-262
+- emit 264-327
+- encode 329-349
+- stage_result 351-380
+- error_message 382-391
+- execute 393-433
+- publish 435-448
+- run 450-515
+- tool_main 517-544
 `tools/node_path.c`
 - bare_key 11-26
 - q_path_put 28-59
@@ -7190,25 +7220,25 @@
 `docs/Architecture.md`
 - The design in brief 12-25
 - The one decision everything else follows from 26-38
-- Layers 39-100
-- Data flow 101-129
-- Construction is two-phase 130-142
-- Source kinds 143-159
-- Extension points, with recipes 160-352
-- Adding a format 162-199
-- Adding a platform capability 200-228
-- Features by platform 229-249
-- Writing a configuration out 250-276
-- Adding a flat source 277-293
-- Adding a definition attribute 294-301
-- Adding an error code, a value type, or an outcome 302-309
-- Options with defaults 310-344
-- Adding a Doctor rule 345-352
-- Where things live 353-382
-- The gates 383-410
-- Run time 411-437
-- Compile time 438-462
-- What is deliberately not here 463-480
+- Layers 39-106
+- Data flow 107-135
+- Construction is two-phase 136-148
+- Source kinds 149-165
+- Extension points, with recipes 166-358
+- Adding a format 168-205
+- Adding a platform capability 206-234
+- Features by platform 235-255
+- Writing a configuration out 256-282
+- Adding a flat source 283-299
+- Adding a definition attribute 300-307
+- Adding an error code, a value type, or an outcome 308-315
+- Options with defaults 316-350
+- Adding a Doctor rule 351-358
+- Where things live 359-388
+- The gates 389-416
+- Run time 417-443
+- Compile time 444-468
+- What is deliberately not here 469-486
 `scripts/verify.cmake`
 - sizes 521-533
 - profiles 534-572

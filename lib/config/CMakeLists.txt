@@ -88,7 +88,8 @@ if(CF_WITH_SQLITE)
         "install sqlite, vcpkg install sqlite3) or point "
         "CMAKE_PREFIX_PATH at it")
   endif()
-  target_include_directories(${CF_FULL_TARGET} PRIVATE ${CF_SQLITE_INCLUDE_DIR})
+  target_include_directories(${CF_FULL_TARGET} SYSTEM
+                             PRIVATE ${CF_SQLITE_INCLUDE_DIR})
   # Linked where the target is made: here alone, the top-level
   # CMakeLists.txt in the whole project.
   if(NOT CF_WHOLE_PROJECT)

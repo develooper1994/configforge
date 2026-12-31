@@ -242,7 +242,7 @@
 | D-243 | Compact output in every text format that has layout to drop | `unit.serialize_alone`, `codec.convert`. |
 | D-244 | Expressions are total and small: concatenation and four operators, bounded by an option | `unit.test_expr`, `unit.test_reason`. |
 | D-245 | Applications can choose tighter document limits | `unit.test_budget`, `unit.test_limits`. |
-| D-246 | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | `query.pilot` [sqlite], `query.path` [sqlite], `query.replay` [sqlite], `query.remote` [postgres]. |
+| D-246 | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | `query.pilot` [query-sqlite], `query.path` [query-sqlite], `query.replay` [query-sqlite], `query.remote` [postgres]. |
 | D-247 | Drift over files can say which values break the contract | `front.diff`. |
 | D-248 | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | `unit.test_yaml`, `unit.test_roundtrip`. |
 | D-249 | A candidate records the source that gave it, apart from its rank | `unit.test_report`. |
@@ -310,21 +310,21 @@
 | D-311 | XML's writer declares prefixes | `unit.test_xml_emit`, `unit.test_xml`. |
 | D-312 | CSV and TSV are one table of records | `unit.test_csv`, `unit.test_stream_native`, `unit.test_text_vector`, `unit.test_fuzz`, `codec.convert`. |
 | D-313 | An HTML page is read for the data it carries | `unit.test_html`, `unit.test_fuzz`. |
-| D-314 | The rows of a query in every format that is written | `query.pilot` [sqlite]. |
+| D-314 | The rows of a query in every format that is written | `query.pilot` [query-sqlite]. |
 | D-315 | A document as a script of SQL, by its nodes | `codec.sql`, `codec.sql_run` [sqlite]. |
 | D-316 | A document's lists as related tables | `codec.sql`, `codec.sql_run` [sqlite]. |
-| D-317 | A database, or a script of SQL, as a document | `query.document` [sqlite], `query.remote` [postgres]. |
+| D-317 | A database, or a script of SQL, as a document | `query.document` [query-sqlite], `query.remote` [postgres]. |
 | D-318 | Documents and SQL held together, and COPY | `codec.sql`, `query.remote` [postgres]. |
 | D-319 | What every writer and every binary reader does for each value is shared | `unit.test_text_escape`, `unit.serialize_alone`, `unit.test_holds`, `unit.test_numeric`. |
-| D-320 | `UPDATE` changes a document in its own bytes | `query.update` [sqlite]. |
-| D-321 | The files a pattern matches are one table | `query.files` [sqlite], `query.replay` [sqlite]. |
-| D-322 | JSON Lines is one table of records | `unit.test_jsonl`, `unit.test_stream_native`, `unit.test_fuzz`, `codec.convert`, `query.pilot` [sqlite]. |
+| D-320 | `UPDATE` changes a document in its own bytes | `query.update` [query-sqlite]. |
+| D-321 | The files a pattern matches are one table | `query.files` [query-sqlite], `query.replay` [query-sqlite]. |
+| D-322 | JSON Lines is one table of records | `unit.test_jsonl`, `unit.test_stream_native`, `unit.test_fuzz`, `codec.convert`, `query.pilot` [query-sqlite]. |
 | D-323 | `codec check` reads many files on threads of the tool's own | `codec.jobs`. |
 | D-324 | A script of SQL for DuckDB | `codec.sql`, `codec.duckdb`. |
-| D-325 | `UPDATE` changes a table of SQLite or PostgreSQL | `query.update_db` [sqlite], `query.remote` [postgres]. |
+| D-325 | `UPDATE` changes a table of SQLite or PostgreSQL | `query.update_db` [query-sqlite], `query.remote` [postgres]. |
 | D-326 | One reader of dates and times, whose value is a text | `unit.test_datetime`, `unit.test_toml`, `unit.test_textformat`, `unit.test_bson`, `unit.test_msgpack`, `unit.test_ion`, `unit.test_plist`, `unit.test_bplist`, `unit.test_overrides`, `python.binding` [shared-python-ini]. |
-| D-327 | `query` works on texts | `query.replay` [sqlite]. |
-| D-328 | `UPDATE` sets texts made of the row | `query.update` [sqlite], `query.update_db` [sqlite], `query.remote` [postgres]. |
+| D-327 | `query` works on texts | `query.replay` [query-sqlite]. |
+| D-328 | `UPDATE` sets texts made of the row | `query.update` [query-sqlite], `query.update_db` [query-sqlite], `query.remote` [postgres]. |
 | D-329 | A value named like a secret is shown only when the program says so | `unit.test_secretlike`, `unit.test_secrets`, `unit.test_baked`. |
 | D-330 | A document's depth is held at run time, for reading and for writing, and from every language | `unit.test_dom`, `unit.test_budget`, `codec.depth`. |
 | D-331 | A document's depth can be raised while the program runs | `unit.test_dom`, `unit.test_budget`, `unit.test_oom_paths`, `codec.depth`. |

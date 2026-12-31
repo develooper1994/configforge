@@ -83,7 +83,7 @@ the program's exit code.
 | `configforge-diff` | Compares two documents by value. | [below](#configforge-diff) |
 | `configforge-doctor` | Reads provenance reports: `explain`, `dump`, `lint`, `diff`, `history`, `blame`, `import-*`. | [Doctor](Doctor.md) |
 | `configforge-codec` | The serialization library's own program: `formats`, `detect`, `check`, `dump`, `textconv`, `convert`, `format` and `recode`, on documents and never on a configuration. | [below](#configforge-codec) |
-| `configforge-query` | One SQL statement over documents and SQLite tables, read or, for a document, `UPDATE`d; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
+| `configforge-query` | One SQL statement over documents and SQLite tables, read or, for a document, `UPDATE`d. Selected by `CF_BUILD_QUERY`. | [below](#configforge-query) |
 | `configforge-gen` | The contract's own program: `configforge gen --schema` writes a JSON Schema contract as C, `configforge gen check` holds files to it, `configforge gen schema --from` drafts one from a sample file, `configforge gen hover` writes it again with a report's origins in its hover text. | [below](#configforge-gen) |
 
 ## configforge diff
@@ -1353,9 +1353,10 @@ language is written here, because it would not be tested.
 
 One SQL statement over documents read by ConfigForge's own
 readers and tables of SQLite and PostgreSQL, with no JSON in between
-(D-246). Built only with `CF_WITH_SQLITE` (the `full` profile turns it on),
-from the sqlite3 the library's build found; the library gains nothing from
-it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)). A statement
+(D-246). `CF_BUILD_QUERY=ON` builds the tool with its own SQLite dependency.
+`CF_BUILD_QUERY=AUTO`, the default, follows the SDK's `CF_WITH_SQLITE` setting.
+`CF_BUILD_QUERY=OFF` leaves the executable out. PostgreSQL needs `CF_WITH_PQ`
+as well ([below](#postgresql)). A statement
 only reads, but for [`UPDATE`](#update) of a document.
 
 ```text
@@ -1764,6 +1765,32 @@ changed     443              444
 missing     443              NULL
 unreported  443              NULL
 ```
+
+## configforge jq
+
+`configforge jq FILTER FILE [--as FORMAT] [--to FORMAT]` evaluates a jq
+filter on a document. The reader supplies values directly to libjq, and
+the result goes directly to the output format's writer. There is no
+intermediate JSON document. The output defaults to the input format.
+
+```sh
+configforge jq '.services[].name |= ascii_upcase' app.yaml --to yaml
+configforge jq '.port += 1' app.toml
+```
+
+Build the Linux tool with `-DCF_WITH_JQ=ON` and a libjq with the 1.7
+literal-number API. Without the option, the command reports that jq
+support is disabled and exits 2. Builds without tools do not discover
+libjq. The executable has its own dependency manifest installed with
+the tools.
+
+Unquoted YAML values use ConfigForge's ordinary scalar inference.
+Large integer literals survive an identity filter when the output
+format can represent them. Arithmetic follows libjq's number semantics.
+Output is rewritten, so comments are lost. Only JSON output permits
+multiple results, as a sequence of JSON values. Results are staged until
+the filter and serialization succeed. The tool limits processing to
+two seconds, 128 MiB of process address space and 32 MiB of staged output.
 
 ## From C
 

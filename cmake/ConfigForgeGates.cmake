@@ -347,9 +347,15 @@ function(configforge_add_gates tgt)
        AND CF_WITH_REPORT)
       list(APPEND trace_scopes doctor-report)
     endif()
-    # configforge-query and its tests exist only with sqlite3 (D-246).
-    if(CF_WITH_SQLITE AND CF_BUILD_TOOLS)
+    if(TARGET configforge_codec
+       AND CF_WITH_SQLITE
+       AND CF_WITH_EMIT
+       AND CF_WITH_JSON)
       list(APPEND trace_scopes sqlite)
+    endif()
+    # The query engine can use SQLite even if the SDK store is disabled.
+    if(TARGET configforge_query)
+      list(APPEND trace_scopes query-sqlite)
       if(CF_WITH_PQ)
         list(APPEND trace_scopes postgres)
       endif()

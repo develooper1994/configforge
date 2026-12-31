@@ -1,0 +1,44 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "configforge-jq-@PROJECT_VERSION@",
+  "documentNamespace": "https://spdx.org/spdxdocs/configforge-jq-@PROJECT_VERSION@",
+  "creationInfo": {
+    "created": "@CF_JQ_SBOM_CREATED@",
+    "creators": ["Tool: ConfigForge CMake"]
+  },
+  "packages": [
+    {
+      "name": "configforge-jq",
+      "SPDXID": "SPDXRef-Tool",
+      "versionInfo": "@PROJECT_VERSION@",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Zlib",
+      "licenseDeclared": "Zlib",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "name": "libjq",
+      "SPDXID": "SPDXRef-LibJq",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Tool"
+    },
+    {
+      "spdxElementId": "SPDXRef-Tool",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-LibJq"
+    }
+  ]
+}

@@ -87,6 +87,9 @@ endif()
 if(CF_BUILD_TOOLS AND TARGET configforge_query)
   add_subdirectory(query)
 endif()
+if(TARGET configforge_front)
+  add_subdirectory(jq)
+endif()
 
 # Every program with paths beyond a code page, on its command line.
 if(CF_BUILD_TOOLS AND CF_WITH_JSON)
