@@ -45,7 +45,11 @@ run(2 "a.json: ok" "cannot read no.json" check a.json no.json --missing error)
 run(0 "a.json: ok" "no.json is not there; it is left out" check a.json no.json
     --missing warn)
 run(0 "a.json: ok" - check a.json no.json --missing ignore)
-run(0 "a.json: ok" - check a.json no.json --missing ignore --jobs 4)
+# A build without threads takes one job.
+execute_process(COMMAND "${CODEC}" check --jobs 2 none ERROR_VARIABLE jobs_err OUTPUT_QUIET)
+if(NOT jobs_err MATCHES "this build has no threads")
+  run(0 "a.json: ok" - check a.json no.json --missing ignore --jobs 4)
+endif()
 run(1 "bad.json" "reason: syntax" check a.json bad.json no.json --missing ignore)
 run(2 - "none of the files is there" check no.json --missing ignore)
 run(2 - "takes error, warn or ignore" check a.json --missing maybe)

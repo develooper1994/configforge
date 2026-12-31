@@ -1463,7 +1463,8 @@ static void test_depth(void) {
             }
         }
         /* JSON Lines: the list "rows" of objects, the first of them in two. */
-        if (cf_codec_by_name("jsonl") != NULL) {
+        if ((cf_codec_by_name("jsonl") != NULL) &&
+            ((cf_codec_by_name("jsonl")->caps & CF_CODEC_WRITE) != 0u)) {
             const cf_codec* const c   = cf_codec_by_name("jsonl");
             cf_error              err = CF_ERROR_INIT;
             cf_blob               in;

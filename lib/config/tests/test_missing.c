@@ -53,6 +53,7 @@ static cf_builder* start(heard* h) {
 static const cf_pair port[]  = {{"server.port", "9000"}};
 static const cf_pair given[] = {{"db.password", "given"}};
 
+#if CF_WITH_JSON
 static cf_bool appear(const cf_source* source, cf_keyspace* keys) {
     FILE* file = fopen((const char*)source->ref, "wb");
     int   written;
@@ -136,6 +137,7 @@ static void test_source(void) {
     check(c == NULL, WHERE);
     cf_error_clear(&err);
 }
+#endif
 
 static void test_value(void) {
     heard       h;
@@ -263,8 +265,11 @@ static void test_explain(void) {
 }
 
 int main(void) {
+#if CF_WITH_JSON
+    /* The files that are not there are named as JSON. */
     test_source();
     test_source_appears_late();
+#endif
     test_value();
     test_ask();
     test_explain();
