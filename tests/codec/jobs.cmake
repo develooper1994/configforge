@@ -2,7 +2,7 @@
 # byte for byte, whatever the files are.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>
-#   -DJSON=ON|OFF
+#   -DJSON=ON|OFF  -DJSONL=ON|OFF
 
 if(NOT JSON)
   message(STATUS "skipped: json is not in this build")
@@ -73,6 +73,32 @@ endif()
 same("a format by its name" --as json ${mixed})
 same("a format that is none" --as nothing ${good})
 same("one file" g1.json)
+
+# One large file of JSON Lines is checked in pieces (D-336): what is wrong is found where
+# one thread finds it, on a border as well, and a line that is empty is no border.
+if(JSONL)
+  string(REPEAT "{\"id\": 12345, \"name\": \"a service\", \"tags\": [1, 2]}\n" 1000 block)
+  string(LENGTH "${block}" size)
+  math(EXPR blocks "5 * 1024 * 1024 / ${size}")
+  string(REPEAT "${block}" ${blocks} large)
+  file(WRITE ${WORK}/whole.jsonl "${large}")
+  file(WRITE ${WORK}/open.jsonl "${large}{\"id\": 1, \"id\"}\n${block}")
+  file(WRITE ${WORK}/empty.jsonl "${large}\n${block}")
+  file(WRITE ${WORK}/ends.jsonl "${large}\n\n")
+  file(WRITE ${WORK}/lines.txt "${large}")
+  # Every line empty but the objects': wherever a border falls, one is beside it.
+  string(REPLACE "\n" "\n \n" apart "${large}")
+  file(WRITE ${WORK}/apart.jsonl "${apart}")
+  same("one large file" whole.jsonl)
+  if(NOT one_out STREQUAL "exit 0\nwhole.jsonl: ok\n--\n")
+    message(FATAL_ERROR "one large file:\n${one_out}")
+  endif()
+  same("large files, some wrong" whole.jsonl open.jsonl empty.jsonl ends.jsonl apart.jsonl)
+  if(NOT one_out MATCHES "^exit 1\nwhole.jsonl: ok\nopen.jsonl: [^\n]*\nempty.jsonl: [^\n]*empty line[^\n]*\nends.jsonl: ok\napart.jsonl: [^\n]*empty line")
+    message(FATAL_ERROR "large files, some wrong:\n${one_out}")
+  endif()
+  same("a large file by its format" --as jsonl lines.txt)
+endif()
 
 foreach(bad 65 -1 x "" 1x 99999999999)
   run(refused --jobs "${bad}" g1.json)

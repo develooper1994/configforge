@@ -355,6 +355,7 @@ gets reopened every six months.
 | [D-333](decisions/D-333.md) | A broken document is mended only where the fault has one meaning | — | Built |
 | [D-334](decisions/D-334.md) | A query built into a program is a function over the reader's events | — | Built |
 | [D-335](decisions/D-335.md) | A document is tidied by its white space alone, and only when it reads the same after | — | Built |
+| [D-336](decisions/D-336.md) | One large JSON Lines file is checked in pieces, and nothing else is cut | — | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

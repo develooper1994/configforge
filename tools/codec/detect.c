@@ -291,11 +291,12 @@ static void ck_job(void* ctx, size_t i) {
     ck_run* const r    = (ck_run*)ctx;
     const char*   path = r->file[i];
     /* What is read once only, a pipe or standard input, is ck_file's alone. */
-    cf_arena* const ar  = (strcmp(path, "-") != 0 && out_file_regular(path))
-                              ? cf_arena_new(NULL, 0)
-                              : NULL;
-    cf_error        err = CF_ERROR_INIT;
-    cf_blob         blob;
+    cf_arena* const ar =
+        (r->held[i] == 0u && strcmp(path, "-") != 0 && out_file_regular(path))
+            ? cf_arena_new(NULL, 0)
+            : NULL;
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  blob;
 
     if (ar == NULL) {
         return;
@@ -313,6 +314,116 @@ static void ck_job(void* ctx, size_t i) {
         }
     }
     cf_arena_free(ar);
+}
+
+/* JSON Lines is the one format whose borders are certain without reading it: a line is
+   an object, and an object ends on its line. So one large file is checked in pieces,
+   each by itself (D-336). Fewer bytes than CK_LARGE are read sooner than the threads
+   are there; a piece is small beside a thread's share, so that all end together. */
+#define CK_LARGE ((size_t)4u * 1024u * 1024u)
+#define CK_PIECE ((size_t)1024u * 1024u)
+
+typedef struct ck_cut {
+    const ck_run*   run;
+    const cf_codec* c;
+    const char*     p;
+    const size_t*   at;   /* where the pieces begin, and the end behind the last */
+    unsigned char*  held; /* one a piece */
+} ck_cut;
+
+static void ck_piece(void* ctx, size_t i) {
+    const ck_cut* const k   = (const ck_cut*)ctx;
+    cf_arena* const     ar  = cf_arena_new(NULL, 0);
+    cf_error            err = CF_ERROR_INIT;
+    cf_blob             one;
+
+    if (ar != NULL) {
+        cf_blob_mem(&one, k->p + k->at[i], k->at[i + 1u] - k->at[i], "");
+        k->held[i] = ck_holds(k->run, k->c, &one, ar, &err) ? 1u : 0u;
+        cf_arena_free(ar);
+    }
+}
+
+/* Whether a document may be cut before p[i], behind a line feed: the line before is no
+   empty one, which is refused between two objects and allowed at the end, and what
+   follows is no mark that is allowed at the start alone. */
+static cf_bool ck_border(const char* p, size_t i) {
+    size_t k = i - 1u;
+
+    while (k > 0u && (p[k - 1u] == ' ' || p[k - 1u] == '\t' || p[k - 1u] == '\r')) {
+        --k;
+    }
+    return (k > 0u && p[k - 1u] != '\n' && p[i] == '{') ? CF_TRUE : CF_FALSE;
+}
+
+/* Where the pieces of `in` begin; their number, or 0 where it is not to be cut. */
+static size_t ck_borders(const cf_blob* in, size_t* at, size_t most) {
+    size_t n = 0u;
+    size_t i = 0u;
+
+    while (i < in->n && n < most) {
+        const char* end;
+
+        at[n++] = i;
+        if ((in->n - i) <= CK_PIECE) {
+            break;
+        }
+        end = (const char*)memchr(in->p + i + CK_PIECE, '\n', in->n - i - CK_PIECE);
+        if (end == NULL || (size_t)(end + 1 - in->p) == in->n) {
+            break;
+        }
+        i = (size_t)(end + 1 - in->p);
+        if (!ck_border(in->p, i)) {
+            return 0u;
+        }
+    }
+    at[n] = in->n;
+    return n;
+}
+
+/* The file at `path` in pieces, on all the threads and without a word: CF_TRUE when it
+   is well formed. In any other case it is for ck_file. */
+static cf_bool ck_pieces(const ck_run* r, const char* path) {
+    const cf_codec* const c = cf_codec_by_name("jsonl");
+    cf_arena*             ar;
+    cf_blob               blob;
+    cf_error              err = CF_ERROR_INIT;
+    cf_bool               ok  = CF_FALSE;
+
+    if (c == NULL || strcmp(path, "-") == 0 ||
+        ((r->named != NULL) ? (r->named != c)
+                            : (cf_codec_among(&c, 1, NULL, path) == NULL)) ||
+        !out_file_regular(path)) {
+        return CF_FALSE;
+    }
+    ar = cf_arena_new(NULL, 0);
+    if (ar == NULL) {
+        return CF_FALSE;
+    }
+    if (cf_blob_file(&blob, ar, path, &err) && blob.n >= CK_LARGE &&
+        !codec_is_packed(path, &blob)) {
+        const size_t most = (blob.n / CK_PIECE) + 1u;
+        ck_cut       k;
+        size_t*      at = (size_t*)cf_arena_alloc(ar, (most + 1u) * sizeof *at);
+
+        k.run  = r;
+        k.c    = c;
+        k.p    = blob.p;
+        k.at   = at;
+        k.held = (unsigned char*)cf_arena_alloc(ar, most);
+        if (at != NULL && k.held != NULL) {
+            const size_t n = ck_borders(&blob, at, most);
+            size_t       i;
+
+            (void)memset(k.held, 0, most);
+            tool_jobs_run(r->jobs, n, ck_piece, &k);
+            for (i = 0u; i < n && k.held[i] != 0u; ++i) {
+            }
+            ok = (n != 0u && i == n) ? CF_TRUE : CF_FALSE;
+        }
+    }
+    cf_arena_free(ar);
+    return ok;
 }
 
 /* One file, and what is said of it. */
@@ -435,11 +546,20 @@ int codec_check(int argc, char** argv) {
         r.named = cf_codec_by_name(r.as);
     }
     /* A schema's codec is made anew for each file, and an unknown name is refused. */
-    if (r.jobs > 1u && r.files > 1u && r.by.path == NULL &&
-        (r.as == NULL || r.named != NULL)) {
+    if (r.jobs > 1u && r.by.path == NULL && (r.as == NULL || r.named != NULL)) {
         r.held = (unsigned char*)calloc(r.files, 1u);
-        if (r.held != NULL) {
+        /* Files enough for every thread: a file each, and nothing to share out. */
+        if (r.held != NULL && r.files >= r.jobs) {
             tool_jobs_run(r.jobs, r.files, ck_job, &r);
+        } else if (r.held != NULL) {
+            for (i = 0; i < r.files; ++i) {
+                r.held[i] = ck_pieces(&r, r.file[i]) ? 1u : 0u;
+            }
+            if (r.files > 1u) {
+                tool_jobs_run(r.jobs, r.files, ck_job, &r);
+            }
+        } else {
+            /* as without --jobs */
         }
     }
     for (i = 0; i < r.files; ++i) {

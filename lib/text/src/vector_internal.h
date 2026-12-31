@@ -299,11 +299,13 @@ CF_INLINE cf_bool vector_widest(void) {
 }
 #endif
 
-size_t cfi_wide_plain(const char* p, size_t n, char quote);
-size_t cfi_wide_plain_ascii(const char* p, size_t n, char quote);
-size_t cfi_wide_markup(const char* p, size_t n, char other);
-size_t cfi_wide_ascii(const char* p, size_t n);
-size_t cfi_wide_utf8(const char* p, size_t at, size_t n);
+size_t      cfi_wide_plain(const char* p, size_t n, char quote);
+size_t      cfi_wide_plain_ascii(const char* p, size_t n, char quote);
+size_t      cfi_wide_markup(const char* p, size_t n, char other);
+size_t      cfi_wide_ascii(const char* p, size_t n);
+const char* cfi_wide_blanks(const char* p, const char* end, unsigned* lines,
+                            const char** line_start);
+size_t      cfi_wide_utf8(const char* p, size_t at, size_t n);
 #endif
 
 #endif

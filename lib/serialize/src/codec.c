@@ -501,6 +501,12 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
         !cf_encoding_check(in->name, in->p, in->n, err)) {
         return CF_FALSE;
     }
+    /* Most sinks ask for no levels of their own, and are given as they are. */
+    if ((out == NULL) ||
+        (out->size < (offsetof(cf_doc_sink, max_depth) + sizeof out->max_depth)) ||
+        (out->max_depth == 0u)) {
+        return cfi_codec_decode_raw(c, in, out, err);
+    }
     if (!guard_sink(&g, out, (in != NULL) ? in->name : NULL, err, &to)) {
         return CF_FALSE;
     }

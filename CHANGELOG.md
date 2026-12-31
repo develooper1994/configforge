@@ -14,6 +14,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Changed
 
 - XML with many small nested elements is read 10 to 22% faster: the look ahead for lists steps over an end tag without a search (P-20)
+- Long runs of spaces, tabs and line feeds are passed 64 bytes at a time where the processor has AVX2: documents that are mostly white space are read 20 to 50% faster, in JSON, YAML, TOML, INI and XML alike (P-20)
+- Very small JSON documents are read about 12% faster (P-20)
+- `configforge codec check --jobs` shares one JSON Lines file of 4 MiB or more out among its threads (D-336)
 
 ### Fixed
 

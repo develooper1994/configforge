@@ -836,6 +836,17 @@ enum { JS_FAILED, JS_MEMBER, JS_CLOSED };
    the close. */
 static CF_NOINLINE int js_between_more(js_scan* s, cf_bool first, char close,
                                        const char* unclosed, const char* expected) {
+    /* One line feed, and then the close or the first. */
+    if (((s->t.p + 1) < s->t.soft) && (*s->t.p == '\n') &&
+        ((s->t.p[1] == close) || ((first != CF_FALSE) && js_solid(s->t.p[1])))) {
+        const cf_bool ends = (s->t.p[1] == close) ? CF_TRUE : CF_FALSE;
+
+        ++s->t.p;
+        s->t.tr.line_start = s->t.p;
+        ++s->t.tr.line;
+        s->t.p += (ends != CF_FALSE) ? 1 : 0;
+        return (ends != CF_FALSE) ? JS_CLOSED : JS_MEMBER;
+    }
     /* A line feed and its indentation, or a space, here too, but for a run that is long
        by its look. */
     if (((s->t.soft - s->t.p) <= JS_INDENT) ||
@@ -1521,7 +1532,7 @@ static JS_ALIGNED cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen
     return CF_TRUE;
 }
 
-static void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool json5) {
+CF_INLINE void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool json5) {
     s->out     = out;
     s->err     = err;
     s->depth   = 0;
@@ -1542,7 +1553,7 @@ static void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool 
 }
 
 /* To the document's '{'. */
-static cf_bool js_top(js_scan* s) {
+CF_INLINE cf_bool js_top(js_scan* s) {
     if (!js_space(s)) {
         return CF_FALSE;
     }
@@ -1561,7 +1572,12 @@ static cf_bool js_top(js_scan* s) {
 }
 
 /* Nothing but white space after it. */
-static cf_bool js_bottom(js_scan* s) {
+CF_INLINE cf_bool js_bottom(js_scan* s) {
+    /* A whole document most often ends here, or with one line feed. */
+    if (((s->t.end - s->t.p) <= 1) && ((s->t.p == s->t.end) || (*s->t.p == '\n')) &&
+        !cfi_streamed(s->t.w)) {
+        return CF_TRUE;
+    }
     if (!js_space(s)) {
         return CF_FALSE;
     }
@@ -1571,7 +1587,7 @@ static cf_bool js_bottom(js_scan* s) {
 }
 
 /* The document, its text at s->t. */
-static cf_bool js_document(js_scan* s, const cf_doc_sink* out, cf_error* err,
+CF_INLINE cf_bool js_document(js_scan* s, const cf_doc_sink* out, cf_error* err,
                            cf_bool json5) {
     js_start(s, out, err, json5);
     return (js_top(s) && js_object(s, NULL, 0) && js_bottom(s)) ? CF_TRUE : CF_FALSE;

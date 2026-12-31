@@ -488,7 +488,6 @@ static size_t rp_tabs(const char* path, const cf_blob* in, size_t width, cf_bool
     at.line = 0ul;
     at.col  = 1ul;
     while (i < in->n) {
-        char   text[80];
         size_t n = 0u;
 
         ++at.line;
@@ -497,6 +496,8 @@ static size_t rp_tabs(const char* path, const cf_blob* in, size_t width, cf_bool
             ++i;
         }
         if (n != 0u) {
+            char text[80];
+
             ++lines;
             (void)sprintf(text, "%lu tab%s made %lu spaces", (unsigned long)n,
                           (n == 1u) ? "" : "s", (unsigned long)(n * width));
@@ -529,8 +530,8 @@ static rp_place rp_first_tab(const cf_blob* in) {
 
 /* `in` with its tabs as spaces, `n` bytes in `out`: the widths a tab may have are all
    tried, and those that read have to be one document. */
-static cf_bool rp_yaml(const char* path, const cf_codec* c, cf_blob* in, char* out,
-                       size_t* n) {
+static cf_bool rp_yaml(const char* path, const cf_codec* c, const cf_blob* in,
+                       char* out, size_t* n) {
     static cf_error err  = CF_ERROR_INIT;
     const size_t    like = codec_yaml_level(in);
     cf_dom*         kept = NULL;

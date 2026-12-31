@@ -206,7 +206,17 @@ typedef struct cfi_text {
 #define CFI_TEXT_AHEAD 16u
 
 /* The whole document, past its byte order mark. */
-void cfi_text_open(cfi_text* t, const cf_blob* in);
+CF_INLINE void cfi_text_open(cfi_text* t, const cf_blob* in) {
+    (void)memset(t, 0, sizeof *t);
+    t->base = in->p;
+    t->p    = in->p;
+    if ((in->n >= 3u) && ((unsigned char)in->p[0] == 0xEFu)) {
+        t->p += cf_blob_skip_bom(in);
+    }
+    t->end  = in->p + in->n;
+    t->soft = t->end;
+    cf_text_track_init(&t->tr, t->p);
+}
 
 /* A feed's, whose window `w` was opened, past its byte order mark. CF_FALSE when
    the feed failed. */

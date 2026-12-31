@@ -3385,25 +3385,25 @@
 - cfi_depth_guard_sink 402-438
 - cfi_depth_guard_said 440-460
 - guard_sink 464-489
-- cf_codec_decode 491-509
-- cf_codec_decode_insitu 511-560
-- codec_has_stream 567-572
-- cf_codec_decode_stream 578-643
-- struct cf_format_info 653-661
-- cf_format_of_path 729-742
-- cf_format_at 744-751
-- cf_format_holds 753-769
-- cf_format_reads 771-784
-- cf_format_limits 786-800
-- cf_format_option 802-814
-- cf_sink_key_limit 820-827
-- cfi_sink_numbers 829-834
-- cf_sink_number 836-844
-- cf_sink_grow 846-871
-- struct deeper 881-885
-- deeper_of 887-935
-- cfi_encoder_room 938-955
-- cfi_encoder_deepen 957-979
+- cf_codec_decode 491-515
+- cf_codec_decode_insitu 517-566
+- codec_has_stream 573-578
+- cf_codec_decode_stream 584-649
+- struct cf_format_info 659-667
+- cf_format_of_path 735-748
+- cf_format_at 750-757
+- cf_format_holds 759-775
+- cf_format_reads 777-790
+- cf_format_limits 792-806
+- cf_format_option 808-820
+- cf_sink_key_limit 826-833
+- cfi_sink_numbers 835-840
+- cf_sink_number 842-850
+- cf_sink_grow 852-877
+- struct deeper 887-891
+- deeper_of 893-941
+- cfi_encoder_room 944-961
+- cfi_encoder_deepen 963-985
 `lib/serialize/src/codecs_internal.h`
 - struct cfi_depth_guard 80-86
 `lib/serialize/src/compose.c`
@@ -3942,53 +3942,53 @@
 - js_hold 775-789
 - js_solid 792-796
 - js_comma 801-826
-- js_between_more 837-897
-- js_between 900-915
-- js_member_name 921-956
-- js_name_lies 961-984
-- js_stops 988-994
-- js_name_near 998-1018
-- js_kept 1022-1027
-- js_object 1029-1092
-- js_numeric 1096-1098
-- js_numbers 1104-1139
-- js_array 1142-1183
-- js_text_scalar 1185-1198
-- js_text_insitu 1205-1215
-- js_text_kept 1222-1280
-- js_text 1284-1331
-- js_members 1348-1419
-- js_counted 1422-1433
-- js_scalar_at 1437-1522
-- js_start 1524-1542
-- js_top 1545-1561
-- js_bottom 1564-1571
-- js_document 1574-1578
-- js_part_members 1582-1617
-- cfi_json_part 1619-1639
-- js_lines 1645-1697
-- jsonl_decode 1699-1709
-- js_decode 1712-1728
-- js_open_feed 1732-1747
-- js_decode_feed 1750-1758
-- jsonl_decode_stream 1761-1769
-- json_decode_stream 1773-1777
-- json5_decode_stream 1779-1783
-- json_decode 1792-1799
-- cfi_json_projection_probe 1802-1808
-- json5_decode 1811-1818
-- cfi_json_decode_insitu 1821-1832
-- js_lazy_scan 1841-1849
-- js_lazy_string 1853-1901
-- js_lazy_word 1904-1910
-- js_lazy_name 1913-1935
-- js_lazy_walk 1939-2007
-- cfi_json_lazy_index 2009-2015
-- cfi_json_lazy_name 2017-2032
-- js_lazy_same 2035-2041
-- cfi_json_lazy_named 2043-2097
-- js_lazy_read 2100-2142
-- cfi_json_lazy_value 2144-2161
+- js_between_more 837-908
+- js_between 911-926
+- js_member_name 932-967
+- js_name_lies 972-995
+- js_stops 999-1005
+- js_name_near 1009-1029
+- js_kept 1033-1038
+- js_object 1040-1103
+- js_numeric 1107-1109
+- js_numbers 1115-1150
+- js_array 1153-1194
+- js_text_scalar 1196-1209
+- js_text_insitu 1216-1226
+- js_text_kept 1233-1291
+- js_text 1295-1342
+- js_members 1359-1430
+- js_counted 1433-1444
+- js_scalar_at 1448-1533
+- js_start 1535-1553
+- js_top 1556-1572
+- js_bottom 1575-1587
+- js_document 1590-1594
+- js_part_members 1598-1633
+- cfi_json_part 1635-1655
+- js_lines 1661-1713
+- jsonl_decode 1715-1725
+- js_decode 1728-1744
+- js_open_feed 1748-1763
+- js_decode_feed 1766-1774
+- jsonl_decode_stream 1777-1785
+- json_decode_stream 1789-1793
+- json5_decode_stream 1795-1799
+- json_decode 1808-1815
+- cfi_json_projection_probe 1818-1824
+- json5_decode 1827-1834
+- cfi_json_decode_insitu 1837-1848
+- js_lazy_scan 1857-1865
+- js_lazy_string 1869-1917
+- js_lazy_word 1920-1926
+- js_lazy_name 1929-1951
+- js_lazy_walk 1955-2023
+- cfi_json_lazy_index 2025-2031
+- cfi_json_lazy_name 2033-2048
+- js_lazy_same 2051-2057
+- cfi_json_lazy_named 2059-2113
+- js_lazy_read 2116-2158
+- cfi_json_lazy_value 2160-2177
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -4844,15 +4844,14 @@
 - cfi_view_fill 389-403
 - cfi_view_ended 405-412
 - cfi_view_gather 414-426
-- cfi_text_open 432-439
-- cfi_text_stream 441-457
-- text_move 460-469
-- cfi_text_more 471-489
-- text_gather 492-525
-- cfi_text_hold 527-551
-- text_skip_comment 554-582
-- cfi_text_comment 584-603
-- cfi_text_skip_more 605-656
+- cfi_text_stream 432-448
+- text_move 451-460
+- cfi_text_more 462-480
+- text_gather 483-516
+- cfi_text_hold 518-542
+- text_skip_comment 545-573
+- cfi_text_comment 575-594
+- cfi_text_skip_more 596-647
 `lib/serialize/src/window_internal.h`
 - cfi_streamed 19-26
 - struct cfi_gather 29-32
@@ -4868,12 +4867,13 @@
 - place_digits 156-164
 - cfi_place_at 170-186
 - struct cfi_text 190-203
-- cfi_text_offset 215-217
-- cfi_text_col 219-223
-- cfi_text_failed 226-228
-- cfi_text_short 231-235
-- typedef cfi_text_ends 243
-- cfi_text_skip 257-262
+- cfi_text_open 209-219
+- cfi_text_offset 225-227
+- cfi_text_col 229-233
+- cfi_text_failed 236-238
+- cfi_text_short 241-245
+- typedef cfi_text_ends 253
+- cfi_text_skip 267-272
 `lib/serialize/src/xml.c`
 - struct xml_name 93-96
 - struct xml_slot 102-106
@@ -5333,9 +5333,9 @@
 - text_block_comment 112-133
 - space_sixteen 140-147
 - space_blocks 152-181
-- space_words 187-245
-- cfi_text_blank_run 248-259
-- cf_text_skip 261-331
+- space_words 187-255
+- cfi_text_blank_run 258-269
+- cf_text_skip 271-346
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15
@@ -5415,19 +5415,21 @@
 - cfi_wide_plain 68-85
 - cfi_wide_plain_ascii 88-107
 - cfi_wide_markup 110-130
-- cfi_wide_ascii 133-147
-- wide_table 218-222
-- wide_upper 225-227
-- wide_pair 230-238
-- wide_due 241-246
-- wide_wrong 251-255
-- widest_load 264-268
-- widest_all 270-272
-- widest_table 274-278
-- widest_upper 280-282
-- widest_utf8 285-315
-- cfi_wide_utf8 320-347
-- typedef cfi_wide_none 352
+- wide_blanks 143-152
+- cfi_wide_blanks 157-180
+- cfi_wide_ascii 183-197
+- wide_table 268-272
+- wide_upper 275-277
+- wide_pair 280-288
+- wide_due 291-296
+- wide_wrong 301-305
+- widest_load 314-318
+- widest_all 320-322
+- widest_table 324-328
+- widest_upper 330-332
+- widest_utf8 335-365
+- cfi_wide_utf8 370-397
+- typedef cfi_wide_none 402
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35
@@ -5563,11 +5565,16 @@
 - ck_usage 242-246
 - struct ck_run 250-264
 - ck_holds 266-285
-- ck_job 290-316
-- ck_file 319-346
-- ck_jobs 349-367
-- ck_args 370-418
-- codec_check 420-462
+- ck_job 290-317
+- struct ck_cut 326-332
+- ck_piece 334-345
+- ck_border 350-357
+- ck_borders 360-382
+- ck_pieces 386-427
+- ck_file 430-457
+- ck_jobs 460-478
+- ck_args 481-529
+- codec_check 531-582
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-51
@@ -5768,16 +5775,16 @@
 - rp_untab 418-435
 - codec_same_nodes 437-456
 - codec_yaml_level 459-480
-- rp_tabs 483-513
-- rp_first_tab 516-528
-- rp_yaml 532-570
-- rp_line 577-585
-- rp_fence 589-625
-- rp_reads 629-652
-- rp_hint 655-664
-- rp_mend 667-721
-- rp_parse 723-751
-- codec_repair 753-795
+- rp_tabs 483-514
+- rp_first_tab 517-529
+- rp_yaml 533-571
+- rp_line 578-586
+- rp_fence 590-626
+- rp_reads 630-653
+- rp_hint 656-665
+- rp_mend 668-722
+- rp_parse 724-752
+- codec_repair 754-796
 `tools/codec/schema.c`
 - struct sc_kind 14-17
 - codec_schema_flag 26-32

@@ -2,7 +2,7 @@
 # that was meant, or is refused; one that is right comes back byte for byte.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DDATA=<tests/codec/data>
-#   -DJSON=ON|OFF  -DYAML=ON|OFF
+#   -DJSON=ON|OFF  -DYAML=ON|OFF  -DREAL=ON|OFF
 
 file(REMOVE_RECURSE ${WORK})
 file(MAKE_DIRECTORY ${WORK})
@@ -83,8 +83,10 @@ if(JSON)
     run(2 "${name}.in:1:" ${cases}/${name}.in --as json)
     run(2 "${name}.in:1:" ${cases}/${name}.in --as json --truncated)
   endforeach()
-  run(0 - ${cases}/unchanged.json)
-  same(${WORK}/out ${cases}/unchanged.json)
+  if(REAL) # it has one
+    run(0 - ${cases}/unchanged.json)
+    same(${WORK}/out ${cases}/unchanged.json)
+  endif()
 
   # Every kind of change with its own line; each is said once and with its place.
   becomes(

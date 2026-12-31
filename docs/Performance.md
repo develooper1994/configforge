@@ -1180,8 +1180,8 @@ of one reading under callgrind, which has no AVX-512.
 
 | Cell | Rival | Time, GCC and Clang | Work, GCC | What was tried, and what is left |
 | ---- | ----- | ------------------- | --------- | -------------------------------- |
-| JSON `many-tiny` (48 bytes each) | simdjson, yyjson | 0.39 and 0.40; 0.67 and 0.69 | 1.86; 1.40 | A quarter of the work is what a document costs before its first byte: the UTF-8 check, the sink, the state. Its steps joined into one did 3 to 5% less work and no steady time, and were taken back |
-| JSON `whitespace` | simdjson | 0.38 and 0.31 | 1.80 | simdjson marks 64 bytes at a step for the whole document. Wide vectors for our runs of 250 to 500 blanks did not pay for the question which there are |
+| JSON `many-tiny` (48 bytes each) | simdjson, yyjson | 0.42 and 0.46; 0.77 and 0.79 after a gain of 12% | 1.86; 1.40 before | What a document costs before its first byte: the state is made in place, a sink with no levels of its own is passed on as it is, a line feed at either end is one step. A shorter way inside the loop over members cost `nest-deep` 33% and was taken back |
+| JSON `whitespace` | simdjson | 0.61 and 0.63 after a gain of 37 and 47% | 1.80, then 1.44 | Its question for a blank, one table look for 64 bytes, is ours for a run (D-309); it asks once for the whole document, we once a run. 64 bytes in one AVX-512 register gave 0 to 7% more and were not kept |
 | XML `nest-deep` | pugixml | 0.78 and 0.62 before a gain of 22 and 10% | 1.77, then 1.67 | We read ahead to know which elements are a list, count places and check UTF-8; pugixml does none of the three |
 | JSON `numbers-edge` | simdjson | 0.83 and 0.90 | 1.13 | The least integer without a second reading cost lists 12 to 16% |
 | JSON `strings-escape` | simdjson | 0.88 and 1.16 | 1.39 | one compiler's |
@@ -1193,27 +1193,30 @@ asked for, and gives no events.
 
 ## One document on many cores
 
-Measured 2026-12-31, before any code of the library (P-21-m), and not built. JSON
-Lines of 256 MiB, a record of some 160 bytes, cut at line ends, a thread a piece, best
-of 5, on the machine above; four runs:
+Measured 2026-12-31 (P-21-m): JSON Lines, a record of some 160 bytes, cut at line ends,
+on the machine above, against one thread. Pieces of 64 KiB to 1 MiB are taken in turn
+from a ring of 16, whichever size was best; the calling thread reads pieces too while
+it waits.
 
-| Cores | Each piece read by itself | Read apart, events given in one order |
-| ----: | ------------------------- | ------------------------------------- |
-| 1 | 582 to 617 MiB/s | 0.70 to 0.87 of one thread |
-| 2 | 1.03 to 1.77 times | 0.94 to 1.37 times |
-| 4 | 1.65 to 2.09 times | 2.00 to 2.16 times |
+| Document | 4 cores, no order asked | 4 cores, events in one order | the same, with some work a value |
+| -------: | ----------------------- | ---------------------------- | -------------------------------- |
+| 1 MiB | 0.8 times | 1.3 | 1.0 |
+| 4 MiB | 2.9 | 1.5 | 1.0 |
+| 16 MiB | 3.4 | 1.8 | 1.0 |
+| 64 MiB | 4.2 | 1.6 | 1.2 |
+| 256 MiB | 4.2 | 1.6 | 1.0 |
 
-The library gives one order of events, so the second column is what it could do.
-It needs a record of 32 bytes for each event, 617 MiB beside the 256 of the
-document, and the program's own part stays on one core: this one only adds up a
-hash. It is the best format for it; the card asked for twice the speed on 4 cores
-of a list of records, whose cut costs a pass of its own. Two cores gain nothing
-and four gain it only in this best case, so there is no code for it. Memory was
-not the limit (10 GiB/s on one core, 30 on four).
+The order is the limit, not the threads: giving the events is one core's work, and what
+the program does with them is as well. On 2 cores the ordered reading gains nothing. A
+first design read all pieces, then gave all events; it reached 2.0 to 2.2 times at 256
+MiB and took 617 MiB beside the document. So the library reads a document on the
+caller's thread. Where no order is asked, the cores are used: `codec check --jobs`
+shares one large JSON Lines file out (D-336), 256 MiB in 228 ms in place of 534, of which
+reading the file is one core's.
 
-A program that has such a file gets the first column with what there is: cut the
+A program that needs no order gets the first column with what there is: cut the
 text at line ends, and give each piece to a thread with `cf_codec_by_name("jsonl")`, a sink
-and an arena of its own. For many files there is `codec check --jobs <n>`.
+and an arena of its own.
 
 ## Many files
 

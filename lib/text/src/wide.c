@@ -129,6 +129,56 @@ WIDE size_t cfi_wide_markup(const char* p, size_t n, char other) {
     return i;
 }
 
+/* A byte is a blank where the table gives it back for its low half: simdjson's question
+   for white space, one look for the three. The first is for 0x20, 9 and 10 for the tab
+   and the line feed; no other byte is the one at its place. */
+static const unsigned char wide_blank[16] = {0x20u, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu,
+                                             0xFFu, 0xFFu, 0xFFu, 0x09u, 0x0Au, 0xFFu,
+                                             0xFFu, 0xFFu, 0xFFu, 0xFFu};
+
+#define WIDE_COUNTS __attribute__((target("avx2,popcnt")))
+
+/* A bit for each of the sixty-four bytes at p that is a blank, and in *feeds for each
+   that is a line feed. */
+WIDE_COUNTS CF_INLINE cf_u64 wide_blanks(const char* p, __m256i table, cf_u64* feeds) {
+    const __m256i a = wide_load(p);
+    const __m256i b = wide_load(p + WIDE_BYTES);
+
+    *feeds =
+        ((cf_u64)wide_mask(wide_is(b, 0x0Au)) << 32) | wide_mask(wide_is(a, 0x0Au));
+    return ((cf_u64)wide_mask(_mm256_cmpeq_epi8(b, _mm256_shuffle_epi8(table, b)))
+            << 32) |
+           wide_mask(_mm256_cmpeq_epi8(a, _mm256_shuffle_epi8(table, a)));
+}
+
+/* Past the spaces, tabs and line feeds at p, to the first other byte or to where fewer
+   than sixty-four are left. The lines are counted, and *line_start is behind the last
+   line feed; it stays where there is none. */
+WIDE_COUNTS const char* cfi_wide_blanks(const char* p, const char* end, unsigned* lines,
+                                        const char** line_start) {
+    const void* const at = wide_blank;
+    const __m256i     table =
+        _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)at));
+
+    while ((size_t)(end - p) >= WIDE_STEP) {
+        cf_u64       feeds;
+        const cf_u64 other = ~wide_blanks(p, table, &feeds);
+
+        if (other != (cf_u64)0) {
+            feeds &= (other - (cf_u64)1) & ~other; /* those below its first */
+        }
+        if (feeds != (cf_u64)0) {
+            *lines += (unsigned)__builtin_popcountll(feeds);
+            *line_start = &p[64 - __builtin_clzll(feeds)];
+        }
+        if (other != (cf_u64)0) {
+            return &p[__builtin_ctzll(other)];
+        }
+        p += WIDE_STEP;
+    }
+    return p;
+}
+
 /* The run of ASCII. */
 WIDE size_t cfi_wide_ascii(const char* p, size_t n) {
     size_t i = 0u;

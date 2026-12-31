@@ -212,6 +212,16 @@ static const char* space_words(cf_text_track* t, const char* p, const char* end)
             return p;
         }
         if ((size_t)(end - p) >= SPACE_BLOCK) {
+#ifdef VECTOR_WIDE
+            /* Long by its look: a byte of the next sixteen is asked first. */
+            if (((unsigned char)p[VECTOR_BYTES - 1u] <= 0x20u) && vector_wide()) {
+                p = cfi_wide_blanks(p, end, &t->line, &t->line_start);
+                if ((size_t)(end - p) >= SPACE_BLOCK) {
+                    return p;
+                }
+                continue;
+            }
+#endif
             p = space_blocks(t, p, end);
         }
     }
@@ -273,6 +283,11 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
         size_t      n;
         const char* next;
 
+        /* Most often a value or a mark ends it: neither a blank nor a comment. */
+        if (((unsigned char)(*p - '!') < (unsigned char)(0x7Fu - 0x21u)) &&
+            (*p != '/') && (*p != '#')) {
+            break;
+        }
         if (*p == ' ') { /* a blank of every set: the indentation */
             ++p;
             continue;

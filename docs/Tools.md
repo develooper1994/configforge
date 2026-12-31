@@ -390,7 +390,9 @@ alone is detected at the build's depth: name a deeper one with `--as`.
 there are processors and 64 at most; without the option it is one (D-323). The
 output and the exit code are the same whatever `n` is, in the order of the
 files. On 4 cores it is 3.8 times as fast, over 1000 small files as over 40 of 10
-MiB, and as many files as threads are in memory at once. Standard input,
+MiB, and as many files as threads are in memory at once. With fewer files than
+threads, a JSON Lines file of 4 MiB or more is itself shared out (D-336): 256 MiB
+take 0.23 s in place of 0.53 on 4 cores. Standard input,
 compressed files and a run with `--schema` stay on one thread.
 
 **Files that are not there.** `check` and `combine` take `--missing <how>` (D-332):
