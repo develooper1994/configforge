@@ -655,7 +655,8 @@ static cf_bool dom_rows_in(const cf_dom* d, cf_arena* ar, const cf_doc_sink* s,
     for (r = rows->first; ok && (r != NULL); r = r->next) {
         ok = (dom_record(s, &cols, r, cells) == NULL) ? CF_TRUE : CF_FALSE;
     }
-    if (!ok || !s->end(s->ctx) || !s->end(s->ctx)) {
+    ok = (ok && s->end(s->ctx)) ? CF_TRUE : CF_FALSE; /* the list, then the document */
+    if (!ok || !s->end(s->ctx)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, c->name,
                             "the '%s' encoder refused the document", c->name);
     }

@@ -208,7 +208,7 @@ CF_INLINE cf_bool xe_known(const xml_enc* e, const char* p, size_t n) {
 
 /* The declarations of the last table are over: its own name's prefix is one of them or
    one from above. */
-CF_INLINE cf_bool xe_settled(xml_enc* e) {
+CF_INLINE cf_bool xe_settled(const xml_enc* e) {
     const unsigned top = e->frames - 1u;
 
     if ((xe_is(e)[top] & XE_ASKS) == 0u) {
@@ -529,7 +529,7 @@ static cf_bool xe_array(void* ctx, const char* name, size_t n) {
 }
 
 /* One element more of the array in the frame `at`. */
-static void xe_count(xml_enc* e, unsigned at) {
+static void xe_count(const xml_enc* e, unsigned at) {
     if ((xe_is(e)[at] & XE_ARRAY) != 0u) {
         xe_is(e)[at] |=
             (unsigned char)(((xe_is(e)[at] & XE_ONE) != 0u) ? XE_TWO : XE_ONE);
