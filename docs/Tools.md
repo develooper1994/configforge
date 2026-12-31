@@ -1355,8 +1355,9 @@ One SQL statement over documents read by ConfigForge's own
 readers and tables of SQLite and PostgreSQL, with no JSON in between
 (D-246). `CF_BUILD_QUERY=ON` builds the tool with its own SQLite dependency.
 `CF_BUILD_QUERY=AUTO`, the default, follows the SDK's `CF_WITH_SQLITE` setting.
-`CF_BUILD_QUERY=OFF` leaves the executable out. PostgreSQL needs `CF_WITH_PQ`
-as well ([below](#postgresql)). A statement
+`CF_BUILD_QUERY=OFF` leaves the executable out. The release archives carry the
+tool with SQLite inside and without PostgreSQL, which needs a
+build with `CF_WITH_PQ` ([below](#postgresql)). A statement
 only reads, but for [`UPDATE`](#update) of a document.
 
 ```text

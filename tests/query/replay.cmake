@@ -637,6 +637,9 @@ if(NOT "${q_err}" MATCHES
 endif()
 refused(pointer "no such column 'nme' at line 2, column 3\n    nme\n    \\^"
         "SELECT\n  nme\nFROM s" ${SVC})
+# A file with Windows' line ends: the line is shown without its "\r".
+refused(pointer_crlf "no such column 'nme' at line 2, column 3\n    nme\n    \\^"
+        "SELECT\r\n  nme\r\nFROM s" ${SVC})
 foreach(
   f
   coalesce

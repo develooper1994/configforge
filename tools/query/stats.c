@@ -9,6 +9,10 @@
 #define _XOPEN_SOURCE 600 /* NOLINT(bugprone-reserved-identifier) */
 #endif
 
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE 1 /* NOLINT(bugprone-reserved-identifier): ru_maxrss */
+#endif
+
 #include "stats.h"
 #include "configforge/cf_numeric.h"
 

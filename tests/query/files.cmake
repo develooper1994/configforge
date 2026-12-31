@@ -80,12 +80,14 @@ run(2 "" "h/x2.yaml: '#s' names no table" "SELECT * FROM t" --source
     "t=h/x*.yaml#s")
 file(WRITE "${WORK}/h/x2.yaml" "s: [\n")
 run(2 "" "h/x2.yaml" "SELECT * FROM t" --source "t=h/x*.yaml#s")
-# The bytes are the source's, all files together: 18 and 18.
-file(WRITE "${WORK}/h/x2.yaml" "s:\n  - {n: 2}\n")
+# The bytes are the source's, all files together: 11 and 11 (no line end,
+# which Windows would write as two).
+file(WRITE "${WORK}/h/x1.yaml" "s: [{n: 1}]")
+file(WRITE "${WORK}/h/x2.yaml" "s: [{n: 2}]")
 run(0 "n\n1\n2\n" "^$" "SELECT n FROM t" --source "t=h/x*.yaml#s" --format csv
-    --max-input-bytes 28)
-run(2 "" "h/x2.yaml: 14 bytes, over the limit" "SELECT n FROM t" --source
-    "t=h/x*.yaml#s" --max-input-bytes 27)
+    --max-input-bytes 22)
+run(2 "" "h/x2.yaml: 11 bytes, over the limit" "SELECT n FROM t" --source
+    "t=h/x*.yaml#s" --max-input-bytes 21)
 # A file of that very name is the file, where a name may have the character.
 if(NOT WIN32)
   file(WRITE "${WORK}/h/x*.yaml" "s:\n  - {n: 7}\n")

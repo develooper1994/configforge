@@ -1,6 +1,7 @@
 # Verify the release tools after native stripping and before archiving.
 # STRIP_FROM is optional and only supported for a native Unix Release build.
 # This operates on the staged command-line tools, never the SDK artifacts.
+# WITH_QUERY=ON: configforge-query ships too, and has to read and to write.
 cmake_minimum_required(VERSION 3.16)
 if(NOT DEFINED STAGE
    OR "${STAGE}" STREQUAL ""
@@ -17,6 +18,9 @@ set(tools
     configforge-gen
     configforge-codec
     configforge-diff)
+if(WITH_QUERY)
+  list(APPEND tools configforge-query)
+endif()
 if(DEFINED STRIP_FROM)
   if(NOT RELEASE_CONFIG STREQUAL "Release")
     message(FATAL_ERROR "Stripping is only permitted for staged Release tools")
@@ -87,4 +91,17 @@ check_tool(
   --as
   json)
 check_tool("" diff "${WORK}/release-smoke.json" "${WORK}/release-smoke.json")
-message(STATUS "Verified all five staged ConfigForge tools")
+if(WITH_QUERY)
+  # Read a document through SQLite, change it, and read what was written.
+  set(rows "${WORK}/release-smoke-rows.json")
+  file(WRITE "${rows}" "{\"s\":[{\"name\":\"web\",\"port\":80}]}\n")
+  check_tool("^ConfigForge query" query --version)
+  check_tool("web" query "SELECT name FROM t WHERE port = 80" --source
+             "t=${rows}#s")
+  check_tool("" query "UPDATE t SET port = 8080 WHERE name = 'web'" --source
+             "t=${rows}#s" --write)
+  check_tool("web" query "SELECT name FROM t WHERE port = 8080" --source
+             "t=${rows}#s")
+endif()
+list(LENGTH tools count)
+message(STATUS "Verified all ${count} staged ConfigForge tools")

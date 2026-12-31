@@ -810,7 +810,7 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     st.on = opt->stats;
     g.lim = &opt->lim;
     b.lim = &opt->lim;
-#if SQLITE_VERSION_NUMBER >= 3031000
+#ifdef Q_HARD_HEAP
     (void)sqlite3_hard_heap_limit64((sqlite3_int64)Q_HEAP_LIMIT);
 #else
     (void)sqlite3_soft_heap_limit64((sqlite3_int64)Q_HEAP_LIMIT);
