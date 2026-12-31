@@ -7028,14 +7028,14 @@
 - q_sources_new 512-537
 - q_sources_free 539-550
 `tools/query/stats.c`
-- peak_reset 28-37
-- peak_proc 41-64
-- peak_reset 66-68
-- peak_proc 70-72
-- peak_kib 75-98
-- q_stats_begin 100-105
-- q_stats_end 107-117
-- q_stats_print 119-137
+- peak_reset 32-41
+- peak_proc 45-68
+- peak_reset 70-72
+- peak_proc 74-76
+- peak_kib 79-102
+- q_stats_begin 104-109
+- q_stats_end 111-121
+- q_stats_print 123-141
 `tools/query/stats.h`
 - enum q_phase 13-21
 `tools/query/subset.c`
