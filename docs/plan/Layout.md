@@ -7,8 +7,10 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-2.15.0 and 2.16.0 have no card left: what is to do before their releases is in
-`HANDOFF.md`.
+2.16.0: the writers of the formats that describe themselves, W-1, W-2, W-3, W-4, W-5;
+then speed again, and the release by `HANDOFF.md`.
+
+2.17.0: the writers that need a schema or make one, W-6, W-7, W-8, W-9.
 
 A new card is named here, under its version, when it is written.
 
