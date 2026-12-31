@@ -3377,33 +3377,33 @@
 - guard_opens 341-348
 - guard_table 350-354
 - guard_array 356-360
-- guard_scalar 362-367
-- guard_end 369-376
-- guard_text 378-382
-- guard_work 384-388
-- guard_number 390-395
-- cfi_depth_guard_sink 397-433
-- cfi_depth_guard_said 435-455
-- guard_sink 459-484
-- cf_codec_decode 486-504
-- cf_codec_decode_insitu 506-555
-- codec_has_stream 562-567
-- cf_codec_decode_stream 573-638
-- struct cf_format_info 648-656
-- cf_format_of_path 724-737
-- cf_format_at 739-746
-- cf_format_holds 748-764
-- cf_format_reads 766-779
-- cf_format_limits 781-795
-- cf_format_option 797-809
-- cf_sink_key_limit 815-822
-- cfi_sink_numbers 824-829
-- cf_sink_number 831-839
-- cf_sink_grow 841-866
-- struct deeper 876-880
-- deeper_of 882-930
-- cfi_encoder_room 933-950
-- cfi_encoder_deepen 952-974
+- guard_scalar 364-369
+- guard_end 371-378
+- guard_text 381-385
+- guard_work 388-392
+- guard_number 395-400
+- cfi_depth_guard_sink 402-438
+- cfi_depth_guard_said 440-460
+- guard_sink 464-489
+- cf_codec_decode 491-509
+- cf_codec_decode_insitu 511-560
+- codec_has_stream 567-572
+- cf_codec_decode_stream 578-643
+- struct cf_format_info 653-661
+- cf_format_of_path 729-742
+- cf_format_at 744-751
+- cf_format_holds 753-769
+- cf_format_reads 771-784
+- cf_format_limits 786-800
+- cf_format_option 802-814
+- cf_sink_key_limit 820-827
+- cfi_sink_numbers 829-834
+- cf_sink_number 836-844
+- cf_sink_grow 846-871
+- struct deeper 881-885
+- deeper_of 887-935
+- cfi_encoder_room 938-955
+- cfi_encoder_deepen 957-979
 `lib/serialize/src/codecs_internal.h`
 - struct cfi_depth_guard 80-86
 `lib/serialize/src/compose.c`
@@ -3657,8 +3657,8 @@
 - dom_columns_grow 503-524
 - dom_columns_of 527-568
 - dom_record 571-600
-- dom_rows_in 604-663
-- dom_write_rows 665-677
+- dom_rows_in 604-664
+- dom_write_rows 666-678
 `lib/serialize/src/escapes_internal.h`
 - escapes_letter 20-27
 - escapes_digit 38-42
