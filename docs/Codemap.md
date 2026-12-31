@@ -5438,9 +5438,10 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 39-47
-- usage 49-154
-- codec_command 156-220
-- tool_main 222-224
+- help 49-153
+- usage 155-158
+- codec_command 160-228
+- tool_main 230-232
 `tools/codec/codec.h`
 - struct codec_schema 82-91
 - enum codec_missing 100-104
@@ -6002,12 +6003,13 @@
 - type_field 360-366
 - cmd_dump 368-401
 - cmd_explain 403-433
-- usage 435-495
-- load 498-506
-- read_list 515-583
-- doctor_command 585-625
-- tool_main 627-629
-- run 631-883
+- help 435-494
+- usage 496-499
+- load 502-510
+- read_list 519-587
+- doctor_command 589-633
+- tool_main 635-637
+- run 639-891
 `tools/doctor/dotnet.c`
 - dotnet_usage 50-59
 - dotnet_kind 62-81
@@ -6519,9 +6521,10 @@
 `tools/gen/diagnostics.h`
 - struct gen_diagnostics 14-22
 `tools/gen/gen.c`
-- usage 24-56
-- gen_command 58-83
-- tool_main 85-87
+- help 24-53
+- usage 55-58
+- gen_command 60-89
+- tool_main 91-93
 `tools/gen/gen.h`
 - struct gen_input 55-59
 - struct gen_manifest 61-72
@@ -6767,32 +6770,33 @@
 - print_json 329-355
 - csv_field 359-379
 - print_csv 381-402
-- usage 408-442
-- statement_of 446-483
-- enum q_format 485-490
-- struct q_options 493-511
-- struct q_catalog 515-520
-- adapter_of 523-533
-- kept 535-543
-- table_info_sql 545-560
-- columns_of 564-617
-- catalog_sources 620-648
-- open_views 655-691
-- standard_like 695-709
-- execute 712-748
-- fill_rest 751-786
-- run 788-920
-- budget 924-935
-- whole_source 938-966
-- option 969-1047
-- format_ready 1050-1065
-- uses_source 1068-1077
-- answer 1080-1114
-- whole_ready 1117-1142
-- whole_write 1145-1179
-- whole 1181-1207
-- whole_limits 1210-1218
-- tool_main 1220-1291
+- help 408-441
+- usage 443-446
+- statement_of 450-487
+- enum q_format 489-494
+- struct q_options 497-515
+- struct q_catalog 519-524
+- adapter_of 527-537
+- kept 539-547
+- table_info_sql 549-564
+- columns_of 568-621
+- catalog_sources 624-652
+- open_views 659-695
+- standard_like 699-713
+- execute 716-752
+- fill_rest 755-790
+- run 792-924
+- budget 928-939
+- whole_source 942-970
+- option 973-1051
+- format_ready 1054-1069
+- uses_source 1072-1081
+- answer 1084-1118
+- whole_ready 1121-1146
+- whole_write 1149-1183
+- whole 1185-1211
+- whole_limits 1214-1222
+- tool_main 1224-1299
 `tools/query/node_view.c`
 - q_type_name 15-35
 - q_limits_init 37-46

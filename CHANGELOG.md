@@ -21,6 +21,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- `--help` and `-h` of `doctor`, `gen`, `codec` and `query` print on standard output and exit 0; it was standard error and 2
 - `cf_explain` of a key that nothing gives says that, and names the nearest one; the text was empty (D-332)
 - A hidden value is `<sensitive>`; its length is no longer said (D-329)
 - `cf_emit` and a save refuse a document deeper than `cf_builder_document_limits` lets the same program read; they wrote it before (D-330)

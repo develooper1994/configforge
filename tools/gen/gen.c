@@ -21,37 +21,39 @@
 #include <stdio.h>
 #include <string.h>
 
-static int usage(void) {
-    fputs("ConfigForge gen: the contract, and code from it\n\n", stderr);
+static void help(FILE* to) {
+    fputs("ConfigForge gen: the contract, and code from it\n\n", to);
     fputs("  configforge gen --schema <schema> [--lang <lang>] [--name "
           "<name>] "
           "[--out <file>] [--env-prefix <prefix> (man only)]\n",
-          stderr);
-    fputs("                                 the contract as code, C by default\n",
-          stderr);
-    fputs("  configforge gen check --schema <schema> <file>...\n", stderr);
-    fputs("                                 files against the contract\n", stderr);
+          to);
+    fputs("                                 the contract as code, C by default\n", to);
+    fputs("  configforge gen check --schema <schema> <file>...\n", to);
+    fputs("                                 files against the contract\n", to);
     fputs("  configforge gen build --schema <schema> --source <file>=<rank> ... "
           "--target <target> [--out <file>]\n",
-          stderr);
+          to);
     fputs("                                 the files made one image, report or file\n",
-          stderr);
+          to);
     fputs("  configforge gen schema --from <file> [--as <format>] [--title <t>] "
           "[--out <file>]\n",
-          stderr);
-    fputs("                                 a draft contract from a sample file\n",
-          stderr);
+          to);
+    fputs("                                 a draft contract from a sample file\n", to);
     fputs("  configforge gen hover --schema <schema> --report <report> "
           "[--out <file>]\n",
-          stderr);
+          to);
     fputs("                                 the schema with a report's origins in "
           "its hover text\n",
-          stderr);
-    fputs("  configforge gen --version\n\n", stderr);
+          to);
+    fputs("  configforge gen --version\n\n", to);
     fputs(
         "Exit codes: 0 done, and for check and build the files hold to the contract;\n",
-        stderr);
-    fputs("1 a file does not; 2 unusable input.\n", stderr);
+        to);
+    fputs("1 a file does not; 2 unusable input.\n", to);
+}
+
+static int usage(void) {
+    help(stderr);
     return 2;
 }
 
@@ -67,6 +69,10 @@ static int gen_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "hover") == 0) {
         return gen_hover(argc - 2, argv + 2);
+    }
+    if (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
+        help(stdout);
+        return 0;
     }
     /* The version, and the commit it was built from when the build knew
        it, as Doctor prints them. */
