@@ -6,8 +6,8 @@ no language of our own. The study is
 [parallel-formats.md](../research/parallel-formats.md); the five cards chosen
 from them are built, and this page is what came after. The cards before it
 (Q-1 to Q-7), Q-8 (`UPDATE`), Q-9 (many files), Q-10 (JSON Lines), Q-11 (`--jobs`) and
-Q-12 (a script for DuckDB), Q-13 (`UPDATE` of a table), Q-15 (texts) and
-Q-16 (texts in `UPDATE`) are in
+Q-12 (a script for DuckDB), Q-13 (`UPDATE` of a table), Q-15 (texts),
+Q-16 (texts in `UPDATE`) and Q-18-m (`codec repair`) are in
 [Done.md](Done.md).
 
 All of them are open for 2.16.0 (the maintainer, 2026-12-31: "add them all to the next version").
@@ -67,37 +67,6 @@ All of them are open for 2.16.0 (the maintainer, 2026-12-31: "add them all to th
 * **accept**: check an off build on a machine with libjq installed and one without it. Check that an on build fails configuration without a compatible libjq and runs with one. Install the SDK from both configurations, verify unchanged SDK dependency metadata and run the installed consumer with no libjq. Check dependencies and notices for the installed jq tool separately. Compare against `convert --to json | jq` on random documents.
 * **stop if**: `libjq` cannot be held to a limit of time and memory.
 * **docs**: `docs/Tools.md`.
-* **notes**: empty.
-
-<a id="q-18-m"></a>
-## Q-18-m - `configforge codec repair`: a broken document, with what was changed
-
-* **id**: Q-18-m
-* **goal**: `configforge codec repair broken.json` shows the document mended and one line for each change with its place, and writes it only with `--write`.
-* **why**: the maintainer's, 2026-12-28. A file typed by hand, cut off in a copy, or printed by Python is refused today with the first fault and no help to mend it.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.16.0
-* **status**: open
-* **decided**:
-  * What works already is no part of it: `convert broken.json --as json5 --to json` mends a trailing comma, a comment, single quotes and a key with no quotes (tried 2026-12-28).
-  * JSON first, and only faults with one meaning: a comma missing between two lines, `True`, `False` and `None`, curly quotes, a fence of Markdown around the document. Then, for YAML, a tab that indents.
-  * A document that was cut off is closed only with `--truncated`: what is missing is not known, and a list that lost its end reads as a whole one.
-  * A fault with two meanings is refused with its place. A setting that was guessed is worse than a file that is refused.
-  * Only in the tool. No reader of the library mends anything: a configuration is never loaded from a guess.
-  * Never in silence: each change is a line, and the result is read again by the strict reader before it is shown.
-* **files**: `tools/codec/repair.c`, new; its line in `tools/codec/codec.c`, `tools/codec/codec.h` and `tools/codec/CMakeLists.txt`; `tests/codec/repair.cmake`, new, over the documents of `tests/codec/repair_cases`; the documents.
-* **steps**:
-  1. The test over the collection, each document to the one meant or refused, and see it fail: there is no such command.
-  2. JSON: one pass over the bytes that knows strings and comments, copies what is right and mends the faults decided above, with a line and a column for each.
-  3. The result through the strict reader; one that does not read is refused with the place of the fault that is left, and nothing is shown.
-  4. YAML: a tab in the indentation becomes spaces to the next stop of the lines around it, and is refused where two readings are possible.
-  5. `--truncated`, `--write` and `--out`, as the editing commands have them; exit 0 for a valid document, 1 for one that would change without `--write`, 2 for a refusal.
-  6. Random valid documents broken by one known fault each: the values come back, or it is refused. Random bytes under the sanitizers.
-  7. The documents; ACCEPT.
-* **accept**: every document of the collection becomes the one meant or is refused; a valid document is given back byte for byte.
-* **stop if**: a repair gives a valid document of another meaning for a document of the collection.
-* **docs**: `docs/Tools.md`, `docs/Scenarios.md`.
 * **notes**: empty.
 
 <a id="q-19-m"></a>

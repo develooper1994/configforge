@@ -7,7 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.16.0}, in this order (the maintainer, 2026-12-31: all of them in the next version): Q-17-m (jq programs), Q-18-m (mending a broken document), Q-19-m (tidying with the comments kept), Q-14-m (C code from a query), P-20 (speed, the weakest cells first), P-21-m (many cores).
+1. {2.16.0}, in this order (the maintainer, 2026-12-31: all of them in the next version): Q-17-m (jq programs), Q-19-m (tidying with the comments kept), Q-14-m (C code from a query), P-20 (speed, the weakest cells first), P-21-m (many cores).
 
 2.15.0 has no card left: what is to do before their releases is in
 `HANDOFF.md`.
