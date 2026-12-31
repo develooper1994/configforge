@@ -14,7 +14,8 @@ published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` a
 
 2.16.0 is `claude/batch-19`: every card that was parked (the maintainer, 2026-12-31), in the
 order of `docs/plan/Layout.md` there. The features are done (Q-14-m, Q-17-m, Q-18-m, Q-19-m).
-The speed (P-20, P-21-m) is last, just before 2.16.0 is released.
+The speed (P-20, P-21-m) is done too: no card is open, and its review, full CI and release
+are left.
 
 What is below this section is older.
 
@@ -184,7 +185,7 @@ Next, in this order (the maintainer: against simdjson first, then what helped is
    the records of MessagePack, BSON, Ion, UBJSON, Smile and Avro -10 to -18%. Old and new
    gave the same events, places and errors for 200 000 damaged documents of eight formats,
    under the sanitizers. For the current measurements, remaining cells and next step,
-   see P-20 in `docs/plan/P-measured.md`.
+   see "Where a rival is ahead" in `docs/Performance.md`.
 4. JSON `records`, copied while it is scanned; one count of XML `strings-utf8` with Clang
    beside pugixml.
 

@@ -11,6 +11,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge codec format --keep-comments` tidies the white space of JSON, JSON5, TOML and YAML and leaves every other byte, comments among them; `--write` does it in place (D-335)
 - `configforge query --emit-c <name>` writes a statement as a C function over the library's readers, for a program with no SQLite and no SQL in it (D-334)
 
+### Changed
+
+- XML with many small nested elements is read 10 to 22% faster: the look ahead for lists steps over an end tag without a search (P-20)
+
 ### Fixed
 
 - `configforge query` prints a real with the digits that make it: it printed 15, so 9007199254740992.0 came out as 9007199254740990.0

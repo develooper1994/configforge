@@ -7,9 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.16.0}, in this order (the maintainer, 2026-12-31: all of them in the next version): P-20 (speed, the weakest cells first), P-21-m (many cores). The features come first; the speed, P-20 and P-21-m, is done last, just before 2.16.0 is released (the maintainer, the same day).
-
-2.15.0 has no card left: what is to do before their releases is in
+2.15.0 and 2.16.0 have no card left: what is to do before their releases is in
 `HANDOFF.md`.
 
 A new card is named here, under its version, when it is written.

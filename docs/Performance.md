@@ -1171,6 +1171,50 @@ Where it is behind, callgrind says why: a node of the tree is 176 bytes that are
 set to zero twice, a string of JSON is written a byte at a time where it could go a
 run at a time, and SQLite is asked for each column under a lock. The card P-20 has them.
 
+## Where a rival is ahead
+
+Taken 2026-12-31 on 2.16.0's readers: documents of 1 MiB, GCC and Clang, a
+cloud VM of 4 cores with AVX-512, medians of 7 rounds in turn, ours for one of
+the rival's. A cell that is not here is level or ours. Work is the instructions
+of one reading under callgrind, which has no AVX-512.
+
+| Cell | Rival | Time, GCC and Clang | Work, GCC | What was tried, and what is left |
+| ---- | ----- | ------------------- | --------- | -------------------------------- |
+| JSON `many-tiny` (48 bytes each) | simdjson, yyjson | 0.39 and 0.40; 0.67 and 0.69 | 1.86; 1.40 | A quarter of the work is what a document costs before its first byte: the UTF-8 check, the sink, the state. Its steps joined into one did 3 to 5% less work and no steady time, and were taken back |
+| JSON `whitespace` | simdjson | 0.38 and 0.31 | 1.80 | simdjson marks 64 bytes at a step for the whole document. Wide vectors for our runs of 250 to 500 blanks did not pay for the question which there are |
+| XML `nest-deep` | pugixml | 0.78 and 0.62 before a gain of 22 and 10% | 1.77, then 1.67 | We read ahead to know which elements are a list, count places and check UTF-8; pugixml does none of the three |
+| JSON `numbers-edge` | simdjson | 0.83 and 0.90 | 1.13 | The least integer without a second reading cost lists 12 to 16% |
+| JSON `strings-escape` | simdjson | 0.88 and 1.16 | 1.39 | one compiler's |
+| MessagePack `strings-plain`, `strings-utf8`, `keys-prefix` | msgpack-c | 0.36, 0.14, 0.82 (GCC) | not counted | msgpack-c does not check that a text is UTF-8; we do. mpack is 8 to 33 times slower than ours there |
+| MessagePack `array-huge`, `numbers-edge` | mpack | 0.75, 0.70 (GCC) | not counted | a call through a pointer for each number, where mpack's caller asks for the next |
+
+simdjson is ahead of us in `many-tiny` by reading on demand: it hands out what is
+asked for, and gives no events.
+
+## One document on many cores
+
+Measured 2026-12-31, before any code of the library (P-21-m), and not built. JSON
+Lines of 256 MiB, a record of some 160 bytes, cut at line ends, a thread a piece, best
+of 5, on the machine above; four runs:
+
+| Cores | Each piece read by itself | Read apart, events given in one order |
+| ----: | ------------------------- | ------------------------------------- |
+| 1 | 582 to 617 MiB/s | 0.70 to 0.87 of one thread |
+| 2 | 1.03 to 1.77 times | 0.94 to 1.37 times |
+| 4 | 1.65 to 2.09 times | 2.00 to 2.16 times |
+
+The library gives one order of events, so the second column is what it could do.
+It needs a record of 32 bytes for each event, 617 MiB beside the 256 of the
+document, and the program's own part stays on one core: this one only adds up a
+hash. It is the best format for it; the card asked for twice the speed on 4 cores
+of a list of records, whose cut costs a pass of its own. Two cores gain nothing
+and four gain it only in this best case, so there is no code for it. Memory was
+not the limit (10 GiB/s on one core, 30 on four).
+
+A program that has such a file gets the first column with what there is: cut the
+text at line ends, and give each piece to a thread with `cf_codec_by_name("jsonl")`, a sink
+and an arena of its own. For many files there is `codec check --jobs <n>`.
+
 ## Many files
 
 A thousand configuration files of 200 to 4096 bytes, the `conf.d` case
