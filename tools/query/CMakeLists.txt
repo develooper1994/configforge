@@ -19,6 +19,16 @@ target_include_directories(configforge_query_sqlite SYSTEM
 target_link_libraries(configforge_query_sqlite
                       INTERFACE "${query_sqlite_library}")
 
+# The limit SQLite may not pass came with 3.31, and Apple's header leaves it
+# out: the soft one stands in. Compiled only, so that what a static library
+# needs at the link does not decide it.
+include(CheckSymbolExists)
+set(CMAKE_REQUIRED_INCLUDES "${query_sqlite_include}")
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+check_symbol_exists(sqlite3_hard_heap_limit64 sqlite3.h CF_QUERY_HARD_HEAP)
+unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+unset(CMAKE_REQUIRED_INCLUDES)
+
 add_executable(
   configforge_query
   main.c
@@ -39,7 +49,9 @@ add_executable(
   node_view.c
   ../node_path.c
   ../args.c)
-target_compile_definitions(configforge_query PRIVATE CF_INTERNAL_API=1)
+target_compile_definitions(
+  configforge_query PRIVATE CF_INTERNAL_API=1
+                            $<$<BOOL:${CF_QUERY_HARD_HEAP}>:Q_HARD_HEAP=1>)
 target_link_libraries(configforge_query PRIVATE configforge
                                                 configforge_query_sqlite)
 # Y-45: a PostgreSQL table, through libpq. The tool's own option: the library

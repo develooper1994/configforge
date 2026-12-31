@@ -563,7 +563,7 @@ static int w_entries(w_db* w, const q_entries* list, q_budget* b, char* err,
 
 /* The database at `path`, or an empty one in memory, held to the limits. */
 static int w_database(w_db* w, const char* path, char* err, size_t cap) {
-#if SQLITE_VERSION_NUMBER >= 3031000
+#ifdef Q_HARD_HEAP
     (void)sqlite3_hard_heap_limit64((sqlite3_int64)w->lim->heap);
 #else
     (void)sqlite3_soft_heap_limit64((sqlite3_int64)w->lim->heap);

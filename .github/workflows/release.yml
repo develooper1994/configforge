@@ -230,9 +230,14 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           v="${v//\//-}"
-          # The query tool's SQLite is the system's own, on every macOS (D-246).
+          # The query tool's SQLite is its own, and static (D-246): the system's
+          # has no hard limit on its memory.
+          brew list sqlite >/dev/null 2>&1 || brew install sqlite
+          sqlite=$(brew --prefix sqlite)
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DCF_BUILD_QUERY=ON -DCF_WITH_SQLITE=OFF \
+            -DCF_QUERY_SQLITE_INCLUDE_DIR="$sqlite/include" \
+            -DCF_QUERY_SQLITE_LIBRARY="$sqlite/lib/libsqlite3.a" \
             -DCMAKE_INSTALL_PREFIX="$PWD/stage/configforge-$v"
           cmake --build build --parallel 4
           ctest --test-dir build --output-on-failure
