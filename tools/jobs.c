@@ -31,6 +31,20 @@
 #define THREADED 0
 #endif
 
+/* ThreadSanitizer takes one number of a file in two threads for one file, which it is
+   not when each has a table of its own. */
+#if defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define THREADS_WATCHED 1
+#endif
+#endif
+#if defined(CF_TOOL_PTHREADS) && defined(__linux__) && defined(CLONE_FILES) &&         \
+    !defined(__SANITIZE_THREAD__) && !defined(THREADS_WATCHED)
+#define OWN_FILES 1
+#else
+#define OWN_FILES 0
+#endif
+
 #if THREADED
 
 typedef struct jobs {
@@ -76,7 +90,7 @@ static void work(jobs* j) {
 
 #if defined(CF_TOOL_PTHREADS)
 static void* begin(void* arg) {
-#if defined(__linux__) && defined(CLONE_FILES)
+#if OWN_FILES
     /* A table of open files of its own: in one they share, each open and close of a
        thread waits for the others'. 4 threads read small files 1.5 times as fast. */
     (void)unshare(CLONE_FILES);

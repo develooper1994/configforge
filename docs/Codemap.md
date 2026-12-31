@@ -5380,58 +5380,58 @@
 - cf_text_utf8_valid 309-340
 - cf_text_utf8_encode 342-363
 `lib/text/src/vector_internal.h`
-- vector_escaped 32-41
-- typedef vector 51
-- vector_load 53-57
-- vector_all 59-61
-- vector_or 63-65
-- vector_and 67-69
-- vector_mask 72-74
-- vector_is 77-79
-- vector_upto 81-83
-- vector_xor 85-87
-- vector_less 90-92
-- vector_below 95-97
-- vector_minus 100-102
-- vector_max 105-107
-- vector_min 109-111
-- vector_sum 113-117
-- typedef vector 123
-- vector_load 125-127
-- vector_all 129-131
-- vector_or 133-135
-- vector_and 137-139
-- vector_mask 141-143
-- vector_is 145-147
-- vector_upto 149-151
-- vector_xor 153-155
-- vector_less 157-159
-- vector_below 161-163
-- vector_minus 165-167
-- vector_max 169-171
-- vector_min 173-175
-- vector_sum 177-185
-- typedef vector 191
-- vector_load 193-195
-- vector_all 197-199
-- vector_or 201-203
-- vector_and 205-207
-- vector_mask 211-219
-- vector_is 221-223
-- vector_upto 225-227
-- vector_xor 229-231
-- vector_less 233-235
-- vector_below 237-239
-- vector_minus 241-243
-- vector_max 245-247
-- vector_min 249-251
-- vector_sum 253-255
-- vector_first 261-263
-- vector_last 265-267
-- vector_first 271-276
-- vector_last 278-283
-- vector_wide 296-298
-- vector_widest 307-312
+- typedef vector 38
+- vector_load 40-44
+- vector_all 46-48
+- vector_or 50-52
+- vector_and 54-56
+- vector_mask 59-61
+- vector_is 64-66
+- vector_upto 68-70
+- vector_xor 72-74
+- vector_less 77-79
+- vector_below 82-84
+- vector_minus 87-89
+- vector_max 92-94
+- vector_min 96-98
+- vector_sum 100-104
+- typedef vector 110
+- vector_load 112-114
+- vector_all 116-118
+- vector_or 120-122
+- vector_and 124-126
+- vector_mask 128-130
+- vector_is 132-134
+- vector_upto 136-138
+- vector_xor 140-142
+- vector_less 144-146
+- vector_below 148-150
+- vector_minus 152-154
+- vector_max 156-158
+- vector_min 160-162
+- vector_sum 164-172
+- typedef vector 178
+- vector_load 180-182
+- vector_all 184-186
+- vector_or 188-190
+- vector_and 192-194
+- vector_mask 198-206
+- vector_is 208-210
+- vector_upto 212-214
+- vector_xor 216-218
+- vector_less 220-222
+- vector_below 224-226
+- vector_minus 228-230
+- vector_max 232-234
+- vector_min 236-238
+- vector_sum 240-242
+- vector_first 248-250
+- vector_last 252-254
+- vector_first 258-263
+- vector_last 265-270
+- vector_wide 283-285
+- vector_widest 294-299
+- vector_escaped 321-330
 `lib/text/src/wide.c`
 - wide_load 29-33
 - wide_all 35-37
@@ -6742,15 +6742,15 @@
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
 `tools/jobs.c`
-- struct jobs 36-46
-- take 49-67
-- work 69-75
-- begin 78-86
-- begin 88-91
-- finish 99-102
-- tool_jobs_threaded 105-107
-- tool_jobs_processors 109-125
-- tool_jobs_run 127-184
+- struct jobs 50-60
+- take 63-81
+- work 83-89
+- begin 92-100
+- begin 102-105
+- finish 113-116
+- tool_jobs_threaded 119-121
+- tool_jobs_processors 123-139
+- tool_jobs_run 141-198
 `tools/jobs.h`
 - typedef tool_job 15
 `tools/jq/jq_limits.h`

@@ -96,6 +96,7 @@ unit.test_fuzz serialize json_edit.c
 unit.test_fuzz serialize json_emit.c
 unit.test_fuzz serialize kdl.c
 unit.test_fuzz serialize lazy.c
+unit.test_fuzz serialize lazy_pick.c
 unit.test_fuzz serialize msgpack.c
 unit.test_fuzz serialize msgpack_emit.c
 unit.test_fuzz serialize plist_xml.c
