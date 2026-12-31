@@ -2966,6 +2966,8 @@
 - #define CONFIGFORGE_CF_LAZY_H 30
 - typedef cf_lazy 39
 - struct cf_lazy_ref 44-48
+- #define CF_PICK_MAX 109
+- struct cf_pick 112-124
 `lib/serialize/include/configforge/cf_serialize.h`
 - #define CONFIGFORGE_CF_SERIALIZE_H 21
 - struct cf_blob 47-51
@@ -4123,6 +4125,31 @@
 - struct cfi_lazy_level 27-31
 - struct cfi_lazy_index 33-44
 - struct cfi_lazy_got 53-59
+`lib/serialize/src/lazy_pick.c`
+- struct pick_marks 27-32
+- pick_look 35-52
+- pick_look 54-71
+- pick_marked 75-99
+- pick_wide 101-107
+- pick_count 109-114
+- pick_past 118-166
+- pick_quote 170-192
+- pick_string 195-211
+- pick_blank 213-216
+- pick_space 218-233
+- pick_over 236-251
+- struct pick_step 258-262
+- struct pick_run 264-274
+- struct pick_level 277-281
+- pick_fail 283-292
+- pick_next 296-335
+- pick_take 338-360
+- pick_match 364-409
+- pick_settle 413-428
+- pick_walk 431-519
+- pick_no_room 521-523
+- cf_lazy_pick 525-601
+- cf_lazy_pick 605-614
 `lib/serialize/src/msgpack.c`
 - struct mp_scan 46-49
 - mp_at 51-53
@@ -5353,57 +5380,58 @@
 - cf_text_utf8_valid 309-340
 - cf_text_utf8_encode 342-363
 `lib/text/src/vector_internal.h`
-- typedef vector 38
-- vector_load 40-44
-- vector_all 46-48
-- vector_or 50-52
-- vector_and 54-56
-- vector_mask 59-61
-- vector_is 64-66
-- vector_upto 68-70
-- vector_xor 72-74
-- vector_less 77-79
-- vector_below 82-84
-- vector_minus 87-89
-- vector_max 92-94
-- vector_min 96-98
-- vector_sum 100-104
-- typedef vector 110
-- vector_load 112-114
-- vector_all 116-118
-- vector_or 120-122
-- vector_and 124-126
-- vector_mask 128-130
-- vector_is 132-134
-- vector_upto 136-138
-- vector_xor 140-142
-- vector_less 144-146
-- vector_below 148-150
-- vector_minus 152-154
-- vector_max 156-158
-- vector_min 160-162
-- vector_sum 164-172
-- typedef vector 178
-- vector_load 180-182
-- vector_all 184-186
-- vector_or 188-190
-- vector_and 192-194
-- vector_mask 198-206
-- vector_is 208-210
-- vector_upto 212-214
-- vector_xor 216-218
-- vector_less 220-222
-- vector_below 224-226
-- vector_minus 228-230
-- vector_max 232-234
-- vector_min 236-238
-- vector_sum 240-242
-- vector_first 248-250
-- vector_last 252-254
-- vector_first 258-263
-- vector_last 265-270
-- vector_wide 283-285
-- vector_widest 294-299
+- vector_escaped 32-41
+- typedef vector 51
+- vector_load 53-57
+- vector_all 59-61
+- vector_or 63-65
+- vector_and 67-69
+- vector_mask 72-74
+- vector_is 77-79
+- vector_upto 81-83
+- vector_xor 85-87
+- vector_less 90-92
+- vector_below 95-97
+- vector_minus 100-102
+- vector_max 105-107
+- vector_min 109-111
+- vector_sum 113-117
+- typedef vector 123
+- vector_load 125-127
+- vector_all 129-131
+- vector_or 133-135
+- vector_and 137-139
+- vector_mask 141-143
+- vector_is 145-147
+- vector_upto 149-151
+- vector_xor 153-155
+- vector_less 157-159
+- vector_below 161-163
+- vector_minus 165-167
+- vector_max 169-171
+- vector_min 173-175
+- vector_sum 177-185
+- typedef vector 191
+- vector_load 193-195
+- vector_all 197-199
+- vector_or 201-203
+- vector_and 205-207
+- vector_mask 211-219
+- vector_is 221-223
+- vector_upto 225-227
+- vector_xor 229-231
+- vector_less 233-235
+- vector_below 237-239
+- vector_minus 241-243
+- vector_max 245-247
+- vector_min 249-251
+- vector_sum 253-255
+- vector_first 261-263
+- vector_last 265-267
+- vector_first 271-276
+- vector_last 278-283
+- vector_wide 296-298
+- vector_widest 307-312
 `lib/text/src/wide.c`
 - wide_load 29-33
 - wide_all 35-37
@@ -5418,19 +5446,22 @@
 - cfi_wide_markup 110-130
 - wide_blanks 143-152
 - cfi_wide_blanks 157-180
-- cfi_wide_ascii 183-197
-- wide_table 268-272
-- wide_upper 275-277
-- wide_pair 280-288
-- wide_due 291-296
-- wide_wrong 301-305
-- widest_load 314-318
-- widest_all 320-322
-- widest_table 324-328
-- widest_upper 330-332
-- widest_utf8 335-365
-- cfi_wide_utf8 370-397
-- typedef cfi_wide_none 402
+- wide_both 182-184
+- cfi_wide_marks 186-197
+- cfi_wide_quote 199-216
+- cfi_wide_ascii 219-233
+- wide_table 304-308
+- wide_upper 311-313
+- wide_pair 316-324
+- wide_due 327-332
+- wide_wrong 337-341
+- widest_load 350-354
+- widest_all 356-358
+- widest_table 360-364
+- widest_upper 366-368
+- widest_utf8 371-401
+- cfi_wide_utf8 406-433
+- typedef cfi_wide_none 438
 `lib/text/src/word_internal.h`
 - word_first 25-27
 - word_load 30-35
@@ -5564,18 +5595,19 @@
 - codec_left_out 191-199
 - codec_detect 201-240
 - ck_usage 242-246
-- struct ck_run 250-264
-- ck_holds 266-285
-- ck_job 290-317
-- struct ck_cut 326-332
-- ck_piece 336-347
-- ck_border 352-359
-- ck_borders 362-384
-- ck_pieces 388-429
-- ck_file 432-459
-- ck_jobs 462-480
-- ck_args 483-531
-- codec_check 533-584
+- struct ck_run 254-269
+- ck_holds 271-290
+- ck_job 295-322
+- ck_small 332-341
+- struct ck_cut 350-356
+- ck_piece 360-371
+- ck_border 376-383
+- ck_borders 386-408
+- ck_pieces 412-453
+- ck_file 456-483
+- ck_jobs 486-504
+- ck_args 507-556
+- codec_check 558-612
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-51
@@ -6710,17 +6742,17 @@
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
 `tools/jobs.c`
-- struct jobs 31-41
-- take 44-62
-- work 64-70
-- begin 73-76
-- begin 78-81
-- finish 89-92
-- tool_jobs_threaded 95-97
-- tool_jobs_processors 99-115
-- tool_jobs_run 117-174
+- struct jobs 36-46
+- take 49-67
+- work 69-75
+- begin 78-86
+- begin 88-91
+- finish 99-102
+- tool_jobs_threaded 105-107
+- tool_jobs_processors 109-125
+- tool_jobs_run 127-184
 `tools/jobs.h`
-- typedef tool_job 14
+- typedef tool_job 15
 `tools/jq/jq_limits.h`
 `tools/jq/limits.c`
 - stop 14-18
@@ -6768,29 +6800,32 @@
 - out_target 57-92
 - out_file_same 94-100
 - out_file_regular 102-106
-- out_file_there 109-113
-- out_file_remove 115-117
-- out_create 122-129
-- out_open 132-140
-- out_attributes 142-149
-- out_target 152-174
-- out_file_same 176-196
-- out_file_regular 199-202
-- out_file_there 204-206
-- out_file_remove 208-213
-- out_target 217-219
-- out_file_same 221-223
-- out_file_regular 225-228
-- out_file_there 230-238
-- out_file_remove 240-242
-- out_create 247-249
-- out_split 253-271
-- out_name_is 274-285
-- out_file_collide 287-305
-- out_through 308-323
-- out_file_write 325-345
-- out_file_stage 347-385
-- out_file_commit 387-412
+- out_file_small 108-113
+- out_file_there 116-120
+- out_file_remove 122-124
+- out_create 129-136
+- out_open 139-147
+- out_attributes 149-156
+- out_target 159-181
+- out_file_same 183-203
+- out_file_regular 206-209
+- out_file_small 211-220
+- out_file_there 222-224
+- out_file_remove 226-231
+- out_target 235-237
+- out_file_same 239-241
+- out_file_regular 243-246
+- out_file_small 248-252
+- out_file_there 254-262
+- out_file_remove 264-266
+- out_create 271-273
+- out_split 277-295
+- out_name_is 298-309
+- out_file_collide 311-329
+- out_through 332-347
+- out_file_write 349-369
+- out_file_stage 371-409
+- out_file_commit 411-436
 `tools/out_file.h`
 `tools/query/documents.c`
 - struct doc_file 13-17

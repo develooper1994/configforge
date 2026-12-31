@@ -11,11 +11,13 @@
 #ifndef CONFIGFORGE_TESTS_LAZY_SAME_H
 #define CONFIGFORGE_TESTS_LAZY_SAME_H
 
+#include <configforge/cf_alloc.h>
 #include <configforge/cf_dom.h>
 #include <configforge/cf_error.h>
 #include <configforge/cf_lazy.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const char* lazy_wrong; /* what differed first */
@@ -119,6 +121,79 @@ static int lazy_first_bad(cf_lazy_ref r, cf_error* err) {
     return 0;
 }
 
+#if CF_WITH_JSON
+/* The place of a path of cf_lazy_pick, a step at a time by the index. */
+static cf_bool lazy_at_path(cf_lazy_ref r, const char* p, cf_lazy_ref* out) {
+    cf_bool is = CF_TRUE;
+
+    while (is && *p != '\0') {
+        if (p[0] == '[' && p[1] != '"') {
+            is = cf_lazy_kind(r) == CF_DOM_ARRAY &&
+                 cf_lazy_element(r, (size_t)atoi(p + 1), &r);
+            p  = strchr(p, ']') + 1;
+        } else {
+            const char* name = (p[0] == '[') ? p + 2 : (p[0] == '.') ? p + 1 : p;
+            const char* end =
+                (p[0] == '[') ? strstr(name, "\"]") : name + strcspn(name, ".[");
+
+            is = cf_lazy_member(r, name, (size_t)(end - name), &r);
+            p  = (p[0] == '[') ? end + 2 : end;
+        }
+    }
+    *out = r;
+    return is;
+}
+
+/* cf_lazy_pick held to the index of the same document: what one finds the other does,
+   with the same value, and it refuses no document whose structure is right unless one
+   of the values it was asked for is wrong. */
+static int lazy_same_pick(const cf_codec* c, const cf_blob* in, const cf_lazy* z) {
+    static const char* const paths[] = {
+        "b.c[6][1].d",   "a",           "b",       "b.c[3]",
+        "b.c[6]",        "key[1]",      "[\"\"]",  "[\"\\\"]",
+        "x[0][0][0][0]", "caf\xc3\xa9", "a.a",     "b.c.d",
+        "b[0]",          "b.e",         "nothing", ""};
+    enum { paths_n = sizeof paths / sizeof paths[0] };
+    static cf_pick        got[paths_n];
+    static const cf_error clean = CF_ERROR_INIT;
+    static cf_error       err;
+    static cf_error       refused;
+    cf_arena*             ar    = cf_arena_new(NULL, 0);
+    int                   wrong = 0;
+    int                   bad   = 0;
+    size_t                i;
+    cf_bool               ok;
+
+    err = clean;
+    memset(got, 0, sizeof got);
+    for (i = 0; i < paths_n; ++i) {
+        got[i].path = paths[i];
+    }
+    ok = ar != NULL && cf_lazy_pick(c, in, got, paths_n, ar, &err);
+    for (i = 0; i < paths_n && z != NULL && ar != NULL && wrong == 0; ++i) {
+        cf_value    v;
+        cf_lazy_ref r;
+        cf_bool     is     = lazy_at_path(cf_lazy_root(z), paths[i], &r);
+        cf_bool     scalar = is && cf_lazy_kind(r) == CF_DOM_SCALAR;
+
+        refused = clean;
+        if (scalar && !cf_lazy_value(r, &v, &refused)) {
+            bad   = 1;
+            wrong = ok ? lazy_differs("a value that only a pick reads") : 0;
+        } else if (ok && (is != got[i].found ||
+                          (is && (cf_lazy_kind(r) != got[i].kind ||
+                                  (scalar && !lazy_same_value(&v, &got[i].value)))))) {
+            wrong = lazy_differs("a value that is picked");
+        }
+    }
+    if (wrong == 0 && z != NULL && ar != NULL && !ok && bad == 0) {
+        wrong = lazy_differs("a document that a pick refuses");
+    }
+    cf_arena_free(ar);
+    return wrong;
+}
+#endif
+
 /* 0 when the two reads of the document agree. */
 static int lazy_same(const cf_codec* c, const char* text, size_t n) {
     cf_blob  in;
@@ -151,6 +226,11 @@ static int lazy_same(const cf_codec* c, const char* text, size_t n) {
                lazy.reason != whole.reason || lazy.code != whole.code) {
         wrong = lazy_differs("a value's refusal");
     }
+#if CF_WITH_JSON
+    if (wrong == 0 && c == cf_codec_by_name("json")) {
+        wrong = lazy_same_pick(c, &in, z);
+    }
+#endif
     if (wrong != 0) {
         fprintf(stderr, "lazy: %s differs\n  whole: %s\n  lazy:  %s\n", lazy_wrong,
                 whole.message, lazy.message);

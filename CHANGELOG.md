@@ -11,8 +11,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge codec format --keep-comments` tidies the white space of JSON, JSON5, TOML and YAML and leaves every other byte, comments among them; `--write` does it in place (D-335)
 - `configforge query --emit-c <name>` writes a statement as a C function over the library's readers, for a program with no SQLite and no SQL in it (D-334)
 
+- `cf_lazy_pick` reads the values at a few paths of a JSON document in one pass and stops at the last, with no index: for three keys once it is 4.6 times as fast as `cf_lazy_open` on a mixed document of 1 MB, 1.4 to 28 times on others (D-337)
+
 ### Changed
 
+- `configforge codec check --jobs 0` reads many small files by 32 threads, for a file that is not in memory is a wait and not work: 5000 files from the disk take 48 ms in place of 104 on 4 cores; and each thread has a table of open files of its own on Linux (D-323)
 - XML with many small nested elements is read 10 to 22% faster: the look ahead for lists steps over an end tag without a search (P-20)
 - Long runs of spaces, tabs and line feeds are passed 64 bytes at a time where the processor has AVX2: documents that are mostly white space are read 20 to 50% faster, in JSON, YAML, TOML, INI and XML alike (P-20)
 - Very small JSON documents are read 7 to 12% faster (P-20)

@@ -179,6 +179,42 @@ WIDE_COUNTS const char* cfi_wide_blanks(const char* p, const char* end, unsigned
     return p;
 }
 
+WIDE CF_INLINE cf_u64 wide_both(__m256i a, __m256i b, unsigned c) {
+    return ((cf_u64)wide_mask(wide_is(b, c)) << 32) | wide_mask(wide_is(a, c));
+}
+
+WIDE void cfi_wide_marks(const char* p, cf_u64* m) {
+    const __m256i low = wide_all(0x20u);
+    const __m256i a   = wide_load(p);
+    const __m256i b   = wide_load(p + WIDE_BYTES);
+    const __m256i x   = wide_or(a, low); /* '[' as '{', ']' as '}' */
+    const __m256i y   = wide_or(b, low);
+
+    m[0] = wide_both(a, b, 0x22u);
+    m[1] = wide_both(a, b, 0x5Cu);
+    m[2] = wide_both(x, y, 0x7Bu);
+    m[3] = wide_both(x, y, 0x7Du);
+}
+
+WIDE_COUNTS const char* cfi_wide_quote(const char* p, const char* end, cf_u64* carry) {
+    while ((size_t)(end - p) >= WIDE_STEP) {
+        const __m256i a     = wide_load(p);
+        const __m256i b     = wide_load(p + WIDE_BYTES);
+        const cf_u64  back  = wide_both(a, b, 0x5Cu);
+        cf_u64        quote = wide_both(a, b, 0x22u);
+
+        if ((back | *carry) != (cf_u64)0) {
+            quote &= ~vector_escaped(back, carry);
+        }
+        if (quote != (cf_u64)0) {
+            *carry = 0;
+            return &p[__builtin_ctzll(quote)];
+        }
+        p += WIDE_STEP;
+    }
+    return p;
+}
+
 /* The run of ASCII. */
 WIDE size_t cfi_wide_ascii(const char* p, size_t n) {
     size_t i = 0u;

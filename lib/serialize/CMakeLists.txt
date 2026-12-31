@@ -30,6 +30,7 @@ set(cf_serialize_sources
     src/compose.c
     src/dom.c
     src/lazy.c
+    src/lazy_pick.c
     src/doc_comments.c
     src/docedit.c
     src/docedit_api.c

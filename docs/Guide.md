@@ -2527,8 +2527,24 @@ and keep its comments, use `cf_edit`; the tree has no setters (D-179).
 
 ### A few values of a large document
 
-A program that wants three keys of a five-megabyte JSON or CBOR document need
-not read the rest. `cf_lazy_open` (`configforge/cf_lazy.h`, `CF_WITH_LAZY`, off
+A program that wants three keys of a five-megabyte JSON document need not read the
+rest. When it knows which, it asks for them at once, and the reading ends at the last:
+
+```c
+cf_pick want[2] = {{0}};
+want[0].path = "server.port";
+want[1].path = "hosts[2].name";     /* ["a.b"] for a name with a dot in it */
+if (cf_lazy_pick(cf_codec_by_name("json"), &blob, want, 2, arena, &err) &&
+    want[0].found) {
+    /* want[0].value.u.i; want[1].raw is the value's own bytes */
+}
+```
+
+Nothing is kept, and what lies between is passed over unchecked: 4.6 times as
+fast as the index below on a mixed document of 1 MB, and at once when the values are
+near the start (D-337).
+
+To look around in a document, or in one of CBOR or JSON5, `cf_lazy_open` (`configforge/cf_lazy.h`, `CF_WITH_LAZY`, off
 only in the minimal profile) finds where every value is and reads none;
 `cf_lazy_value` reads the one it is given:
 

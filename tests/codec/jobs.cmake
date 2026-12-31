@@ -74,6 +74,13 @@ same("a format by its name" --as json ${mixed})
 same("a format that is none" --as nothing ${good})
 same("one file" g1.json)
 
+# So many that --jobs 0 reads the small ones by more threads than there are processors.
+set(many)
+foreach(i RANGE 1 5)
+  list(APPEND many ${mixed})
+endforeach()
+same("many files of every kind" ${many})
+
 # One large file of JSON Lines is checked in pieces (D-336): what is wrong is found where
 # one thread finds it, on a border as well, and a line that is empty is no border.
 if(JSONL)

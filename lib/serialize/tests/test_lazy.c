@@ -326,6 +326,86 @@ static int try_open(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
     return how;
 }
 
+static int try_pick(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
+    cf_blob   in;
+    cf_pick   want;
+    cf_arena* ar  = cf_arena_new(a, 0);
+    int       how = CF_OOM_FAILED;
+
+    if (ar == NULL) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no arena");
+        return how;
+    }
+    memset(&want, 0, sizeof want);
+    want.path = "t";
+    cf_blob_mem(&in, (const char*)ctx, strlen((const char*)ctx), "sweep.json");
+    if (cf_lazy_pick(cf_codec_by_name("json"), &in, &want, 1, ar, err)) {
+        *digest = (cf_u64)want.value.u.t.n;
+        how     = want.found ? CF_OOM_DONE : CF_OOM_BAD;
+    }
+    cf_arena_free(ar);
+    return how;
+}
+
+/* cf_lazy_pick: the values asked for, and nothing else is looked at. */
+static void test_pick(void) {
+    static const char text[] =
+        "{\"skip\": {\"a\": [tru, \"]}\\\\\\\"\", 01]}, \"server\": {\"port\": 8080, "
+        "\"n\\u0061me\": \"w\\te\"}, \"hosts\": [{\"a.b\": 1}, {\"a.b\": 2, \"z\": "
+        "{}}], "
+        "\"last\": no, and what follows is no JSON \xff";
+    static const char* const paths[] = {"hosts[1][\"a.b\"]", "server.port",
+                                        "server.name",       "hosts[1]",
+                                        "hosts[7]",          "server.port.x"};
+    static const char* const none[]  = {".a",   "a.",  "a..b",  "a[",
+                                        "a[x]", "a[1", "a[\"b]"};
+    const cf_codec* const    json    = cf_codec_by_name("json");
+    static cf_pick           got[6];
+    static cf_pick           many[CF_PICK_MAX + 1u];
+    cf_error                 err = CF_ERROR_INIT;
+    cf_arena*                ar  = cf_arena_new(NULL, 0);
+    cf_blob                  in;
+    size_t                   i;
+
+    memset(got, 0, sizeof got);
+    memset(many, 0, sizeof many);
+    for (i = 0; i < 6u; ++i) {
+        got[i].path = paths[i];
+    }
+    cf_blob_mem(&in, text, sizeof text - 1u, "a.json");
+    check(cf_lazy_pick(json, &in, got, 6, ar, &err), "five values are picked");
+    check(got[0].found && got[0].value.u.i == 2 && got[1].found &&
+              got[1].value.u.i == 8080,
+          "an element's member and a member's");
+    check(got[2].found && got[2].value.u.t.n == 3u &&
+              memcmp(got[2].value.u.t.p, "w\te", 3) == 0,
+          "a text with an escape, by a name with one");
+    check(got[3].found && got[3].kind == CF_DOM_TABLE && got[3].raw_n == 19u &&
+              memcmp(got[3].raw, "{\"a.b\": 2, \"z\": {}}", 19) == 0,
+          "a table is its bytes");
+    check(!got[4].found && !got[5].found, "and what is not there is not found");
+
+    got[0].path = "last";
+    check(!cf_lazy_pick(json, &in, got, 1, ar, &err) && err.where.line == 1u,
+          "a value that is none is refused when it is asked for");
+    got[0].path = "gone";
+    check(!cf_lazy_pick(json, &in, got, 1, ar, &err) && err.reason == CF_REASON_SYNTAX,
+          "and what is on the way to it");
+    for (i = 0; i < sizeof none / sizeof none[0]; ++i) {
+        got[0].path = none[i];
+        check(!cf_lazy_pick(json, &in, got, 1, ar, &err) && err.code == CF_E_CONVERT,
+              "a path that is none");
+    }
+    check(!cf_lazy_pick(json, &in, many, CF_PICK_MAX + 1u, ar, &err) &&
+              err.code == CF_E_CONVERT,
+          "too many paths");
+    check(!cf_lazy_pick(cf_codec_by_name("json5"), &in, got, 1, ar, &err) &&
+              err.code == CF_E_CAPABILITY,
+          "another format");
+    check(cf_lazy_pick(json, &in, got, 0, ar, &err), "no path is no work");
+    cf_arena_free(ar);
+}
+
 static void test_sweep(void) {
     static char text[8000];
     size_t      i;
@@ -342,6 +422,7 @@ static void test_sweep(void) {
     memset(text + n, 'x', 5000);
     memcpy(text + n + 5000, "\"}", 3);
     (void)cf_oom_sweep("cf_lazy_open", try_open, text);
+    (void)cf_oom_sweep("cf_lazy_pick", try_pick, text);
 }
 
 #endif /* CF_WITH_JSON */
@@ -413,6 +494,7 @@ int main(void) {
     test_names();
     test_density();
     test_large();
+    test_pick();
     test_sweep();
 #endif
 #if CF_WITH_CBOR

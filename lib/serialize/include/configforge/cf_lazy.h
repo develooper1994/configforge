@@ -105,6 +105,40 @@ CF_API size_t cf_lazy_count(cf_lazy_ref r);
    Guarantee: strong. *v is written only on success. */
 CF_NODISCARD CF_API cf_bool cf_lazy_value(cf_lazy_ref r, cf_value* v, cf_error* err);
 
+/* The most paths that one cf_lazy_pick takes. */
+#define CF_PICK_MAX 32u
+
+/* A value asked for by its path, and what was found. */
+typedef struct cf_pick {
+    /* In: "server.port", "hosts[2].name"; a name with a '.' or a '[' in it is written
+       ["a.b"]. "" is the document. */
+    const char* path;
+    /* Out: whether it is there, and all below only when it is. */
+    cf_bool          found;
+    cf_dom_node_kind kind;
+    cf_value         value; /* of a CF_DOM_SCALAR */
+    /* The value's own bytes in the document, a table or an array whole: a blob of them
+       is read by cf_codec_decode or picked from again. */
+    const char* raw;
+    size_t      raw_n;
+} cf_pick;
+
+/* The values at `n` paths of the JSON document `in`, in one pass that keeps no index
+   and ends at the last of them (2.16, D-337). Where cf_lazy_open reads the whole
+   document's structure, this reads that of the tables and arrays on the way alone. Any
+   other value is stepped over by its quotes and brackets, and what is behind the last
+   one found is not looked at: neither is checked, not even for being UTF-8.
+   cf_codec_decode is the validator. Of members of one name the first is meant, as in
+   cf_lazy_member. A text without escapes is a slice of the document with no NUL after
+   it; one with escapes is decoded into `ar`. A path that leads nowhere is no error:
+   `found` is CF_FALSE. CF_FALSE with `err` set for a path that is none (CF_E_CONVERT),
+   for another codec than "json" (CF_E_CAPABILITY), and for what is malformed on the way
+   or in a value that was asked for.
+   Guarantee: basic. On failure some of `picks` may be filled. */
+CF_NODISCARD CF_API cf_bool cf_lazy_pick(const cf_codec* c, const cf_blob* in,
+                                         cf_pick* picks, size_t n, cf_arena* ar,
+                                         cf_error* err);
+
 #ifdef __cplusplus
 }
 #endif

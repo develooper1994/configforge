@@ -109,7 +109,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_image_share.h`](#cf_image_shareh) - 4
 - [`cf_iterate.h`](#cf_iterateh) - 5
 - [`cf_keyspace.h`](#cf_keyspaceh) - 44
-- [`cf_lazy.h`](#cf_lazyh) - 10
+- [`cf_lazy.h`](#cf_lazyh) - 11
 - [`cf_live.h`](#cf_liveh) - 23
 - [`cf_lock.h`](#cf_lockh) - 2
 - [`cf_log.h`](#cf_logh) - 1
@@ -5599,6 +5599,25 @@ counted from the document's start, on a refusal alone). A text is `n` bytes
 that may have no NUL after them; see above for whose they are. CF_FALSE
 with `err` set for a table, an array and no place (CF_E_CONVERT).
 Guarantee: strong. *v is written only on success.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_lazy_pick(const cf_codec* c, const cf_blob* in, cf_pick* picks, size_t n, cf_arena* ar, cf_error* err);
+```
+
+Implementation: [`cf_lazy_pick` (lib/serialize/src/lazy_pick.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy_pick.c#L525).
+
+The values at `n` paths of the JSON document `in`, in one pass that keeps no index
+and ends at the last of them (2.16, D-337). Where cf_lazy_open reads the whole
+document's structure, this reads that of the tables and arrays on the way alone. Any
+other value is stepped over by its quotes and brackets, and what is behind the last
+one found is not looked at: neither is checked, not even for being UTF-8.
+cf_codec_decode is the validator. Of members of one name the first is meant, as in
+cf_lazy_member. A text without escapes is a slice of the document with no NUL after
+it; one with escapes is decoded into `ar`. A path that leads nowhere is no error:
+`found` is CF_FALSE. CF_FALSE with `err` set for a path that is none (CF_E_CONVERT),
+for another codec than "json" (CF_E_CAPABILITY), and for what is malformed on the way
+or in a value that was asked for.
+Guarantee: basic. On failure some of `picks` may be filled.
 
 ## cf_live.h
 
