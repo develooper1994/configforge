@@ -6675,9 +6675,10 @@
 `tools/jq/limits.c`
 - stop 14-18
 - deadline 20-25
-- jq_memory_exhausted 27-32
-- jq_limits_start 34-51
-- jq_time_end 53-55
+- overflow 29-35
+- jq_memory_exhausted 37-42
+- jq_limits_start 44-73
+- jq_time_end 75-77
 `tools/jq/main.c`
 - struct jq_frame 16-19
 - struct jq_document 21-27
