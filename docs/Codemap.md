@@ -3368,50 +3368,50 @@
 - struct cbor_enc 15-20
 - typedef cbor_enc_fits 23
 `lib/serialize/src/codec.c`
-- cf_codec_count 101-107
-- cf_codec_at 109-111
-- cf_codec_select 113-129
-- kind_add 133-141
-- cf_codec_kind 143-181
-- name_is 185-192
-- cf_codec_by_name 194-206
-- path_ext 218-235
-- ext_matches 237-253
-- cf_codec_by_path 255-268
-- cf_codec_among 270-289
-- codec_has_self 300-305
-- cf_codec_can_read 307-313
-- cfi_codec_decode_raw 315-328
-- guard_opens 341-348
-- guard_table 350-354
-- guard_array 356-360
-- guard_scalar 364-369
-- guard_end 371-378
-- guard_text 381-385
-- guard_work 388-392
-- guard_number 395-400
-- cfi_depth_guard_sink 402-438
-- cfi_depth_guard_said 440-460
-- guard_sink 464-489
-- cf_codec_decode 491-515
-- cf_codec_decode_insitu 517-566
-- codec_has_stream 573-578
-- cf_codec_decode_stream 584-649
-- struct cf_format_info 659-667
-- cf_format_of_path 735-748
-- cf_format_at 750-757
-- cf_format_holds 759-775
-- cf_format_reads 777-790
-- cf_format_limits 792-806
-- cf_format_option 808-820
-- cf_sink_key_limit 826-833
-- cfi_sink_numbers 835-840
-- cf_sink_number 842-850
-- cf_sink_grow 852-877
-- struct deeper 887-891
-- deeper_of 893-941
-- cfi_encoder_room 944-961
-- cfi_encoder_deepen 963-985
+- cf_codec_count 102-108
+- cf_codec_at 110-112
+- cf_codec_select 114-130
+- kind_add 134-142
+- cf_codec_kind 144-182
+- name_is 186-193
+- cf_codec_by_name 195-207
+- path_ext 219-236
+- ext_matches 238-254
+- cf_codec_by_path 256-269
+- cf_codec_among 271-290
+- codec_has_self 301-306
+- cf_codec_can_read 308-314
+- cfi_codec_decode_raw 316-329
+- guard_opens 342-349
+- guard_table 351-355
+- guard_array 357-361
+- guard_scalar 365-370
+- guard_end 372-379
+- guard_text 382-386
+- guard_work 389-393
+- guard_number 396-401
+- cfi_depth_guard_sink 403-439
+- cfi_depth_guard_said 441-461
+- guard_sink 465-490
+- cf_codec_decode 492-516
+- cf_codec_decode_insitu 518-567
+- codec_has_stream 574-579
+- cf_codec_decode_stream 585-650
+- struct cf_format_info 660-668
+- cf_format_of_path 738-751
+- cf_format_at 753-760
+- cf_format_holds 762-778
+- cf_format_reads 780-793
+- cf_format_limits 795-809
+- cf_format_option 811-823
+- cf_sink_key_limit 829-836
+- cfi_sink_numbers 838-843
+- cf_sink_number 845-853
+- cf_sink_grow 855-880
+- struct deeper 890-894
+- deeper_of 896-947
+- cfi_encoder_room 950-967
+- cfi_encoder_deepen 969-991
 `lib/serialize/src/codecs_internal.h`
 - struct cfi_depth_guard 80-86
 `lib/serialize/src/compose.c`
@@ -4240,15 +4240,16 @@
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
-- struct prop_scan 48-53
-- prop_fail 55-58
-- prop_eol 61-72
-- prop_next_line 75-78
-- prop_element 97-181
-- prop_line_ends 186-210
-- prop_document 213-307
-- prop_decode 309-316
-- prop_decode_stream 320-336
+- struct prop_scan 49-54
+- prop_fail 56-59
+- prop_eol 62-73
+- prop_next_line 76-79
+- prop_element 95-169
+- prop_line_ends 174-198
+- prop_value 203-239
+- prop_document 242-334
+- prop_decode 336-343
+- prop_decode_stream 347-363
 `lib/serialize/src/properties_edit.c`
 - struct pe_line 26-34
 - pe_blank 36-38
@@ -4262,6 +4263,18 @@
 - struct pe_new 146-153
 - pe_put 155-172
 - cfi_properties_edit 174-229
+`lib/serialize/src/properties_emit.c`
+- prop_letter 27-55
+- prop_put 58-84
+- prop_name_ok 87-92
+- prop_enc_table 94-112
+- prop_enc_array 115-120
+- prop_enc_scalar 122-143
+- prop_enc_end 147-156
+- cfi_properties_encoder 158-174
+`lib/serialize/src/properties_internal.h`
+- struct prop_enc 15-23
+- typedef prop_enc_fits 26
 `lib/serialize/src/protobuf.c`
 - enum pb_kind 48-68
 - struct pb_str 70-73

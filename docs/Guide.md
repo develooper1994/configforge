@@ -1395,7 +1395,7 @@ a log.
 | HTML | `CF_WITH_HTML` | read only: the JSON scripts of a page under their ids, and its named `meta` values under `meta`; the rest of the page is passed over (D-313) |
 | CSV, TSV | `CF_WITH_CSV` | read and written: a list of tables under `rows`, its first record the names; every value is a text, typed by the contract |
 | JSON Lines | `CF_WITH_JSONL` | read and written: a list of tables under `rows`, one JSON object a line, typed by the file; needs `CF_WITH_JSON` |
-| Java `.properties` | `CF_WITH_PROPERTIES` | read only; as java.util.Properties reads it, UTF-8; typed by the contract |
+| Java `.properties` | `CF_WITH_PROPERTIES` | read and written as java.util.Properties does it, UTF-8; typed by the contract; no arrays |
 | CBOR | `CF_WITH_CBOR` | RFC 8949: maps, arrays, numbers, text, booleans and null, typed by the file; each value placed by its byte; byte strings and most tags refused by name (D-91) |
 | MessagePack | `CF_WITH_MSGPACK` | the same model as CBOR; the timestamp is its text (D-326); byte strings and other extension types refused by name (D-141) |
 | BSON | `CF_WITH_BSON` | the same model; a datetime is its text (D-326); ObjectId, byte strings and the other database types refused by name (D-142) |

@@ -133,9 +133,9 @@ static void test_kind(void) {
     cf_codec_kind(cf_codec_by_name("cbor"), buf, sizeof buf);
     check_text(buf, "binary, self-describing, typed, arrays, " RW, "CBOR's kind");
 #endif
-#if CF_WITH_PROPERTIES
-    cf_codec_kind(cf_codec_by_name("properties"), buf, sizeof buf);
-    check_text(buf, "text, self-describing, untyped, no arrays, read",
+#if CF_WITH_HTML
+    cf_codec_kind(cf_codec_by_name("html"), buf, sizeof buf);
+    check_text(buf, "text, self-describing, typed, arrays, read",
                "a reader only says so");
 #endif
     buf[0] = 'x';

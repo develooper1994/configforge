@@ -20,9 +20,8 @@
  * resource bundles since 9; the u escape - a backslash, u and four hex
  * digits - writes anything else. (Not spelt out here: pcc's lexer reads
  * that sequence as a universal character name even in a comment.)
- * Read only: the
- * format has no quoting, so text written as 8080 would read back as a
- * number.
+ * The format has no quoting, so a value written is read back as text,
+ * whatever it was (properties_emit.c).
  *
  * Read as a stream (M-7), one logical line is had whole before it is read
  * (prop_line_ends): in the window over the feed, or gathered when it is
@@ -33,6 +32,8 @@
  */
 
 #include "codecs_internal.h"
+#include "doc_sink_internal.h"
+#include "properties_internal.h"
 #include "window_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
@@ -86,9 +87,6 @@ static const cf_text_esc_simple prop_simple[] = {
 static const cf_text_esc_family prop_family = {
     prop_simple, "", "u", "", CF_ESC_PAIRS, CF_ESC_AT_LETTER, CF_NL_NONE};
 
-/* From how many bytes on a value's line is asked for a backslash as a whole. */
-#define PROP_RUN 16u
-
 /* Read one logical line's element - the key, or the value - unescaping
    it into out. A key stops at an unescaped '=', ':' or whitespace; a
    value runs to the end of the logical line. Continuations are followed:
@@ -99,18 +97,8 @@ static cf_bool prop_element(prop_scan* s, cf_bool is_key, char* out, size_t cap,
     size_t n = 0;
 
     for (;;) {
-        const char* const eol  = s->eol;
-        const size_t      left = (size_t)(eol - s->t.p);
+        const char* const eol = s->eol;
 
-        /* The rest of a value's line with no backslash in it is the value's own. A
-           short one is as fast by the byte. */
-        if (!is_key && (left >= PROP_RUN) && (left <= (cap - n)) &&
-            (memchr(s->t.p, '\\', left) == NULL)) {
-            (void)memcpy(out + n, s->t.p, left);
-            n += left;
-            s->t.p = eol;
-            break;
-        }
         while (s->t.p < eol) {
             char        c = *s->t.p;
             cf_text_esc r;
@@ -209,13 +197,54 @@ static cf_bool prop_line_ends(const char* p, size_t n, size_t* i, unsigned* stat
     return (k < n) ? CF_TRUE : CF_FALSE;
 }
 
+/* The value at the cursor: where it lies in the document when its line has no
+   backslash, else unescaped into `own`, or into what the sink lends when the lines it
+   is on are longer. */
+static cf_bool prop_value(prop_scan* s, const cf_doc_sink* out, char* own, size_t cap,
+                          cf_value* v) {
+    const char* const p    = s->t.p;
+    size_t            n    = 0u;
+    char*             to   = own;
+    size_t            room = cap;
+
+    if (p < s->t.end) {
+        s->eol = prop_eol(s);
+        n      = (size_t)(s->eol - p);
+        if ((n == 0u) || (memchr(p, '\\', n) == NULL)) {
+            s->t.p = s->eol;
+            cf_value_text(v, p, n);
+            return CF_TRUE;
+        }
+        if (cfi_doc_sink_has_text(out) != CF_FALSE) {
+            unsigned state = 0u;
+
+            /* No escape is shorter than what it stands for. */
+            n = 0u;
+            (void)prop_line_ends(p, (size_t)(s->t.end - p), &n, &state);
+            if (n > cap) {
+                to   = out->reserve_text(out->ctx, n + 1u);
+                room = n;
+                if (to == NULL) {
+                    return prop_fail(s, CF_REASON_STORAGE, "no room for the value");
+                }
+            }
+        }
+        n = 0u;
+        if (!prop_element(s, CF_FALSE, to, room, &n)) {
+            return CF_FALSE;
+        }
+    }
+    cf_value_text(v, to, n);
+    return CF_TRUE;
+}
+
 /* The document, its text at s->t. */
 static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err) {
     char key[CF_KEY_MAX];
-    /* A value as long as two paths: room for a file name or a URL with
-       its parameters, and a frame that grows and shrinks with the build's
-       limits (D-37), as the minimal preset's 1 KB budget needs. A longer
-       value is refused as too long, by name. */
+    /* For a value with an escape or of more lines than one, as long as two paths, so
+       that the frame grows and shrinks with the build's limits (D-37), as the minimal
+       preset's 1 KB budget needs. The sink lends room for a longer one; one that lends
+       none has it refused as too long, by name. */
     char val[CF_PATH_MAX * 2];
 
     if (!out->begin_table(out->ctx, NULL, 0)) {
@@ -225,7 +254,6 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
     }
     for (;;) {
         size_t       klen = 0;
-        size_t       vlen = 0;
         unsigned int line;
         unsigned int col;
         cf_value     v;
@@ -281,7 +309,7 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
             ++s->t.p;
             s->t.p = cf_text_blanks(CF_BLANK_PROP, s->t.p, s->t.end);
         }
-        if (!prop_element(s, CF_FALSE, val, sizeof val, &vlen)) {
+        if (!prop_value(s, out, val, sizeof val, &v)) {
             return CF_FALSE;
         }
         if (klen == 0u) {
@@ -291,7 +319,6 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
         at.file = s->file;
         at.line = line;
         at.col  = col;
-        cf_value_text(&v, val, vlen);
         if (!out->scalar(out->ctx, key, klen, &v, CF_TRUE, &at)) {
             return cf_text_fail_at(err, CF_E_KEY, s->file, line, 0, kstart,
                                    CF_REASON_KEY,
@@ -339,6 +366,21 @@ static cf_bool prop_decode_stream(const cf_codec* self, cf_feed* in,
 #define PROP_STREAM NULL
 #endif
 
+#if CF_WITH_EMIT
+
+const cf_codec cf_codec_properties = {sizeof(cf_codec),
+                                      "properties",
+                                      ".properties",
+                                      CF_CODEC_READ | CF_CODEC_WRITE,
+                                      prop_decode,
+                                      cfi_properties_encoder,
+                                      sizeof(prop_enc),
+                                      NULL,
+                                      NULL,
+                                      PROP_STREAM};
+
+#else /* !CF_WITH_EMIT: read only */
+
 const cf_codec cf_codec_properties = {sizeof(cf_codec),
                                       "properties",
                                       ".properties",
@@ -349,5 +391,7 @@ const cf_codec cf_codec_properties = {sizeof(cf_codec),
                                       NULL,
                                       NULL,
                                       PROP_STREAM};
+
+#endif /* CF_WITH_EMIT */
 
 #endif /* CF_WITH_PROPERTIES */

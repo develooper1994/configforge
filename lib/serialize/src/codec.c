@@ -16,6 +16,7 @@
 #include "cbor_internal.h"
 #include "csv_internal.h"
 #include "ini_internal.h"
+#include "properties_internal.h"
 #include "json_internal.h"
 #include "msgpack_internal.h"
 #include "smile_internal.h"
@@ -705,7 +706,9 @@ static const cf_format_info cf_formats[] = {
      CF_HOLDS_NULL | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
      READS_STREAM, NO_LIMIT, DEPTH_MAX},
-    {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, READS_STREAM, NO_LIMIT, 0u},
+    {"properties", ".properties", "CF_WITH_PROPERTIES",
+     CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL, READS_STREAM, (size_t)CF_KEY_MAX - 2u,
+     DEPTH_MAX},
     /* CSV and TSV: a list of tables, and only as "rows" at the top (csv_emit.c) */
     {"csv", ".csv", "CF_WITH_CSV", HOLDS_TABLE, READS_STREAM, NO_LIMIT, 2u},
     {"tsv", ".tsv;.tab", "CF_WITH_CSV", HOLDS_TABLE, READS_STREAM, NO_LIMIT, 2u},
@@ -924,6 +927,9 @@ static const deeper* deeper_of(const cf_codec* c) {
 #endif
 #if CF_WITH_INI
         {cfi_ini_encoder, NULL, NULL},
+#endif
+#if CF_WITH_PROPERTIES
+        {cfi_properties_encoder, NULL, NULL},
 #endif
 #if CF_WITH_CSV
         {cfi_csv_encoder, NULL, NULL},

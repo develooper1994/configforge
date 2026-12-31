@@ -102,6 +102,7 @@ unit.test_fuzz serialize msgpack_emit.c
 unit.test_fuzz serialize plist_xml.c
 unit.test_fuzz serialize properties.c
 unit.test_fuzz serialize properties_edit.c
+unit.test_fuzz serialize properties_emit.c
 unit.test_fuzz serialize protobuf.c
 unit.test_fuzz serialize schema_codec.c
 unit.test_fuzz serialize smile.c

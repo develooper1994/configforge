@@ -31,7 +31,7 @@ What holds for every card here:
 * **decided**:
   * A table is a prefix: `server.port=8080`. A name with a `.` in it is refused, since it would be read as two.
   * A value is its text; the reader gives text, as INI, XML and CSV do, and the contract types it (D-24).
-  * An array, a null and an empty table are refused.
+  * An array and an empty table are refused. A null is the text `null`, as INI writes it and as an edit in place already did.
   * `\\`, a line break, a tab, `=`, `:`, `#`, `!` and a blank at a text's beginning are escaped as `Properties.store` escapes them; the rest is UTF-8 as it is.
 * **files**: `lib/serialize/src/properties_emit.c`, new; `lib/serialize/src/properties.c`; its unit test.
 * **steps**:
