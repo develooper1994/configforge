@@ -4721,23 +4721,23 @@
 - te_add 529-574
 - cfi_toml_edit 576-611
 `lib/serialize/src/toml_emit.c`
-- toml_quote 48-66
-- toml_name_ok 70-73
-- cfi_toml_put_name 76-82
-- toml_enc_dotted 87-97
-- toml_compact 99-101
-- toml_key_fits 106-118
-- toml_enc_lead 123-157
-- toml_enc_open_inline 159-174
-- toml_enc_table 176-208
-- toml_enc_array 210-212
-- toml_radix 217-243
-- cfi_toml_put_value 245-251
-- toml_enc_scalar 253-301
-- toml_enc_end 303-324
-- cfi_toml_encoder 326-344
-- cfi_toml_enc_room 346-348
-- cfi_toml_enc_deepen 350-357
+- toml_quote 48-67
+- toml_name_ok 71-74
+- cfi_toml_put_name 77-83
+- toml_enc_dotted 88-98
+- toml_compact 100-102
+- toml_key_fits 107-119
+- toml_enc_lead 124-158
+- toml_enc_open_inline 160-175
+- toml_enc_table 177-209
+- toml_enc_array 211-213
+- toml_radix 218-244
+- cfi_toml_put_value 246-252
+- toml_enc_scalar 254-302
+- toml_enc_end 304-325
+- cfi_toml_encoder 327-345
+- cfi_toml_enc_room 347-349
+- cfi_toml_enc_deepen 351-358
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 23-39
 - typedef toml_enc_fits 42
