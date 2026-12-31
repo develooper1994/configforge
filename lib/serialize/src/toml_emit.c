@@ -49,6 +49,7 @@ static void toml_quote(cf_sink* out, const char* p, size_t n) {
     cfi_sink_putc(out, '"');
     for (;;) {
         char         esc[8];
+        size_t       nesc;
         const size_t plain = cf_text_plain(p, n, '"'); /* it stops at what is escaped */
 
         if (plain != 0u) {
@@ -57,8 +58,8 @@ static void toml_quote(cf_sink* out, const char* p, size_t n) {
         if (plain >= n) {
             break;
         }
-        cf_sink_write(out, esc,
-                      cf_text_escape(&toml_escaper, (unsigned char)p[plain], esc));
+        nesc = cf_text_escape(&toml_escaper, (unsigned char)p[plain], esc);
+        cf_sink_write(out, esc, nesc);
         p = &p[plain + 1u];
         n -= plain + 1u;
     }

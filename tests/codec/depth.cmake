@@ -3,7 +3,7 @@
 # deep, up to the ceiling.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>
-#   -DJSON=ON|OFF  -DFIXED=ON|OFF
+#   -DJSON=ON|OFF  -DFIXED=ON|OFF  -DYAML_OTHER=ON|OFF
 
 if(NOT JSON)
   message(STATUS "skipped: json is not in this build")
@@ -33,7 +33,11 @@ endfunction()
 run(0 "deep.json: ok" check deep.json --max-depth 3)
 run(1 "deep.json:1:13: the document nests deeper than 2 levels" check deep.json --max-depth 2)
 run(1 "reason: depth" check deep.json --max-depth 2)
-run(1 "deeper than 2 levels" check --jobs 2 deep.json deep.json --max-depth 2)
+# A build without threads takes one job.
+execute_process(COMMAND "${CODEC}" check --jobs 2 none ERROR_VARIABLE jobs_err OUTPUT_QUIET)
+if(NOT jobs_err MATCHES "this build has no threads")
+  run(1 "deeper than 2 levels" check --jobs 2 deep.json deep.json --max-depth 2)
+endif()
 run(0 "a.b.c" dump deep.json --max-depth 3)
 run(1 "deeper than 2 levels" dump deep.json --max-depth 2)
 if(EMIT)
@@ -65,7 +69,9 @@ if(NOT FIXED)
       set(targets)
       foreach(format YAML TOML CBOR MSGPACK BSON UBJSON SMILE)
         # TOML's table paths stop at CF_KEY_MAX bytes, which 1024 levels pass.
-        if(${format} AND NOT (format MATCHES "^TOML$" AND levels EQUAL 1024))
+        # YAML through libyaml or libfyaml keeps the build's levels (docs/Limits.md).
+        if(${format} AND NOT (format MATCHES "^TOML$" AND levels EQUAL 1024)
+           AND NOT (format MATCHES "^YAML$" AND YAML_OTHER))
           string(TOLOWER ${format} name)
           list(APPEND targets ${name})
         endif()

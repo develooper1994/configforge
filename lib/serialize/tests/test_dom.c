@@ -794,6 +794,18 @@ static int try_read(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
 }
 
 #define DOM_SWEEP_LEVELS 60u
+
+/* YAML through libyaml or libfyaml keeps the build's levels (docs/Limits.md). */
+static cf_bool reads_deeper(const cf_codec* c) {
+#if (defined(CF_YAML_LIBYAML) && CF_YAML_LIBYAML) ||                                   \
+    (defined(CF_YAML_LIBFYAML) && CF_YAML_LIBFYAML)
+    return (strcmp(c->name, "yaml") != 0) ? CF_TRUE : CF_FALSE;
+#else
+    (void)c;
+    return CF_TRUE;
+#endif
+}
+
 #if CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
 static size_t deep_json(char* to, size_t levels, cf_bool arrays);
 
@@ -824,7 +836,7 @@ static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
         cf_sink         to;
         cf_dom*         back;
 
-        if ((c == NULL) || !can_write(c)) {
+        if ((c == NULL) || !can_write(c) || !reads_deeper(c)) {
             continue;
         }
         cf_sink_init(&to, bytes, sizeof bytes);
@@ -842,7 +854,7 @@ static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
         if (!cf_dom_write(back, c, &to, err)) {
             rc = CF_OOM_FAILED;
         }
-        *digest = (*digest * 131u) + (cf_u64)to.len;
+        *digest = ((*digest & 0xFFFFFFFFu) * 131u) + (cf_u64)to.len;
         cf_dom_free(back);
     }
     cf_dom_free(d);
@@ -1449,7 +1461,7 @@ static void test_depth(void) {
         for (i = 0; i < (sizeof writers / sizeof writers[0]); ++i) {
             const cf_codec* const c = cf_codec_by_name(writers[i].format);
 
-            if ((c == NULL) || ((c->caps & CF_CODEC_WRITE) == 0u)) {
+            if ((c == NULL) || ((c->caps & CF_CODEC_WRITE) == 0u) || !reads_deeper(c)) {
                 continue;
             }
             for (k = 0; k < (sizeof levels / sizeof levels[0]); ++k) {
@@ -1463,7 +1475,8 @@ static void test_depth(void) {
             }
         }
         /* JSON Lines: the list "rows" of objects, the first of them in two. */
-        if (cf_codec_by_name("jsonl") != NULL) {
+        if ((cf_codec_by_name("jsonl") != NULL) &&
+            ((cf_codec_by_name("jsonl")->caps & CF_CODEC_WRITE) != 0u)) {
             const cf_codec* const c   = cf_codec_by_name("jsonl");
             cf_error              err = CF_ERROR_INIT;
             cf_blob               in;
