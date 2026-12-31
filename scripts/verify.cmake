@@ -88,7 +88,8 @@
 # TEST_TIMEOUT is the seconds a test may run that sets no timeout of its
 # own (default 900).
 #
-# JOBS bounds the parallelism of every build. A full run builds five
+# JOBS bounds the parallelism of every build, by default to the processors
+# there are. A full run builds five
 # presets, and unbounded parallel builds have filled a workstation's
 # memory doing it.
 
@@ -193,9 +194,13 @@ else()
       analyze)
 endif()
 
-set(parallel "")
 if(DEFINED JOBS)
   set(parallel --parallel ${JOBS})
+else()
+  # Never without a number: Make then starts all there is at once, and macOS
+  # refuses the processes past its limit.
+  cmake_host_system_information(RESULT cores QUERY NUMBER_OF_LOGICAL_CORES)
+  set(parallel --parallel ${cores})
 endif()
 
 # Run one step. Anything other than a zero exit stops the whole run and
