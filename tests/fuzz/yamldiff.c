@@ -135,33 +135,29 @@ static cf_bool yd_anchor_name(const unsigned char* d, size_t n) {
 
 /* Whether a `?` or `:` starts a node inside a flow collection with a byte after
    it that is neither white space nor a flow indicator: a `?` or `:` after `[`,
-   `{`, `,` or white space while more `[` and `{` than `]` and `}` have come before it
-   (a comment is skipped; quotes are not told apart, so the scan may find
-   more). */
+   `{`, `,` or white space with a `[` or `{` somewhere before it (a comment is
+   skipped; quotes are not told apart, so a `]` or `}` ends nothing, for it may
+   stand in one, and the scan may find more). */
 static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
-    size_t i;
-    size_t depth = 0;
+    size_t  i;
+    cf_bool within = CF_FALSE;
 
     for (i = 0; i < n; ++i) {
         unsigned char p;
         unsigned char c;
 
         if (d[i] == '#' && (i == 0 || yd_is_space(d[i - 1]))) {
-            /* A comment's `}` or `]` closes nothing: skip to its line's end. */
+            /* A comment's `{` or `[` opens nothing: skip to its line's end. */
             while (i + 1 < n && d[i + 1] != '\n' && d[i + 1] != '\r') {
                 ++i;
             }
             continue;
         }
         if (d[i] == '[' || d[i] == '{') {
-            ++depth;
+            within = CF_TRUE;
             continue;
         }
-        if (d[i] == ']' || d[i] == '}') {
-            depth -= (depth > 0) ? 1u : 0u;
-            continue;
-        }
-        if ((d[i] != '?' && d[i] != ':') || depth == 0 || i + 1 >= n) {
+        if ((d[i] != '?' && d[i] != ':') || !within || i + 1 >= n) {
             continue;
         }
         p = (i == 0) ? (unsigned char)' ' : d[i - 1];
@@ -223,21 +219,19 @@ static size_t yd_strip_anchor(unsigned char* d, size_t n) {
 }
 
 static size_t yd_strip_flowq(unsigned char* d, size_t n) {
-    size_t i;
-    size_t depth = 0;
+    size_t  i;
+    cf_bool within = CF_FALSE;
 
     for (i = 0; i + 1 < n; ++i) {
         unsigned char p = (i == 0) ? (unsigned char)' ' : d[i - 1];
         if (d[i] == '#' && yd_is_space(p)) {
-            /* As yd_flow_question: a comment closes nothing. */
+            /* As yd_flow_question: a comment opens nothing. */
             while (i + 2 < n && d[i + 1] != '\n' && d[i + 1] != '\r') {
                 ++i;
             }
         } else if (d[i] == '[' || d[i] == '{') {
-            ++depth;
-        } else if (d[i] == ']' || d[i] == '}') {
-            depth -= (depth > 0) ? 1u : 0u;
-        } else if ((d[i] == '?' || d[i] == ':') && depth > 0 &&
+            within = CF_TRUE;
+        } else if ((d[i] == '?' || d[i] == ':') && within &&
                    (yd_is_space(p) || p == '[' || p == '{' || p == ',') &&
                    !yd_is_space(d[i + 1]) && !yd_flow_byte(d[i + 1])) {
             d[i] = 'q';

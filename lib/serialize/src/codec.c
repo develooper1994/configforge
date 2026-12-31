@@ -359,6 +359,8 @@ static cf_bool guard_array(void* ctx, const char* name, size_t n) {
     return guard_opens(g) && g->to->begin_array(g->to->ctx, name, n);
 }
 
+/* The four below read the guard; their type is the sink's. */
+/* cppcheck-suppress constParameterCallback */
 static cf_bool guard_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                             cf_bool textual, const cf_loc* at) {
     const cfi_depth_guard* const g = (const cfi_depth_guard*)ctx;
@@ -375,18 +377,21 @@ static cf_bool guard_end(void* ctx) {
     return g->to->end(g->to->ctx);
 }
 
+/* cppcheck-suppress constParameterCallback */
 static char* guard_text(void* ctx, size_t n) {
     const cfi_depth_guard* const g = (const cfi_depth_guard*)ctx;
 
     return g->to->reserve_text(g->to->ctx, n);
 }
 
+/* cppcheck-suppress constParameterCallback */
 static void* guard_work(void* ctx, size_t n) {
     const cfi_depth_guard* const g = (const cfi_depth_guard*)ctx;
 
     return g->to->reserve_work(g->to->ctx, n);
 }
 
+/* cppcheck-suppress constParameterCallback */
 static cf_bool guard_number(void* ctx, const char* name, size_t n, const cf_value* v,
                             const char* text, size_t len, const cf_loc* at) {
     const cfi_depth_guard* const g = (const cfi_depth_guard*)ctx;

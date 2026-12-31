@@ -3156,7 +3156,7 @@ static int migrate_hook(void* ctx, cf_candidate* c) {
         why[(sizeof why) - (size_t)1] = 0;
         {
             cf_bool redact =
-                (((old->flags & (unsigned)CF_SENSITIVE) != 0u) ||
+                (cfi_named_secret(old, old->key, strlen(old->key), CF_TYPE_TEXT) ||
                  ((nw != NULL) && ((nw->flags & (unsigned)CF_SENSITIVE) != 0u)))
                     ? CF_TRUE
                     : CF_FALSE;

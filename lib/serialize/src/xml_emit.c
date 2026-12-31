@@ -165,6 +165,16 @@ static size_t xe_size(const xml_enc* e) {
     return xe_names(e->most) + (2u * (size_t)e->most) + 8u;
 }
 
+/* The levels a value's element may be at. Past the build's number the reader counts
+   the tables and gives their values one level more (cfi_depth_guard_sink), so what was
+   read with a number is written with it. */
+static unsigned xe_leaf(const xml_enc* e) {
+    return ((e->most > (unsigned)CF_MAX_DEPTH) &&
+            (e->most < (unsigned)CF_DEPTH_CEILING))
+               ? (e->most + 1u)
+               : e->most;
+}
+
 /* What stands before a prefix that is kept: the frame, two bytes, and the length. */
 #define XE_HEAD 3u
 
@@ -198,7 +208,7 @@ CF_INLINE cf_bool xe_known(const xml_enc* e, const char* p, size_t n) {
 
 /* The declarations of the last table are over: its own name's prefix is one of them or
    one from above. */
-CF_INLINE cf_bool xe_settled(xml_enc* e) {
+CF_INLINE cf_bool xe_settled(const xml_enc* e) {
     const unsigned top = e->frames - 1u;
 
     if ((xe_is(e)[top] & XE_ASKS) == 0u) {
@@ -519,7 +529,7 @@ static cf_bool xe_array(void* ctx, const char* name, size_t n) {
 }
 
 /* One element more of the array in the frame `at`. */
-static void xe_count(xml_enc* e, unsigned at) {
+static void xe_count(const xml_enc* e, unsigned at) {
     if ((xe_is(e)[at] & XE_ARRAY) != 0u) {
         xe_is(e)[at] |=
             (unsigned char)(((xe_is(e)[at] & XE_ONE) != 0u) ? XE_TWO : XE_ONE);
@@ -593,7 +603,7 @@ static cf_bool xe_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     if (!xe_known(e, name, n)) {
         return CF_FALSE;
     }
-    if (e->level >= e->most || !xe_trimmed(p, len)) {
+    if (e->level >= xe_leaf(e) || !xe_trimmed(p, len)) {
         return CF_FALSE;
     }
     xe_line(e, e->level);

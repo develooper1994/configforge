@@ -38,6 +38,19 @@ elseif(SCENARIO STREQUAL "time-limit")
   set(filter "def spin: spin; spin")
   set(want 2)
   set(pattern "time limit")
+elseif(SCENARIO STREQUAL "slow-reader")
+  # The time limit is the filter's: a pager left open cuts nothing off.
+  execute_process(
+    COMMAND "${FRONT}" jq "[range(40000)]" "${input}" --to json
+    COMMAND sh -c "sleep 3; wc -c"
+    RESULTS_VARIABLE results
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+  string(STRIP "${out}" out)
+  if(NOT results STREQUAL "0;0" OR out LESS 200000)
+    message(FATAL_ERROR "jq slow-reader: ${results}, ${out} bytes\n${err}")
+  endif()
+  return()
 elseif(SCENARIO STREQUAL "memory-limit")
   set(filter "\"x\" * 1000000000")
   set(want 2)

@@ -3,7 +3,7 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.15.0 — unreleased
+## 2.15.0 — 2026-12-31
 
 ### Added
 
@@ -17,10 +17,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_missing` says how loud it is that an optional source or a key is not there: silent, a line in the program's log, or an error (D-332)
 - `cf_builder_ask`: the program answers for a required key that no source gives, with a prompt for one (D-332)
 - `codec check` and `combine` take `--missing error|warn|ignore` (D-332)
+- `configforge jq`: a jq program over a document of any format, with no JSON between; a build on Linux with `-DCF_WITH_JQ=ON` and libjq 1.7, and in no release archive yet
 - The release archives carry `configforge query`; it had to be built from the source (D-246)
 
 ### Changed
 
+- `--help` and `-h` of `doctor`, `gen`, `codec` and `query` print on standard output and exit 0; it was standard error and 2
 - `cf_explain` of a key that nothing gives says that, and names the nearest one; the text was empty (D-332)
 - A hidden value is `<sensitive>`; its length is no longer said (D-329)
 - `cf_emit` and a save refuse a document deeper than `cf_builder_document_limits` lets the same program read; they wrote it before (D-330)

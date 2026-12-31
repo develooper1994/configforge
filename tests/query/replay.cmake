@@ -951,6 +951,9 @@ refused(
   "SELECT path FROM source('services.yaml')"
   --max-input-bytes
   ${UNDER})
+# The help, asked for.
+q_run(help 0 --help)
+expect(help "${q_out}" "^ConfigForge query")
 # A table's input is the bytes of the values copied from it.
 q_run(
   table_at

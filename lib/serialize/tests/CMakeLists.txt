@@ -9,6 +9,12 @@ cf_unit_tests(test_holds test_text_escape test_oom_decode test_dom test_insitu t
 # Under Valgrind on a slow machine its reads, each document cut at each byte, take
 # about as long as verify.cmake lets a test run, 900 seconds. None of them is left out.
 set_tests_properties(unit.test_stream_native PROPERTIES TIMEOUT 2400)
+# A reader from outside keeps the build's levels, and test_dom goes past them.
+foreach(backend LIBYAML LIBFYAML)
+  if(_CF_YAML_${backend} AND TARGET test_dom)
+    target_compile_definitions(test_dom PRIVATE CF_YAML_${backend}=1)
+  endif()
+endforeach()
 # M-14: it reads tests/codec/pairs.manifest and its documents from the root.
 set_tests_properties(unit.test_dom PROPERTIES WORKING_DIRECTORY
                                                 ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
