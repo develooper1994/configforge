@@ -92,6 +92,16 @@ CF_NODISCARD cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather
 CF_NODISCARD cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name,
                                   size_t nlen, const cf_value* v, cf_bool textual);
 
+/* The same, in the loop that asks: for the values an array or a table has most of,
+   whose reading is not much more than a call. */
+CF_INLINE cf_bool cfi_bin_give(cfi_bin* s, size_t start, const char* name, size_t nlen,
+                               const cf_value* v, cf_bool textual) {
+    return (s->out->scalar(s->out->ctx, name, nlen, v, textual,
+                           cfi_place_at(&s->place, s->name, start)) != CF_FALSE)
+               ? CF_TRUE
+               : cfi_bin_refused(s, start, name, nlen);
+}
+
 #if CF_WITH_REAL
 /* A real; an infinity and a NaN as their text (D-62), and refused where the document
    is written back. */

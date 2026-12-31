@@ -1182,11 +1182,11 @@ of one reading under callgrind, which has no AVX-512.
 | ---- | ----- | ------------------- | --------- | -------------------------------- |
 | JSON `many-tiny` (48 bytes each) | simdjson, yyjson | 0.42 and 0.46; 0.77 and 0.79 after a gain of 7 to 12% | 1.86; 1.40 before | What a document costs before its first byte: the state is made in place, a sink with no levels of its own is passed on as it is, a line feed at either end is one step. A shorter way inside the loop over members cost `nest-deep` 33% and was taken back |
 | JSON `whitespace` | simdjson | 0.61 and 0.63 after a gain of 37 and 47% | 1.80, then 1.44 | Its question for a blank, one table look for 64 bytes, is ours for a run (D-309); it asks once for the whole document, we once a run. 64 bytes in one AVX-512 register gave 0 to 7% more and were not kept |
-| XML `nest-deep` | pugixml | 0.78 and 0.62 before a gain of 22 and 10% | 1.77, then 1.67 | We read ahead to know which elements are a list, count places and check UTF-8; pugixml does none of the three |
+| XML `nest-deep` | pugixml | 0.78 and 0.62 before a gain of 22 and 10% | 1.77, then 1.67 | No line has more than 4% of the work. We read ahead to know which elements are a list, count places and check UTF-8; pugixml does none of the three |
 | JSON `numbers-edge` | simdjson | 0.83 and 0.90 | 1.13 | The least integer without a second reading cost lists 12 to 16% |
 | JSON `strings-escape` | simdjson | 0.88 and 1.16 | 1.39 | one compiler's |
 | MessagePack `strings-plain`, `strings-utf8`, `keys-prefix` | msgpack-c | 0.36, 0.14, 0.82 (GCC) | not counted | msgpack-c does not check that a text is UTF-8; we do. mpack is 8 to 33 times slower than ours there |
-| MessagePack `array-huge`, `numbers-edge` | mpack | 0.75, 0.70 (GCC) | not counted | a call through a pointer for each number, where mpack's caller asks for the next |
+| MessagePack `array-huge`, `numbers-edge` | mpack | 1.00 and 0.95; 0.77 and 0.85, after gains of 25 and 2%, 10 and 21% | not counted | Its loop calls nothing of its own between two numbers, and neither does ours now; the sign of a number is asked of no branch. What is left is the program's own call for each number, where mpack's caller asks for the next |
 
 simdjson is ahead of us in `many-tiny` by reading on demand: it hands out what is
 asked for, and gives no events.

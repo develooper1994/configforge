@@ -196,15 +196,18 @@ CF_INLINE cf_bool mp_near(mp_scan* s, size_t* at, cf_value* v) {
         return CF_TRUE;
     }
 #endif
-    if ((b >= 0xD0u) && ((p[1] & 0x80u) != 0u)) {
-        /* Two's complement of w bytes: -(its complement) - 1, with no conversion of a
-           value past the signed range. */
-        v->u.i = -(cf_i64)(~arg & (~(cf_u64)0 >> (64u - (8u * w)))) - 1;
-    } else if (arg <= (cf_u64)CF_I64_MAX) {
-        v->u.i = (cf_i64)arg;
+    if (b == 0xCFu) {
+        if (arg > (cf_u64)CF_I64_MAX) {
+            return CF_FALSE;
+        }
     } else {
-        return CF_FALSE;
+        /* The sign of w bytes, over all eight: asked of no branch, for which are signed
+           and which are under zero is what a processor cannot guess. */
+        const cf_u64 top = (cf_u64)(b >> 4 & 1u) << ((8u * w) - 1u);
+
+        arg = (arg ^ top) - top;
     }
+    (void)memcpy(&v->u.i, &arg, sizeof arg);
     *at      = mp_at(s);
     v->type  = CF_TYPE_INT;
     s->b.v.p = &p[1u + w];
@@ -286,7 +289,7 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
             return mp_recount(s, start, body, pairs, 2u, "pairs");
         }
         if (mp_near(s, &at, &v)) {
-            ok = cfi_bin_emit(&s->b, at, key, klen, &v, CF_FALSE);
+            ok = cfi_bin_give(&s->b, at, key, klen, &v, CF_FALSE);
         } else {
             ok = mp_item(s, key, klen);
         }
@@ -318,7 +321,7 @@ static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name
         size_t  at;
 
         if (mp_near(s, &at, &v)) {
-            ok = cfi_bin_emit(&s->b, at, NULL, 0u, &v, CF_FALSE);
+            ok = cfi_bin_give(&s->b, at, NULL, 0u, &v, CF_FALSE);
         } else {
             ok = mp_item(s, NULL, 0);
         }

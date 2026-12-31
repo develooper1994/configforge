@@ -160,11 +160,7 @@ cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g, cf_bool 
 
 cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name, size_t nlen,
                      const cf_value* v, cf_bool textual) {
-    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual,
-                        cfi_place_at(&s->place, s->name, start))) {
-        return cfi_bin_refused(s, start, name, nlen);
-    }
-    return CF_TRUE;
+    return cfi_bin_give(s, start, name, nlen, v, textual);
 }
 
 #if CF_WITH_REAL
