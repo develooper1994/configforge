@@ -109,6 +109,16 @@ if(HAVE_DOCTOR)
     "a\"b\\")
 endif()
 
+# 8a. A program's help: exit 0 on stdout when it is asked for, else on stderr.
+foreach(tool doctor gen codec)
+  string(TOUPPER ${tool} have)
+  if(HAVE_${have})
+    front_case(0 "configforge ${tool}" "^$" ${tool} --help)
+    front_case(0 "configforge ${tool}" "^$" ${tool} -h)
+    front_case(2 "^$" "configforge ${tool}" ${tool})
+  endif()
+endforeach()
+
 # 8b. The contract's program.
 if(HAVE_GEN)
   front_case(
