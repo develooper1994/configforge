@@ -59,6 +59,46 @@ function(configforge_generate_sbom)
     }")
   endif()
 
+  # The query tool's own SQLite (D-246): in the tool, never in the library.
+  if(TARGET configforge_query)
+    if(CF_WITH_SQLITE)
+      set(header "${CF_SQLITE_INCLUDE_DIR}/sqlite3.h")
+    else()
+      set(header "${CF_QUERY_SQLITE_INCLUDE_DIR}/sqlite3.h")
+    endif()
+    set(sqlite_version "NOASSERTION")
+    if(EXISTS "${header}")
+      file(STRINGS "${header}" line REGEX "^#define SQLITE_VERSION +\"")
+      if(line MATCHES "\"([0-9.]+)\"")
+        set(sqlite_version "${CMAKE_MATCH_1}")
+      endif()
+    endif()
+    string(
+      APPEND
+      CF_SBOM_PACKAGES
+      ",
+    {
+      \"name\": \"sqlite3\",
+      \"SPDXID\": \"SPDXRef-Package-sqlite3\",
+      \"versionInfo\": \"${sqlite_version}\",
+      \"downloadLocation\": \"https://sqlite.org/\",
+      \"filesAnalyzed\": false,
+      \"licenseConcluded\": \"blessing\",
+      \"licenseDeclared\": \"blessing\",
+      \"copyrightText\": \"NONE\",
+      \"comment\": \"Linked by the configforge-query tool.\"
+    }")
+    string(
+      APPEND
+      CF_SBOM_RELATIONSHIPS
+      ",
+    {
+      \"spdxElementId\": \"SPDXRef-Package-configforge\",
+      \"relationshipType\": \"DEPENDS_ON\",
+      \"relatedSpdxElement\": \"SPDXRef-Package-sqlite3\"
+    }")
+  endif()
+
   configure_file("${CF_REPO_ROOT}/cmake/templates/configforge.spdx.json.in"
                  "${CMAKE_BINARY_DIR}/configforge.spdx.json" @ONLY)
   install(FILES "${CMAKE_BINARY_DIR}/configforge.spdx.json"

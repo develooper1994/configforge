@@ -116,7 +116,7 @@ jobs:
     runs-on: ubuntu-26.04
     container: alpine:3.20
     steps:
-      - run: apk add --no-cache build-base cmake ninja git python3 tar
+      - run: apk add --no-cache build-base cmake ninja git python3 sqlite-dev sqlite-static tar
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: source-a
@@ -194,16 +194,22 @@ jobs:
           # static one (/MT): the /MD build needs VCRUNTIME140.dll, which a
           # clean Windows does not have, and this one needs only KERNEL32.
           # Its own tests run against the binary that ships.
+          # The query tool's SQLite is its own, and static as well (D-246).
+          vcpkg install sqlite3:x64-windows-static
+          $sqlite = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows-static" -replace '\\', '/'
           cmake -S . -B build-doctor -DCMAKE_POLICY_DEFAULT_CMP0091=NEW `
-            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            -DCF_BUILD_QUERY=ON -DCF_WITH_SQLITE=OFF `
+            "-DCF_QUERY_SQLITE_INCLUDE_DIR=$sqlite/include" `
+            "-DCF_QUERY_SQLITE_LIBRARY=$sqlite/lib/sqlite3.lib"
           # The whole tree, not a list of targets: a list missed doctor_gen
           # when its test was added, and the release failed on its tag.
           cmake --build build-doctor --config Release
-          ctest --test-dir build-doctor -C Release -R "^(doctor|front)\." --output-on-failure
+          ctest --test-dir build-doctor -C Release -R "^(doctor|front|query)\." --output-on-failure
           New-Item -ItemType Directory -Force "stage/configforge-$v/bin" | Out-Null
           Copy-Item build-doctor/tools/bin/Release/*.exe "stage/configforge-$v/bin/"
           # Keep the native MSVC Release executables; do not run GNU strip on PE.
-          cmake "-DSTAGE=$PWD/stage/configforge-$v" "-DWORK=$env:RUNNER_TEMP" `
+          cmake "-DSTAGE=$PWD/stage/configforge-$v" "-DWORK=$env:RUNNER_TEMP" -DWITH_QUERY=ON `
             -P scripts/release/verify_stage.cmake
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist | Out-Null
@@ -224,14 +230,16 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           v="${v//\//-}"
+          # The query tool's SQLite is the system's own, on every macOS (D-246).
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCF_BUILD_QUERY=ON -DCF_WITH_SQLITE=OFF \
             -DCMAKE_INSTALL_PREFIX="$PWD/stage/configforge-$v"
-          cmake --build build --parallel
+          cmake --build build --parallel 4
           ctest --test-dir build --output-on-failure
           cmake --install build
           mkdir -p "stage/configforge-$v/bin"
           cmake -DSTAGE="$PWD/stage/configforge-$v" -DWORK="$RUNNER_TEMP" \
-            -DRELEASE_CONFIG=Release -DSTRIP_FROM="$PWD/build/tools/bin" -P scripts/release/verify_stage.cmake
+            -DRELEASE_CONFIG=Release -DWITH_QUERY=ON -DSTRIP_FROM="$PWD/build/tools/bin" -P scripts/release/verify_stage.cmake
           mkdir -p dist
           tar -C stage -czf "dist/configforge-$v-macos-arm64.tar.gz" "configforge-$v"
           cmake -DBUILD=build -DNAME=macos -DOUT="$PWD/dist/buildinfo-macos.md"             -P scripts/release/buildinfo.cmake

@@ -17,6 +17,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_missing` says how loud it is that an optional source or a key is not there: silent, a line in the program's log, or an error (D-332)
 - `cf_builder_ask`: the program answers for a required key that no source gives, with a prompt for one (D-332)
 - `codec check` and `combine` take `--missing error|warn|ignore` (D-332)
+- The release archives carry `configforge query`; it had to be built from the source (D-246)
 
 ### Changed
 
