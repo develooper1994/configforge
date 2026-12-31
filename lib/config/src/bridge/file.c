@@ -853,7 +853,7 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
         if (st->err.code != CF_OK) {
             return CF_FALSE;
         }
-        return (st->envvar == NULL && !st->document) ? CFI_SOURCE_ABSENT : CF_TRUE;
+        return ((st->envvar == NULL) && !st->document) ? CFI_SOURCE_ABSENT : CF_TRUE;
     }
     if ((writable || (st->envvar != NULL)) && (packing != CFI_UNPACK_LEAVE)) {
         packing = CF_COMPRESSED_NONE; /* not written back, and never a variable's */

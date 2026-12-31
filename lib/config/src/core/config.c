@@ -71,7 +71,7 @@ typedef struct missing_rule {
 } missing_rule;
 
 /* The longest answer cf_builder_ask's function may give, with its NUL. */
-#define CF_ASK_MAX 1024
+#define CF_ASK_MAX 1024u
 
 struct cf_builder {
     cf_arena*         arena;
@@ -2642,9 +2642,9 @@ static void config_log(const cf_config* c, const cfi_errors* errors, cf_log_leve
 cf_bool cf_builder_missing(cf_builder* b, const char* what, int level) {
     missing_rule* r;
 
-    if ((b == NULL) ||
-        ((level != CF_MISSING_SILENT) && (level != CF_LOG_DEBUG) &&
-         (level != CF_LOG_INFO) && (level != CF_LOG_WARN) && (level != CF_LOG_ERROR))) {
+    if ((b == NULL) || ((level != CF_MISSING_SILENT) && (level != (int)CF_LOG_DEBUG) &&
+                        (level != (int)CF_LOG_INFO) && (level != (int)CF_LOG_WARN) &&
+                        (level != (int)CF_LOG_ERROR))) {
         return CF_FALSE;
     }
     r = (missing_rule*)cf_arena_calloc(b->arena, sizeof *r);
@@ -2696,7 +2696,7 @@ static cf_bool missing_say(const cf_config* c, const cf_builder* b, cf_bool fail
                            const char* message, cf_error* e) {
     cf_bool ok = CF_TRUE;
 
-    if (level == CF_LOG_ERROR) {
+    if (level == (int)CF_LOG_ERROR) {
         if (failing != CF_FALSE) {
             (void)cf_error_set(e, code, key, source, "%s", message);
             ok = cfi_errors_keep(b->errors, e);
@@ -2809,7 +2809,7 @@ static cf_bool config_missed(const cf_config* c, const cf_builder* b, cf_bool fa
         }
         if (d->has_default != CF_FALSE) {
             (void)cf_fmt(msg, sizeof msg,
-                         (level == CF_LOG_ERROR)
+                         (level == (int)CF_LOG_ERROR)
                              ? "'%s' is given by no source"
                              : "'%s' is given by no source; its default is used",
                          d->key);
@@ -2896,7 +2896,7 @@ static cf_bool config_ask(cf_config* c, const cf_builder* b) {
             }
         }
         ok = CF_TRUE;
-        if (b->ask(b->ask_user, d->key, text, CF_ASK_MAX)) {
+        if (b->ask(b->ask_user, d->key, text, CF_ASK_MAX) != CF_FALSE) {
             text[CF_ASK_MAX - 1u] = '\0';
             c->keys.resolved      = CF_FALSE;
             ok = cf_ks_add_text(&c->keys, d->key, strlen(d->key), CF_RANK_DEFAULT - 1,
