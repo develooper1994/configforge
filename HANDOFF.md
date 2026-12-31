@@ -6,16 +6,19 @@ State of 2026-12-26, by Claude-Platform. Check each line against the tree and th
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
 
-## 0. Where it stopped, 2026-12-28
+## 0. Where it stopped, 2026-12-31
 
-2.11.0 (`bbe13d85`), 2.12.0 (`5ea16115`) and 2.14.0 (`b0e6902e`, with 2.13.0 in it) are in
-`main`. Their tags `v2.11.0`, `v2.12.0` and `v2.14.0` on those commits are the maintainer's, in
-that order. After they are published: the recipes (docs/Maintaining.md), bench.yml from `main`,
-`page.py` and `hard.py`.
+Released and tagged up to 2.14.0. 2.15.0 is dated and on its way: `claude/bold-bell-vnym56`
+to `dev`, then `dev` to `main`; the tag on `main`'s commit is the maintainer's. After it is
+published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` and `hard.py`.
 
-Q-17-m (jq) is open. Speed (P-20) is put off by the maintainer. When it reopens, start
-each performance change from current `dev` and use `dev` as its PR base. The code
-of dates (D-326) was reviewed by nobody but its author. What is below this section is older.
+2.16.0 is `claude/batch-19`: every card that was parked (the maintainer, 2026-12-31), in the
+order of `docs/plan/Layout.md` there. Q-18-m (`codec repair`) is done. Q-14-m passed its
+measurement: a query over the reader's events took 1.5 microseconds for 10 records and
+SQLite 41, and 14 ms against 47 for 100,000. The speed (P-20, P-21-m) is last, just before
+2.16.0 is released. Codex was offered Q-17-m and Q-19-m in PR 410.
+
+What is below this section is older.
 
 ## 1. What holds
 
