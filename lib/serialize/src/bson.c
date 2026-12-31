@@ -108,6 +108,10 @@ static cf_u64 bs_take(bs_scan* s, size_t n) {
     cf_u64 v = 0u;
     size_t i = n;
 
+    if (cfi_view_left(&s->b.v) >= 8u) {
+        v = cfi_little_at(s->b.v.p) & (~(cf_u64)0 >> (64u - (8u * n)));
+        i = 0u;
+    }
     while (i > 0u) {
         --i;
         v = (v << 8) | (cf_u64)s->b.v.p[i];
@@ -184,6 +188,24 @@ static cf_bool bs_index(bs_scan* s, size_t start, const char* key, size_t klen) 
     bs_level* l = &s->level[s->depth];
     char      want[24];
 
+    if ((klen <= 8u) && (klen != 0u) && ((key[0] != '0') || (klen == 1u))) {
+        cf_u32  n  = 0u;
+        cf_bool is = CF_TRUE; /* digits and no other */
+        size_t  i;
+
+        for (i = 0u; i < klen; ++i) {
+            const cf_u32 d = (cf_u32)(unsigned char)key[i] - (cf_u32)'0';
+
+            if (d > 9u) {
+                is = CF_FALSE;
+            }
+            n = (n * 10u) + (d & 15u);
+        }
+        if ((is != CF_FALSE) && (n == l->index)) {
+            ++l->index;
+            return CF_TRUE;
+        }
+    }
     (void)cf_u64_to_text((cf_u64)l->index, want, sizeof want);
     if ((strlen(want) != klen) || (memcmp(want, key, klen) != 0)) {
         (void)cf_error_set(s->b.err, CF_E_SOURCE, NULL, s->b.name,
@@ -278,7 +300,7 @@ static cf_bool bs_value(bs_scan* s, size_t start, unsigned type, const char* nam
         }
         n = bs_take(s, 8u);
 #if CF_WITH_REAL
-        return cfi_bin_real(&s->b, start, cf_f64_from_bits(n), name, nlen);
+        return cfi_bin_bits(&s->b, start, n, name, nlen);
 #else
         (void)n;
         return cfi_bin_fail(&s->b, start, CF_REASON_UNSUPPORTED,
@@ -338,7 +360,7 @@ static cf_bool bs_value(bs_scan* s, size_t start, unsigned type, const char* nam
         }
         return cfi_bin_fail(&s->b, start, CF_REASON_UNSUPPORTED, what);
     }
-    return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
+    return cfi_bin_give(&s->b, start, name, nlen, &v, CF_FALSE);
 }
 
 /* The elements, to the closing zero of the top. */

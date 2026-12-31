@@ -191,7 +191,7 @@ CF_INLINE cf_bool mp_near(mp_scan* s, size_t* at, cf_value* v) {
             return CF_FALSE; /* not finite: a text, or refused */
         }
         *at = mp_at(s);
-        cf_value_real(v, cf_f64_from_bits(arg));
+        cfi_value_bits(v, arg);
         s->b.v.p = &p[9];
         return CF_TRUE;
     }

@@ -20,6 +20,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Long runs of spaces, tabs and line feeds are passed 64 bytes at a time where the processor has AVX2: documents that are mostly white space are read 20 to 50% faster, in JSON, YAML, TOML, INI and XML alike (P-20)
 - Very small JSON documents are read 7 to 12% faster (P-20)
 - CBOR numbers are read 2.2 to 2.5 times as fast, a list of small ones 1.4 times, records 1.2 to 1.4 times; MessagePack records 1.2 to 1.6 times, its numbers up to 1.25 times (P-20)
+- Protocol Buffers messages: packed numbers are read twice as fast, records 1.4 times; the shared number paths serve BSON (a mixed document 1.2 times), UBJSON, Smile, Avro and Thrift too (P-20)
 - `configforge codec check --jobs` shares one JSON Lines file of 4 MiB or more out among its threads (D-336)
 
 ### Fixed

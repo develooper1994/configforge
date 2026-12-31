@@ -922,6 +922,14 @@ static cf_bool th_varint(th_scan* s, size_t start, cf_u64* u) {
     unsigned shift = 0u;
     unsigned c     = 0x80u;
 
+    if (cfi_view_left(&s->b.v) >= 8u) {
+        const size_t n = cfi_varint_near(s->b.v.p, &x);
+
+        if (n != 0u) {
+            s->b.v.p = &s->b.v.p[n];
+            c        = 0u;
+        }
+    }
     while (c >= 0x80u) {
         if (!cfi_bin_next(&s->b, start, &c)) {
             return CF_FALSE;
@@ -1329,7 +1337,7 @@ static cf_bool th_value(th_scan* s, unsigned type, const char* name, size_t nlen
     default: /* a list, a set and a map */
         return th_container(s, start, type, name, nlen);
     }
-    return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
+    return cfi_bin_give(&s->b, start, name, nlen, &v, CF_FALSE);
 }
 
 /* A map's key as a name. */

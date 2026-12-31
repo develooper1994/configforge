@@ -131,6 +131,14 @@ CF_INLINE const char* pb_varint(pb_cur* c, cf_u64* u) {
         ++c->p;
         return NULL;
     }
+    if ((size_t)(c->end - c->p) >= 8u) {
+        const size_t n = cfi_varint_near(c->p, u);
+
+        if (n != 0u) {
+            c->p = &c->p[n];
+            return NULL;
+        }
+    }
     return pb_longer(c, u);
 }
 
@@ -153,7 +161,7 @@ static const char* pb_tag(pb_cur* c, pb_rec* r) {
     cf_u64      u   = 0u;
     const char* bad = pb_varint(c, &u);
 
-    (void)memset(r, 0, sizeof *r);
+    r->u = 0u;
     if (bad != NULL) {
         return bad;
     }
@@ -244,6 +252,45 @@ static const char* pb_next(pb_cur* c, pb_rec* r) {
         return bad;
     }
     return (r->wire == PB_START) ? pb_group(c, r) : pb_plain(c, r);
+}
+
+/* The same for a field whose number is under 16, of a length or a number that is short,
+   with nine bytes in hand: most are. False, with nothing done, for any other. */
+CF_INLINE cf_bool pb_near(pb_cur* c, pb_rec* r) {
+    const unsigned char* const p = c->p;
+    size_t                     n = 1u;
+    unsigned                   wire;
+
+    if (((size_t)(c->end - p) < 9u) || (p[0] < 8u) || (p[0] >= 0x80u)) {
+        return CF_FALSE;
+    }
+    wire      = (unsigned)p[0] & 7u;
+    r->number = (unsigned)p[0] >> 3;
+    r->wire   = wire;
+    r->p      = &p[1];
+    if (wire == PB_FIXED64) {
+        r->u = cfi_little_at(&p[1]);
+        n    = 8u;
+    } else if ((wire == PB_VARINT) || (wire == PB_LEN)) {
+        r->u = (cf_u64)p[1];
+        if (r->u >= 0x80u) {
+            n = cfi_varint_near(&p[1], &r->u);
+            if (n == 0u) {
+                return CF_FALSE;
+            }
+        }
+        if (wire == PB_LEN) {
+            r->p = &p[1u + n];
+            if (r->u > (cf_u64)(size_t)(c->end - r->p)) {
+                return CF_FALSE;
+            }
+            n += (size_t)r->u;
+        }
+    } else {
+        return CF_FALSE;
+    }
+    c->p = &p[1u + n];
+    return CF_TRUE;
 }
 
 static pb_cur pb_over(const unsigned char* p, size_t n) {
@@ -1634,8 +1681,10 @@ static pb_have* pb_has(pb_scan* s, pb_field* f, unsigned* required) {
         o->field = index;
     }
     if (f->turn != s->turn) {
-        pb_have* const to = (pb_have*)cfi_schema_room(&s->b, s->haves, s->nhaves,
-                                                      &s->chaves, sizeof *to);
+        pb_have* const to = (s->nhaves < s->chaves)
+                                ? s->haves
+                                : (pb_have*)cfi_schema_room(&s->b, s->haves, s->nhaves,
+                                                            &s->chaves, sizeof *to);
 
         if (to == NULL) {
             return NULL;
@@ -1679,8 +1728,10 @@ static cf_bool pb_join(pb_scan* s, pb_field* f, const pb_rec* r, size_t at,
         i  = h->first; /* the last of them is the value */
         to = s->items;
     } else {
-        to = (pb_item*)cfi_schema_room(&s->b, s->items, s->nitems, &s->citems,
-                                       sizeof *to);
+        to = (s->nitems < s->citems)
+                 ? s->items
+                 : (pb_item*)cfi_schema_room(&s->b, s->items, s->nitems, &s->citems,
+                                             sizeof *to);
         if (to == NULL) {
             return CF_FALSE;
         }
@@ -1731,7 +1782,7 @@ static cf_bool pb_gather(pb_scan* s, unsigned type, unsigned first, cf_bool one)
         while (c.p != c.end) {
             const size_t      start = (size_t)(c.p - s->b.v.base);
             pb_rec            r;
-            const char* const bad = pb_next(&c, &r);
+            const char* const bad = pb_near(&c, &r) ? NULL : pb_next(&c, &r);
             pb_field*         f;
 
             if (bad != NULL) {
@@ -1963,6 +2014,53 @@ static cf_bool pb_latest(pb_scan* s, unsigned first) {
     return CF_TRUE;
 }
 
+/* The number that `u` is, of the kind `k`; false for what pb_emit refuses, or gives as
+   something else than a number. */
+CF_INLINE cf_bool pb_number(pb_kind k, cf_u64 u, cf_value* v) {
+    cf_u64  x = u;
+    cf_bool ok;
+
+    switch ((int)k) {
+#if CF_WITH_REAL
+    case PB_DOUBLE:
+        if (((u >> 52) & 0x7FFu) == 0x7FFu) {
+            return CF_FALSE; /* not finite */
+        }
+        cfi_value_bits(v, u);
+        return CF_TRUE;
+#endif
+    case PB_INT64:
+    case PB_SF64:
+        ok = CF_TRUE;
+        break;
+    case PB_UINT64:
+    case PB_F64:
+        ok = (u <= (cf_u64)CF_I64_MAX) ? CF_TRUE : CF_FALSE;
+        break;
+    case PB_UINT32:
+    case PB_F32:
+        ok = (u <= (cf_u64)PB_U32_MAX) ? CF_TRUE : CF_FALSE;
+        break;
+    case PB_INT32: /* its sign is over all the 64 */
+        ok = ((u + 2147483648u) <= (cf_u64)PB_U32_MAX) ? CF_TRUE : CF_FALSE;
+        break;
+    case PB_SINT32:
+        ok = (u <= (cf_u64)PB_U32_MAX) ? CF_TRUE : CF_FALSE;
+        x  = (u >> 1) ^ ((cf_u64)0 - (u & 1u));
+        break;
+    case PB_SINT64:
+        ok = CF_TRUE;
+        x  = (u >> 1) ^ ((cf_u64)0 - (u & 1u));
+        break;
+    default:
+        ok = CF_FALSE;
+        break;
+    }
+    v->type = CF_TYPE_INT;
+    (void)memcpy(&v->u.i, &x, sizeof x);
+    return ok;
+}
+
 /* What a message has of one field, to the sink. */
 static cf_bool pb_give(pb_scan* s, const pb_have* h) {
     const pb_field* const f     = &s->fields[h->field];
@@ -1971,8 +2069,13 @@ static cf_bool pb_give(pb_scan* s, const pb_have* h) {
                             ? CF_TRUE
                             : CF_FALSE;
     pb_open*      o;
+    cf_value      v;
 
     if (f->repeated == CF_FALSE) {
+        if (pb_number(f->kind, s->items[first].u, &v)) {
+            return cfi_bin_give(&s->b, s->items[first].at, f->name.p, f->name.n, &v,
+                                CF_FALSE);
+        }
         return pb_message_kind(f)
                    ? pb_enter(s, f->type, first, CF_FALSE, s->nhaves, s->nitems,
                               f->name.p, f->name.n)
@@ -1990,6 +2093,39 @@ static cf_bool pb_give(pb_scan* s, const pb_have* h) {
     }
     o->field = h->field;
     o->item  = first;
+    return CF_TRUE;
+}
+
+/* The numbers that are packed at the cursor of `o`, as far as they are plain ones with
+   eight bytes in hand: pb_element reads what is left, and says what is wrong. */
+static cf_bool pb_packed(pb_scan* s, pb_open* o, pb_kind k) {
+    const unsigned wire = pb_wire(k);
+    cf_value       v;
+
+    while ((size_t)(o->end - o->p) >= 8u) {
+        const size_t at = (size_t)(o->p - s->b.v.base);
+        cf_u64       u  = (cf_u64)*o->p;
+        size_t       n  = 1u;
+
+        if (wire == PB_FIXED64) {
+            u = cfi_little_at(o->p);
+            n = 8u;
+        } else if (wire == PB_FIXED32) {
+            u = cfi_little_at(o->p) & PB_U32_MAX;
+            n = 4u;
+        } else if (u >= 0x80u) {
+            n = cfi_varint_near(o->p, &u);
+        } else {
+            /* the byte */
+        }
+        if ((n == 0u) || !pb_number(k, u, &v)) {
+            return CF_TRUE;
+        }
+        o->p = &o->p[n];
+        if (!cfi_bin_give(&s->b, at, NULL, 0u, &v, CF_FALSE)) {
+            return CF_FALSE;
+        }
+    }
     return CF_TRUE;
 }
 
@@ -2015,6 +2151,16 @@ static cf_bool pb_element(pb_scan* s, pb_open* o, cf_bool* done) {
         }
         o->p   = &s->b.v.base[v.at];
         o->end = &o->p[(size_t)v.u];
+    }
+    if ((size_t)(o->end - o->p) >= 8u) {
+        const unsigned char* const from = o->p;
+
+        if (!pb_packed(s, o, f->kind)) {
+            return CF_FALSE;
+        }
+        if (o->p != from) {
+            return CF_TRUE;
+        }
     }
     {
         pb_cur      c = pb_over(o->p, (size_t)(o->end - o->p));
@@ -2142,12 +2288,16 @@ static cf_bool pb_step(pb_scan* s) {
     } else if (o->state == PB_IN_MAP) {
         ok = pb_entry(s, o, &done);
     } else if (o->have != o->haves) {
-        const pb_have h = s->haves[o->have];
+        const int depth = s->depth;
 
-        ++o->have;
-        if (h.first != 0u) {
-            ok = pb_give(s, &h);
-        }
+        do { /* as long as none opens another container */
+            const pb_have h = s->haves[o->have];
+
+            ++o->have;
+            if (h.first != 0u) {
+                ok = pb_give(s, &h);
+            }
+        } while ((ok != CF_FALSE) && (s->depth == depth) && (o->have != o->haves));
     } else {
         s->nhaves = o->to_have;
         s->nitems = o->to_item;

@@ -92,6 +92,50 @@ CF_NODISCARD cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather
 CF_NODISCARD cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name,
                                   size_t nlen, const cf_value* v, cf_bool textual);
 
+#if CF_WITH_REAL
+/* cf_value_real(v, cf_f64_from_bits(bits)), without the two calls. */
+CF_INLINE void cfi_value_bits(cf_value* v, cf_u64 bits) {
+    v->type = CF_TYPE_REAL;
+    (void)memcpy(&v->u.r, &bits, sizeof bits);
+}
+#endif
+
+/* The number at p of seven bits in each byte, the low ones first, which ends within the
+   eight bytes that are there: how many it takes. 0 for a longer one. */
+CF_INLINE size_t cfi_varint_near(const unsigned char* p, cf_u64* u) {
+#if CF_WORD_LITTLE
+    const cf_u64 ones = ((cf_u64)0x01010101u << 32) | (cf_u64)0x01010101u;
+    const cf_u64 two  = ((cf_u64)0x007F007Fu << 32) | (cf_u64)0x007F007Fu;
+    const cf_u64 four = ((cf_u64)0x00003FFFu << 32) | (cf_u64)0x00003FFFu;
+    cf_u64       w;
+    cf_u64       last;
+
+    (void)memcpy(&w, p, sizeof w);
+    last = ~w & (ones * 0x80u); /* the top bit of the bytes that none comes after */
+    if (last == 0u) {
+        return 0u;
+    }
+    w &= (last ^ (last - 1u)) & (ones * 0x7Fu); /* up to the first of them */
+    /* neighbours pushed together: bytes, then pairs, then halves */
+    w  = (w & two) | ((w >> 1) & (two << 7));
+    w  = (w & four) | ((w >> 2) & (four << 14));
+    *u = (w & 0x0FFFFFFFu) | ((w >> 4) & ((cf_u64)0x0FFFFFFFu << 28));
+    return ((size_t)__builtin_ctzll(last) / 8u) + 1u;
+#else
+    cf_u64 x = 0u;
+    size_t n;
+
+    for (n = 0u; n < 8u; ++n) {
+        x |= (cf_u64)(p[n] & 0x7Fu) << (7u * n);
+        if (p[n] < 0x80u) {
+            *u = x;
+            return n + 1u;
+        }
+    }
+    return 0u;
+#endif
+}
+
 /* The same, in the loop that asks: for the values an array or a table has most of,
    whose reading is not much more than a call. */
 CF_INLINE cf_bool cfi_bin_give(cfi_bin* s, size_t start, const char* name, size_t nlen,
@@ -107,6 +151,18 @@ CF_INLINE cf_bool cfi_bin_give(cfi_bin* s, size_t start, const char* name, size_
    is written back. */
 CF_NODISCARD cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
                                   size_t nlen);
+
+/* The number whose bits are `bits`: a finite one without cfi_bin_real. */
+CF_INLINE cf_bool cfi_bin_bits(cfi_bin* s, size_t start, cf_u64 bits, const char* name,
+                               size_t nlen) {
+    cf_value v;
+
+    if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
+        return cfi_bin_real(s, start, cf_f64_from_bits(bits), name, nlen);
+    }
+    cfi_value_bits(&v, bits);
+    return cfi_bin_give(s, start, name, nlen, &v, CF_FALSE);
+}
 #endif
 
 #if CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_ION || CF_WITH_PLIST

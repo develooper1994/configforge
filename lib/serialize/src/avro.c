@@ -724,6 +724,14 @@ static cf_bool av_long(av_scan* s, size_t start, cf_i64* i) {
     unsigned c     = 0x80u;
     cf_u64   half;
 
+    if (cfi_view_left(&s->b.v) >= 8u) {
+        const size_t n = cfi_varint_near(s->b.v.p, &z);
+
+        if (n != 0u) {
+            s->b.v.p = &s->b.v.p[n];
+            c        = 0u;
+        }
+    }
     while (c >= 0x80u) {
         if (!cfi_bin_next(&s->b, start, &c)) {
             return CF_FALSE;
@@ -986,7 +994,7 @@ static cf_bool av_number(av_scan* s, size_t start, cf_bool narrow, const char* n
                             "an int past 32 bits");
     }
     cf_value_int(&v, i);
-    return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
+    return cfi_bin_give(&s->b, start, name, nlen, &v, CF_FALSE);
 }
 
 #if CF_WITH_REAL
@@ -1004,10 +1012,11 @@ static cf_bool av_real(av_scan* s, size_t start, size_t n, const char* name,
         bits = (bits << 8) | (cf_u64)s->b.v.p[i - 1u];
     }
     s->b.v.p = &s->b.v.p[n];
+    if (n == 8u) {
+        return cfi_bin_bits(&s->b, start, bits, name, nlen);
+    }
     return cfi_bin_real(&s->b, start,
-                        (n == 4u) ? cf_f64_from_f32_bits((cf_u32)(bits & 0xFFFFFFFFu))
-                                  : cf_f64_from_bits(bits),
-                        name, nlen);
+                        cf_f64_from_f32_bits((cf_u32)(bits & 0xFFFFFFFFu)), name, nlen);
 }
 #endif
 
