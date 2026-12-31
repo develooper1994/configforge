@@ -18,32 +18,6 @@ What holds for every card here:
   `scripts/check/mutation-long.txt`. docs/Formats.md, README's table and CHANGELOG say it.
 - Tests: the format's own unit test, `unit.test_fuzz`'s round trip, `codec.convert`.
 
-<a id="w-1"></a>
-## W-1 - A writer of `.properties`
-
-* **id**: W-1
-* **goal**: `configforge convert app.yaml --to properties` writes a file that Java reads.
-* **why**: `.properties` is changed in place already and cannot be made from nothing.
-* **needs**: nothing
-* **size**: small
-* **version**: 2.16.0
-* **status**: done (b6c9f231)
-* **decided**:
-  * A table is a prefix: `server.port=8080`. A name with a `.` in it is refused, since it would be read as two.
-  * A value is its text; the reader gives text, as INI, XML and CSV do, and the contract types it (D-24).
-  * An array and an empty table are refused. A null is the text `null`, as INI writes it and as an edit in place already did.
-  * `\\`, a line break, a tab, `=`, `:`, `#`, `!` and a blank at a text's beginning are escaped as `Properties.store` escapes them; the rest is UTF-8 as it is.
-* **files**: `lib/serialize/src/properties_emit.c`, new; `lib/serialize/src/properties.c`; its unit test.
-* **steps**:
-  1. The test first: documents of every type, name and depth written and read again. See it fail: the codec has no writer.
-  2. The writer, and what it refuses.
-  3. The other reader over the same documents, and the round trip in `unit.test_fuzz`.
-  4. The documents.
-* **accept**: random documents read by `java.util.Properties` to the same values, where a Java is at hand, and by a reader of its rules in the test where none is.
-* **stop if**: the reader here cannot take a form that Java writes.
-* **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: empty.
-
 <a id="w-2"></a>
 ## W-2 - A writer of KDL
 

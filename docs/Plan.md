@@ -281,29 +281,28 @@ of a card's CI.
 <!-- index begin (scripts/work/index.py) -->
 | Order | Card | Version | Size | Needs | Status |
 | ----: | ---- | ------- | ----- | ----- | ------ |
-| 1 | [W-1](plan/W-writers.md#w-1) A writer of `.properties` | 2.16.0 | small | nothing | open |
-| 2 | [W-2](plan/W-writers.md#w-2) A writer of KDL | 2.16.0 | small | nothing | open |
-| 3 | [W-3](plan/W-writers.md#w-3) Writers of HOCON and HCL | 2.16.0 | medium | nothing | open |
-| 4 | [W-4](plan/W-writers.md#w-4) Writers of property lists, XML and binary | 2.16.0 | medium | nothing | open |
-| 5 | [W-5](plan/W-writers.md#w-5) Writers of Bencode and Ion | 2.16.0 | medium | nothing | open |
-| 6 | [W-6](plan/W-writers.md#w-6) A writer of Protocol Buffers by a descriptor set | 2.17.0 | large | nothing | open |
-| 7 | [W-7](plan/W-writers.md#w-7) A writer of Thrift by its compiler's JSON | 2.17.0 | medium | [W-6](plan/W-writers.md#w-6) | waits: [W-6](plan/W-writers.md#w-6) |
-| 8 | [W-8](plan/W-writers.md#w-8) A writer of Avro's container file | 2.17.0 | medium | nothing | open |
-| 9 | [W-9](plan/W-writers.md#w-9) Writers of FlatBuffers and Cap'n Proto by their schemas | 2.17.0 | large | [W-6](plan/W-writers.md#w-6) | waits: [W-6](plan/W-writers.md#w-6) |
-| 10 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
-| 11 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
-| 12 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | X-21, M-13 | parked: not now |
-| 13 | [L-30-m](plan/L-tools.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | L-12b, L-12c | parked: not now |
-| 14 | [L-17-m](plan/L-tools.md#l-17-m) The `targets` jobs required | 2.4.0 | small | L-17 | parked: not now |
-| 15 | [L-19-m](plan/L-tools.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | L-19b | parked: not now |
-| 16 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | P-14 | parked: not now |
-| 17 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
-| 18 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | M-22 | parked: not now |
-| 19 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | M-22 | parked: not now |
-| 20 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | M-27, M-28 | parked: not now |
-| 21 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
-| 22 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | G-9 | parked: not now |
-| 23 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
+| 1 | [W-2](plan/W-writers.md#w-2) A writer of KDL | 2.16.0 | small | nothing | open |
+| 2 | [W-3](plan/W-writers.md#w-3) Writers of HOCON and HCL | 2.16.0 | medium | nothing | open |
+| 3 | [W-4](plan/W-writers.md#w-4) Writers of property lists, XML and binary | 2.16.0 | medium | nothing | open |
+| 4 | [W-5](plan/W-writers.md#w-5) Writers of Bencode and Ion | 2.16.0 | medium | nothing | open |
+| 5 | [W-6](plan/W-writers.md#w-6) A writer of Protocol Buffers by a descriptor set | 2.17.0 | large | nothing | open |
+| 6 | [W-7](plan/W-writers.md#w-7) A writer of Thrift by its compiler's JSON | 2.17.0 | medium | [W-6](plan/W-writers.md#w-6) | waits: [W-6](plan/W-writers.md#w-6) |
+| 7 | [W-8](plan/W-writers.md#w-8) A writer of Avro's container file | 2.17.0 | medium | nothing | open |
+| 8 | [W-9](plan/W-writers.md#w-9) Writers of FlatBuffers and Cap'n Proto by their schemas | 2.17.0 | large | [W-6](plan/W-writers.md#w-6) | waits: [W-6](plan/W-writers.md#w-6) |
+| 9 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | Y-15a | parked: when asked |
+| 10 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | G-3, G-8, L-15b | parked: not now |
+| 11 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | X-21, M-13 | parked: not now |
+| 12 | [L-30-m](plan/L-tools.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | L-12b, L-12c | parked: not now |
+| 13 | [L-17-m](plan/L-tools.md#l-17-m) The `targets` jobs required | 2.4.0 | small | L-17 | parked: not now |
+| 14 | [L-19-m](plan/L-tools.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | L-19b | parked: not now |
+| 15 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | P-14 | parked: not now |
+| 16 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
+| 17 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | M-22 | parked: not now |
+| 18 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | M-22 | parked: not now |
+| 19 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | M-27, M-28 | parked: not now |
+| 20 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
+| 21 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | G-9 | parked: not now |
+| 22 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)
