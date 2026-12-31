@@ -5735,9 +5735,9 @@
 - codec_tags 80-90
 - tags_match 92-96
 - reads_list 99-126
-- print_row 128-153
-- formats_usage 155-160
-- codec_formats 162-248
+- print_row 128-159
+- formats_usage 161-166
+- codec_formats 168-256
 `tools/codec/packed.c`
 - pk_find 21-30
 - pk_shown 33-40

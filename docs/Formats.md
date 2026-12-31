@@ -5,6 +5,21 @@ held to it, and what it does not do - each refusal by name, never a file
 read as something else. The scores are `docs/Conformance.md`'s, measured
 by `verify -DEXTRA=conformance` against floors that only rise.
 
+## Reading and writing
+
+A reader and a writer are two things, and a format may have the one without the
+other. A writer here makes a whole document from values; a value changed in place
+in a document that is there is a third thing, and the table below says where a
+format has that.
+
+| | Formats |
+| --- | --- |
+| Read and written | JSON, JSON5 (written as JSON), TOML, YAML, INI, XML, CSV, TSV, JSON Lines, CBOR, MessagePack, BSON, UBJSON, Smile |
+| Read, no writer yet | `.properties`, KDL, HOCON, HCL, property lists (XML and binary), Bencode, Ion, Avro; by a schema Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto |
+| Read only, on purpose | HTML: a page's data is read, and a page is not made from it |
+
+## Each format
+
 | Format | Standard, version | Read | Write | Held to | Not supported, and what happens |
 | ------ | ----------------- | ---- | ----- | ------- | ------------------------------- |
 | JSON | RFC 8259 (ECMA-404, 2nd edition) | built in | yes | JSONTestSuite: 95/95 valid, 188/188 invalid, 95/95 values | a root that is not an object, refused by name (a configuration is a table) |
@@ -51,32 +66,32 @@ when the page and the codecs differ. "Read as" is `cf_format_reads`' answer
 `cf_codec_decode_insitu`, and a build may leave any but the first out:
 
 <!-- formats:begin -->
-| Format | Extensions | Kind | Read as |
-| ------ | ---------- | ---- | ------- |
-| ini | .ini, .cfg, .conf | text, self-describing, untyped, arrays of values, read and written | events, tree, stream |
-| json | .json, .jsn | text, self-describing, typed, arrays, read and written | events, tree, stream, lazily, in situ |
-| json5 | .json5, .jsonc | text, self-describing, typed, arrays, read and written | events, tree, stream, lazily |
-| toml | .toml | text, self-describing, typed, arrays, read and written | events, tree, stream |
-| yaml | .yaml, .yml | text, self-describing, untyped, arrays, read and written | events, tree, stream |
-| xml | .xml | text, self-describing, untyped, arrays, read and written | events, tree |
-| properties | .properties | text, self-describing, untyped, no arrays, read | events, tree, stream |
-| csv | .csv | text, self-describing, untyped, arrays, read and written | events, tree, stream |
-| tsv | .tsv, .tab | text, self-describing, untyped, arrays, read and written | events, tree, stream |
-| jsonl | .jsonl, .ndjson | text, self-describing, typed, arrays, read and written | events, tree, stream |
-| cbor | .cbor | binary, self-describing, typed, arrays, read and written | events, tree, stream, lazily, in situ |
-| msgpack | .msgpack, .mpk | binary, self-describing, typed, arrays, read and written | events, tree, stream |
-| bson | .bson | binary, self-describing, typed, arrays, read and written | events, tree, stream |
-| ubjson | .ubj, .ubjson | binary, self-describing, typed, arrays, read and written | events, tree, stream |
-| smile | .smile, .sml | binary, self-describing, typed, arrays, read and written | events, tree, stream |
-| ion | .ion, .10n | binary, self-describing, typed, arrays, read | events, tree, stream |
-| bencode | .torrent, .bencode | binary, self-describing, untyped, arrays, read | events, tree, stream |
-| avro | .avro | binary, self-describing, typed, arrays, read | events, tree, stream |
-| hcl | .hcl, .tfvars | text, self-describing, typed, arrays, read | events, tree |
-| hocon | .hocon | text, self-describing, typed, arrays, read | events, tree |
-| html | .html, .htm | text, self-describing, typed, arrays, read | events, tree |
-| kdl | .kdl | text, self-describing, typed, arrays, read | events, tree |
-| plist | .plist | text, self-describing, typed, arrays, read | events, tree |
-| bplist | .bplist | binary, self-describing, typed, arrays, read | events, tree |
+| Format | Extensions | Kind | Read as | Write |
+| ------ | ---------- | ---- | ------- | ----- |
+| ini | .ini, .cfg, .conf | text, self-describing, untyped, arrays of values | events, tree, stream | yes |
+| json | .json, .jsn | text, self-describing, typed, arrays | events, tree, stream, lazily, in situ | yes |
+| json5 | .json5, .jsonc | text, self-describing, typed, arrays | events, tree, stream, lazily | yes |
+| toml | .toml | text, self-describing, typed, arrays | events, tree, stream | yes |
+| yaml | .yaml, .yml | text, self-describing, untyped, arrays | events, tree, stream | yes |
+| xml | .xml | text, self-describing, untyped, arrays | events, tree | yes |
+| properties | .properties | text, self-describing, untyped, no arrays | events, tree, stream | no |
+| csv | .csv | text, self-describing, untyped, arrays | events, tree, stream | yes |
+| tsv | .tsv, .tab | text, self-describing, untyped, arrays | events, tree, stream | yes |
+| jsonl | .jsonl, .ndjson | text, self-describing, typed, arrays | events, tree, stream | yes |
+| cbor | .cbor | binary, self-describing, typed, arrays | events, tree, stream, lazily, in situ | yes |
+| msgpack | .msgpack, .mpk | binary, self-describing, typed, arrays | events, tree, stream | yes |
+| bson | .bson | binary, self-describing, typed, arrays | events, tree, stream | yes |
+| ubjson | .ubj, .ubjson | binary, self-describing, typed, arrays | events, tree, stream | yes |
+| smile | .smile, .sml | binary, self-describing, typed, arrays | events, tree, stream | yes |
+| ion | .ion, .10n | binary, self-describing, typed, arrays | events, tree, stream | no |
+| bencode | .torrent, .bencode | binary, self-describing, untyped, arrays | events, tree, stream | no |
+| avro | .avro | binary, self-describing, typed, arrays | events, tree, stream | no |
+| hcl | .hcl, .tfvars | text, self-describing, typed, arrays | events, tree | no |
+| hocon | .hocon | text, self-describing, typed, arrays | events, tree | no |
+| html | .html, .htm | text, self-describing, typed, arrays | events, tree | no |
+| kdl | .kdl | text, self-describing, typed, arrays | events, tree | no |
+| plist | .plist | text, self-describing, typed, arrays | events, tree | no |
+| bplist | .bplist | binary, self-describing, typed, arrays | events, tree | no |
 <!-- formats:end -->
 
 `CF_WITH_TEXT_FORMATS=OFF` and `CF_WITH_BINARY_FORMATS=OFF` leave out all
