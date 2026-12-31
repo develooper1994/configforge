@@ -84,7 +84,7 @@ static void report_default(cf_sink* out, const cf_def* d) {
 }
 
 static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
-                              cf_report_mode mode) {
+                              cf_report_mode mode, cf_bool secret) {
     if (d == NULL) {
         cf_sink_puts(out, "null");
         return;
@@ -94,13 +94,13 @@ static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
                 "\"deprecated\": %s",
                 cf_type_name(d->type),
                 ((d->flags & CF_REQUIRED) != 0) ? "true" : "false",
-                ((d->flags & CF_SENSITIVE) != 0) ? "true" : "false",
+                (secret != CF_FALSE) ? "true" : "false",
                 ((d->flags & CF_DEPRECATED) != 0) ? "true" : "false");
     if (d->replaced_by != NULL) {
         /* An added field, as "written" is: schema 1 readers skip it. */
         report_z_field(out, ", \"replaced_by\": ", d->replaced_by);
     }
-    if (d->has_default && (mode == CF_REPORT_FULL || (d->flags & CF_SENSITIVE) == 0)) {
+    if (d->has_default && (mode == CF_REPORT_FULL || secret == CF_FALSE)) {
         cf_sink_puts(out, ", \"default\": ");
         report_default(out, d);
     }
@@ -202,12 +202,9 @@ static void report_format(cf_sink* out, const cf_source* s) {
 static void report_candidate(cf_sink* out, const cf_candidate* c,
                              const cf_source_view* sv, const cf_def* d,
                              cf_report_mode mode, const cf_keyspace* ks,
-                             const cf_defset* ds, cf_bool predicted) {
+                             const cf_defset* ds, cf_bool predicted, cf_bool secret) {
     const cf_source* s        = cfi_cand_source(sv, c);
     const char*      original = cf_ks_original_key(ks, c);
-    cf_bool          defined  = (d != NULL && (d->flags & CF_SENSITIVE) != 0);
-    cf_bool          like     = (d == NULL && (c->flags & CF_CAND_SECRET_LIKE) != 0);
-    cf_bool          secret   = (defined || like);
     cf_bool          redact   = (mode == CF_REPORT_BLIND) && (secret);
     cf_refusal       refusal  = CF_CAND_REFUSAL(c);
     /* A predicted blind report needs what failed and where, not an
@@ -262,7 +259,7 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
        only point where the file is at hand - Doctor reads reports from
        other machines and must never look at its own disk to judge them.
        Absent when the platform cannot say. */
-    if (d != NULL && (d->flags & CF_SENSITIVE) != 0 && c->at != NULL && s != NULL &&
+    if (d != NULL && secret != CF_FALSE && c->at != NULL && s != NULL &&
         s->vt != NULL &&
         (strcmp(s->vt->kind, "file") == 0 || strcmp(s->vt->kind, "dir") == 0 ||
          strcmp(s->vt->kind, "dotenv") == 0)) {
@@ -320,7 +317,15 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
     cf_bool             first = CF_TRUE;
     cf_def              projected;
     const cf_def* list = d != NULL ? cf_defset_list(ds, d->key, strlen(d->key)) : NULL;
+    cf_bool       secret = CF_FALSE;
 
+    if (e != NULL) {
+        secret = cfi_entry_secret(ds, e);
+    } else if (d != NULL) {
+        secret = cfi_named_secret(d, d->key, strlen(d->key), d->type);
+    } else {
+        /* neither: a key that is asked for and is not there */
+    }
     if (list != NULL && e != NULL && d->list_mode == CF_LIST_NONE &&
         strcmp(d->key, e->key) != 0) {
         projected = *d;
@@ -334,7 +339,7 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
         d = &projected;
     }
     cf_sink_fmt(out, "{\n%s  \"definition\": ", indent);
-    report_definition(out, d, list, mode);
+    report_definition(out, d, list, mode, secret);
     /* A key nobody defined, kept as the secret its name is a typo of
        (D-84): which one, a key name and not a value. An added field. */
     if (d == NULL && e != NULL && e->chain != NULL &&
@@ -346,6 +351,13 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
             cf_sink_puts(out, indent);
             report_z_field(out, "  \"like\": ", like->key);
         }
+    } else if (d == NULL && secret != CF_FALSE) {
+        /* Its own name says so (D-329). */
+        cf_sink_puts(out, ",\n");
+        cf_sink_puts(out, indent);
+        report_z_field(out, "  \"like\": ", e->key);
+    } else {
+        /* a key that is no secret by its name */
     }
     cf_sink_fmt(out, ",\n%s  \"candidates\": [", indent);
 
@@ -356,7 +368,7 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
             cf_sink_putc(out, ',');
         }
         cf_sink_fmt(out, "\n%s    ", indent);
-        report_candidate(out, c, sv, d, mode, ks, ds, predicted);
+        report_candidate(out, c, sv, d, mode, ks, ds, predicted, secret);
         first = CF_FALSE;
     }
     cf_sink_fmt(out, "\n%s  ],\n%s  \"selected\": ", indent, indent);
@@ -895,6 +907,9 @@ static void schema_annotations(const schema_ctx* s, const cf_def* d, const char*
         /* What JSON Schema has for "never shown back": an editor that
            honours it will not echo the value in hints. */
         cf_sink_puts(out, ", \"writeOnly\": true");
+    }
+    if ((secret == CF_FALSE) && ((d->flags & (unsigned)CF_NOT_SECRET) != 0u)) {
+        cf_sink_puts(out, ", \"writeOnly\": false");
     }
     if ((d->flags & (unsigned)CF_FILE_RELATIVE) != 0u) {
         cf_sink_puts(out, ", \"x-file-relative\": true");

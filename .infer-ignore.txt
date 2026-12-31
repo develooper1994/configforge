@@ -146,10 +146,6 @@ BUFFER_OVERRUN_L2 lib/config/src/core/fields.c field_refused
 PULSE_UNINITIALIZED_VALUE lib/serialize/src/protobuf.c pb_define
 PULSE_UNINITIALIZED_VALUE lib/serialize/src/protobuf.c pb_symbol_of
 
-# fold_open is called with a table open, so the depth is 0 or more, and it
-# looks at the one below only when it is not 0; Infer loses the first of both.
-BUFFER_OVERRUN_L1 lib/config/src/bridge/flatten.c fl_begin_table
-
 # element_key returns less than the size of the key or 0, which returns before
 # this; Infer takes it for the bound of cf_fmt, which may be past it.
 BUFFER_OVERRUN_L2 lib/config/src/core/members.c member_default
@@ -182,10 +178,6 @@ BUFFER_OVERRUN_L1 lib/config/src/sources/entry.c cli_bundle
 # CF_KEY_MAX before it is copied; Infer adds the length to itself.
 BUFFER_OVERRUN_L2 lib/config/src/core/validate.c defs_apply
 
-# xml_open refuses a depth of CF_MAX_DEPTH before it adds one, and there is one
-# level more than that.
-BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_read
-
 # f64_mul gives both words of the product, from an integer of 128 bits, which
 # Infer does not follow.
 PULSE_UNINITIALIZED_VALUE lib/numeric/src/numeric.c f64_product
@@ -207,14 +199,10 @@ BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cli_key
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cli_option
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c entry_natural_def
 
-# s->depth is 1 to CF_MAX_DEPTH while a name is asked for or kept, since xml_open refuses
-# one more before it adds it, and `level` has CF_MAX_DEPTH + 1; Infer has no bound for a
-# field.
-BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_find_many
-BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_index_name
-BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_index_room
-BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_open
-BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_unsorted
+# A depth over CF_MAX_DEPTH is reached only when xml_raise took as many levels and one
+# more from the sink's storage, and `level` is those then, not the array of CF_MAX_DEPTH
+# + 1; xml_open refuses one more than `most` before it adds it. Infer keeps the array.
+BUFFER_OVERRUN_L2 lib/serialize/src/xml.c xml_decode
 
 # yp_here sets every member of the place that it returns by value, and Infer loses them
 # there, as it does pb_named's above.

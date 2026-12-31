@@ -366,6 +366,24 @@ public sealed class Config : IDisposable
         return System.Text.Encoding.UTF8.GetString(buf, 0, (int)Math.Min(n, (nuint)buf.Length - 1));
     }
 
+    /// <summary><see cref="Explain"/> with every secret shown: who reads the text is the
+    /// caller's to answer for.</summary>
+    public unsafe string ExplainRevealed(string key)
+    {
+        ConfigHandle h = Live();
+        nuint n = Native.cf_explain_revealed(h, Native.Whole(key), null, 0);
+        if (n == 0)
+        {
+            return "";
+        }
+        byte[] buf = new byte[checked((int)n + 1)];
+        fixed (byte* p = buf)
+        {
+            n = Native.cf_explain_revealed(h, Native.Whole(key), p, (nuint)buf.Length);
+        }
+        return System.Text.Encoding.UTF8.GetString(buf, 0, (int)Math.Min(n, (nuint)buf.Length - 1));
+    }
+
     /// <summary>Frees the configuration. A second call does nothing.</summary>
     public void Dispose() => c.Dispose();
 }

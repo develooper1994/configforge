@@ -35,7 +35,8 @@
 
 #define YP_TAGS 8       /* %TAG directives in one document */
 #define YP_KEY_MAX 1024 /* an implicit key's length (spec 7.4.2) */
-#define YP_DEPTH (CF_MAX_DEPTH * 2 + 8)
+/* Its nodes at most, for a document of `most` levels. */
+#define YP_DEPTH(most) (((most) * 2) + 8)
 #define YP_CORE "tag:yaml.org,2002:"
 
 /* Where a node's block context began: in a document, a mapping value, or
@@ -72,6 +73,7 @@ typedef struct yp {
     yp_tagdef           tags[YP_TAGS];
     int                 ntags;
     int                 depth;
+    int                 most; /* what depth may reach */
     int                 flow;
     int                 style;       /* the next node's, for the event */
     size_t              empty_at;    /* where the last empty node was emitted */
@@ -1540,7 +1542,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx);
 static cf_bool yp_flow_node(yp* y, int n);
 
 static cf_bool yp_deeper(yp* y) {
-    if (++y->depth > (((YP_DEPTH)))) {
+    if (++y->depth > y->most) {
         return yp_fail(y, CF_REASON_DEPTH, "nesting is too deep");
     }
     return CF_TRUE;
@@ -2264,6 +2266,7 @@ static void yp_init(yp* y, const char* file, const cf_yp_events* ev, cf_error* e
     y->err  = err;
     y->ev   = ev;
     y->keep = CF_YP_NOWHERE;
+    y->most = YP_DEPTH(CF_MAX_DEPTH);
 }
 
 /* The documents, from y->p. */
@@ -2351,11 +2354,12 @@ static cf_bool yp_documents(yp* y) {
     return y->ev->stream_end(y->ev->ctx, y->tr.line, yp_col(y, y->p));
 }
 
-cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* ev,
-                      cf_error* err) {
+cf_bool cfi_yaml_parse_within(const cf_blob* in, const char* file,
+                              const cf_yp_events* ev, size_t most, cf_error* err) {
     yp y;
 
     yp_init(&y, file, ev, err);
+    y.most = YP_DEPTH((int)most);
     y.base = in->p;
     y.p    = in->p + cf_blob_skip_bom(in);
     y.end  = in->p + in->n;
@@ -2367,14 +2371,20 @@ cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* e
     return (y.buf != NULL) ? yp_documents(&y) : yp_no_room(&y);
 }
 
+cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* ev,
+                      cf_error* err) {
+    return cfi_yaml_parse_within(in, file, ev, (size_t)CF_MAX_DEPTH, err);
+}
+
 cf_bool cfi_yaml_parse_window(cfi_window* w, const char* file, const cf_yp_events* ev,
-                              size_t* read, cf_error* err) {
+                              size_t most, size_t* read, cf_error* err) {
     const char* p   = NULL;
     size_t      got = cfi_window_peek(w, &p, 3u);
     cf_blob     b;
     yp          y;
 
     yp_init(&y, file, ev, err);
+    y.most = YP_DEPTH((int)most);
     y.w    = w;
     y.read = read;
     if (cfi_window_failed(w) || !yp_grow(&y, &y.buf, &y.cap, 0u, 256u)) {

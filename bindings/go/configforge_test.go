@@ -553,3 +553,15 @@ func TestCommands(t *testing.T) {
 		t.Fatal("serve without its argument")
 	}
 }
+
+func TestMissingIsError(t *testing.T) {
+	_, err := New().DefineInt("server.port", 8080, 1, 65535).MissingIsError("server.port").Create()
+	if err == nil || !strings.Contains(err.Error(), "server.port") {
+		t.Errorf("%v", err)
+	}
+	cfg, err := New().DefineInt("server.port", 8080, 1, 65535).MissingIsError("").Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Close()
+}

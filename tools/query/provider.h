@@ -93,10 +93,10 @@ typedef struct q_batch {
     size_t         rows;
 } q_batch;
 
-/* An UPDATE of a table: one value a column, in every row that is named. */
+/* An UPDATE of a table: a value a column, in each row that is named. */
 typedef struct q_changes {
     const size_t*  col;
-    const q_datum* to;
+    const q_datum* to; /* a row's values after another's */
     size_t         cols;
     const q_datum* key; /* a row's key after another's, or its number */
     size_t         rows;

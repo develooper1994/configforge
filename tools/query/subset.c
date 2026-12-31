@@ -33,7 +33,9 @@ static void point(char* err, size_t cap, const char* sql, size_t at, const char*
     }
     /* A long line is shown around the place. */
     from = (at - start > 60u) ? at - 60u : start;
-    for (to = from; sql[to] != '\0' && sql[to] != '\n' && to - from < 100u; ++to) {
+    for (to = from;
+         sql[to] != '\0' && sql[to] != '\n' && sql[to] != '\r' && to - from < 100u;
+         ++to) {
     }
     len = to - from;
     for (i = 0; i < len; ++i) {
@@ -444,7 +446,8 @@ static size_t taken_end(const ps* p) {
 
 static int is_value(const q_expr* e) {
     return e->kind == QX_COLUMN || e->kind == QX_NUMBER || e->kind == QX_STRING ||
-           e->kind == QX_BLOB || e->kind == QX_CALL;
+           e->kind == QX_BLOB || e->kind == QX_CALL || e->kind == QX_TEXT ||
+           e->kind == QX_JOIN;
 }
 
 static q_expr* need_value(ps* p, q_expr* e) {
@@ -485,6 +488,68 @@ static q_expr* number(ps* p, size_t at, int negated) {
     e->text    = s;
     e->negated = negated;
     e->end     = t->end;
+    return e;
+}
+
+/* The functions of one row, with how many arguments each takes. */
+typedef struct scalar {
+    const char* name;
+    size_t      least, most;
+    const char* takes;
+} scalar;
+
+static const scalar* scalar_named(const char* name) {
+    static const scalar all[] = {{"upper", 1, 1, "upper(text)"},
+                                 {"lower", 1, 1, "lower(text)"},
+                                 {"trim", 1, 1, "trim(text)"},
+                                 {"length", 1, 1, "length(text)"},
+                                 {"replace", 3, 3, "replace(text, old, new)"},
+                                 {"substr", 2, 3, "substr(text, start[, count])"}};
+    size_t              i;
+
+    for (i = 0; i < sizeof all / sizeof all[0]; ++i) {
+        if (same_name(name, all[i].name)) {
+            return &all[i];
+        }
+    }
+    return NULL;
+}
+
+/* name '(' value [, value]... ')': a function of one row. */
+static q_expr* text_call(ps* p, const scalar* f) {
+    const tok* t    = take(p);
+    q_expr*    e    = node(p, QX_TEXT, t->at);
+    q_expr**   tail = (e != NULL) ? &e->args : NULL;
+    size_t     n    = 0;
+
+    if (e == NULL) {
+        return NULL;
+    }
+    e->text = f->name;
+    expect_punct(p, "(");
+    if (++p->depth > Q_PLAN_DEPTH) {
+        fail_at(p, t->at, "the statement is nested too deeply");
+        return NULL;
+    }
+    if (!is_punct(peek(p, 0), ")")) {
+        do {
+            q_expr* a = need_value(p, parse_or(p));
+            if (p->failed || a == NULL) {
+                return NULL;
+            }
+            *tail = a;
+            tail  = &a->next;
+            ++n;
+        } while (accept_punct(p, ","));
+    }
+    --p->depth;
+    expect_punct(p, ")");
+    if (!p->failed && (n < f->least || n > f->most)) {
+        char what[96];
+        (void)cf_fmt(what, sizeof what, "it is written %s", f->takes);
+        fail_at(p, t->at, what);
+    }
+    e->end = taken_end(p);
     return e;
 }
 
@@ -595,7 +660,8 @@ static q_expr* primary(ps* p) {
         return e;
     }
     if (t->kind == T_WORD && is_punct(peek(p, 1), "(") && !reserved(t->value)) {
-        return call(p);
+        const scalar* f = scalar_named(t->value);
+        return (f != NULL) ? text_call(p, f) : call(p);
     }
     if (is_name(t)) {
         return column(p);
@@ -624,9 +690,35 @@ static int one_character(const char* s) {
     return n != 0u && cf_text_utf8_decode(s, s + n, &cp) == n;
 }
 
+/* A value, or several joined by '||'. */
+static q_expr* operand(ps* p) {
+    q_expr* first = primary(p);
+    q_expr* last  = first;
+    q_expr* e;
+
+    if (p->failed || first == NULL || !is_punct(peek(p, 0), "||")) {
+        return first;
+    }
+    e = node(p, QX_JOIN, first->at);
+    if (e == NULL) {
+        return NULL;
+    }
+    e->args = need_value(p, first);
+    while (!p->failed && accept_punct(p, "||")) {
+        q_expr* next = need_value(p, primary(p));
+        if (p->failed || next == NULL) {
+            return NULL;
+        }
+        last->next = next;
+        last       = next;
+    }
+    e->end = taken_end(p);
+    return e;
+}
+
 /* "a value", then at most one test of it. */
 static q_expr* predicate(ps* p) {
-    q_expr*    left = primary(p);
+    q_expr*    left = operand(p);
     q_expr*    e    = left;
     const tok* t    = peek(p, 0);
     int        negated;
@@ -651,7 +743,7 @@ static q_expr* predicate(ps* p) {
         (void)take(p);
         e->text    = is_punct(t, "!=") ? "<>" : t->value;
         e->args    = need_value(p, left);
-        left->next = need_value(p, primary(p));
+        left->next = need_value(p, operand(p));
     } else if (is_word(t, "is")) {
         e = node(p, QX_ISNULL, left->at);
         if (e == NULL) {
@@ -677,7 +769,7 @@ static q_expr* predicate(ps* p) {
             fail_tok(p, peek(p, 0), "- an empty IN list is " OUTSIDE);
         }
         do {
-            q_expr* item = need_value(p, primary(p));
+            q_expr* item = need_value(p, operand(p));
             if (p->failed || item == NULL) {
                 return NULL;
             }
@@ -693,13 +785,13 @@ static q_expr* predicate(ps* p) {
         }
         (void)take(p);
         e->args = need_value(p, left);
-        low     = need_value(p, primary(p));
+        low     = need_value(p, operand(p));
         if (!p->failed && !accept_word(p, "and")) {
             fail_tok(p, peek(p, 0), "where AND is expected");
         }
         if (low != NULL) {
             left->next = low;
-            low->next  = need_value(p, primary(p));
+            low->next  = need_value(p, operand(p));
         }
     } else if (is_word(t, "like")) {
         q_expr* pattern;
@@ -709,7 +801,7 @@ static q_expr* predicate(ps* p) {
         }
         (void)take(p);
         e->args = need_value(p, left);
-        pattern = need_value(p, primary(p));
+        pattern = need_value(p, operand(p));
         if (pattern == NULL) {
             return NULL;
         }
@@ -730,9 +822,9 @@ static q_expr* predicate(ps* p) {
     }
     t = peek(p, 0);
     if (is_punct(t, "+") || is_punct(t, "-") || is_punct(t, "*") || is_punct(t, "/") ||
-        is_punct(t, "%") || is_punct(t, "||") || is_punct(t, "&") || is_punct(t, "|") ||
-        is_punct(t, "~") || is_punct(t, "<<") || is_punct(t, ">>")) {
-        fail_tok(p, t, "- arithmetic and joining of values are " OUTSIDE);
+        is_punct(t, "%") || is_punct(t, "&") || is_punct(t, "|") || is_punct(t, "~") ||
+        is_punct(t, "<<") || is_punct(t, ">>")) {
+        fail_tok(p, t, "- arithmetic is " OUTSIDE);
     } else if (t->kind == T_PUNCT && strpbrk(t->value, "=<>!") != NULL) {
         fail_tok(p, t, "- this comparison is " OUTSIDE);
     }
@@ -763,8 +855,8 @@ static q_expr* parse_not(ps* p) {
 }
 
 /* Conditions joined by one word: AND over NOTs, OR over ANDs. */
-static q_expr* joined(ps* p, q_xkind kind, const char* word, q_expr* (*operand)(ps*)) {
-    q_expr* first = operand(p);
+static q_expr* joined(ps* p, q_xkind kind, const char* word, q_expr* (*side)(ps*)) {
+    q_expr* first = side(p);
     q_expr* last  = first;
     q_expr* e;
 
@@ -777,7 +869,7 @@ static q_expr* joined(ps* p, q_xkind kind, const char* word, q_expr* (*operand)(
     }
     e->args = need_condition(p, first);
     while (!p->failed && accept_word(p, word)) {
-        q_expr* next = need_condition(p, operand(p));
+        q_expr* next = need_condition(p, side(p));
         if (next == NULL) {
             return NULL;
         }
@@ -948,11 +1040,12 @@ static void order_by(ps* p, q_plan* plan) {
         if (s == NULL) {
             return;
         }
-        s->e = need_value(p, primary(p));
+        s->e = need_value(p, operand(p));
         if (p->failed || s->e == NULL) {
             return;
         }
-        if (s->e->kind != QX_COLUMN && s->e->kind != QX_CALL) {
+        if (s->e->kind != QX_COLUMN && s->e->kind != QX_CALL && s->e->kind != QX_TEXT &&
+            s->e->kind != QX_JOIN) {
             fail_at(p, s->e->at, "a sort key is a column or an expression of columns");
             return;
         }
@@ -1041,19 +1134,59 @@ static q_set* setting(ps* p, const q_set* before) {
     if (is_word(t, "null") || is_word(t, "true") || is_word(t, "false")) {
         s->word = is_word(t, "null") ? "null" : is_word(t, "true") ? "true" : "false";
         (void)take(p);
-    } else if (t->kind == T_NUMBER || t->kind == T_STRING ||
-               (is_punct(t, "-") && peek(p, 1)->kind == T_NUMBER)) {
-        s->as = primary(p);
     } else {
-        fail_tok(p, t, "where a number, a string, TRUE, FALSE or NULL is expected");
+        q_expr* e = operand(p);
+
+        if (e != NULL && (e->kind == QX_NUMBER || e->kind == QX_STRING)) {
+            s->as = e;
+        } else if (e != NULL && (e->kind == QX_TEXT || e->kind == QX_JOIN)) {
+            s->made = e;
+        } else if (!p->failed) {
+            fail_tok(p, t,
+                     "where a number, a string, TRUE, FALSE, NULL, a function of "
+                     "texts or values joined by || are expected");
+        } else {
+            /* said */
+        }
     }
     return p->failed ? NULL : s;
 }
 
-/* UPDATE <table> SET <column> = <literal>[, ...]. The one item of its plan is the
-   row, which update.c names. */
+/* The value that `s` makes, as the item `at` of the rows. All but length() are
+   texts, and are made one here: replace() of a number that finds nothing gives the
+   number in some versions of SQLite. */
+static q_item* made_item(ps* p, q_set* s, int at) {
+    q_item* it = (q_item*)zalloc(p, sizeof *it);
+
+    if (it == NULL) {
+        return NULL;
+    }
+    s->from  = at;
+    it->name = "made";
+    it->e    = s->made;
+    if (s->made->kind == QX_TEXT && strcmp(s->made->text, "length") != 0) {
+        q_expr* whole = node(p, QX_JOIN, s->made->at);
+        q_expr* none  = node(p, QX_STRING, s->made->at);
+
+        if (whole == NULL || none == NULL) {
+            return NULL;
+        }
+        none->text    = "";
+        whole->args   = s->made;
+        s->made->next = none;
+        it->e         = whole;
+        s->made       = whole;
+    }
+    return it;
+}
+
+/* UPDATE <table> SET <column> = <value>[, ...]. The first item of its plan is the
+   row, which update.c names, and the others are the values that are made. */
 static void update(ps* p, q_plan* plan) {
     q_set** tail = &plan->set;
+    q_set*  s;
+    q_item* last;
+    int     at = 0;
 
     relation(p, plan, 0);
     if (!p->failed && plan->rel[0].locator != NULL) {
@@ -1072,6 +1205,13 @@ static void update(ps* p, q_plan* plan) {
         plan->items->name = "row";
         if (plan->items->e != NULL) {
             plan->items->e->text = "1";
+        }
+    }
+    last = plan->items;
+    for (s = plan->set; s != NULL && last != NULL && !p->failed; s = s->next) {
+        if (s->made != NULL) {
+            last->next = made_item(p, s, ++at);
+            last       = last->next;
         }
     }
 }
@@ -1569,6 +1709,8 @@ int q_bind(cf_arena* ar, q_plan* p, const q_table* tables, size_t ntables,
     (void)bind_expr(&b, p->where, 0, p->nrel, 0);
     for (u = p->set; u != NULL; u = u->next) {
         (void)bind_expr(&b, u->to, 0, p->nrel, 0);
+        /* Bound as an item already; here to have no aggregate. */
+        (void)bind_expr(&b, u->made, 0, p->nrel, 0);
     }
     for (g = p->group; g != NULL; g = g->next) {
         (void)bind_expr(&b, g, 0, p->nrel, 0);

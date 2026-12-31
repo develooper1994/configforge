@@ -87,6 +87,8 @@ pub mod flag {
     pub const HIDDEN: u32 = super::sys::CF_HIDDEN;
     /// A document may have a null here, which says nothing: the sources below and the default count.
     pub const NULLABLE: u32 = super::sys::CF_NULLABLE;
+    /// Its name says that it is a secret, and it is none.
+    pub const NOT_SECRET: u32 = super::sys::CF_NOT_SECRET;
 }
 
 /// A file or directory that may be absent.
@@ -285,6 +287,8 @@ struct Keep {
     /// The log this builder's configurations call, kept with each of
     /// them - and with every one derived - so it outlives the calls.
     logger: Option<log::SharedLogger>,
+    /// What is asked for a missing key, while the builder is made.
+    asker: Option<std::sync::Arc<log::Asker>>,
     /// The checks of its definitions, kept as the logger is.
     checks: Vec<std::sync::Arc<Check>>,
     /// Its decoders, kept the same way.
@@ -313,6 +317,22 @@ impl Keep {
             });
         }
         self.nul.map(|at| nul_refusal("a string", at))
+    }
+
+    /// A depth the library did not take is kept to be refused when the builder is made.
+    fn depth_taken(&mut self, ok: bool, depth: usize) {
+        if !ok && self.refused.is_none() {
+            self.refused = Some(Error {
+                code: sys::CF_E_POLICY,
+                reason: String::new(),
+                line: 0,
+                column: 0,
+                name: text_of(unsafe { sys::cf_code_name(sys::CF_E_POLICY) }),
+                key: String::new(),
+                source: String::new(),
+                message: format!("a depth of {depth} is past the most the library takes"),
+            });
+        }
     }
 
     /// `flags` with the encoding of `name` in them (cf_encoding_by_name),
@@ -1319,6 +1339,34 @@ impl Builder {
         self
     }
 
+    /// How loud it is that an optional source - by its name or its path - or a key is
+    /// not there; `None` for `what` is every optional source and every key left with no
+    /// value. `None` for `level` says nothing, [`Level::Error`] fails
+    /// [`Builder::create`], the others go to [`Builder::log`]'s function. What must be
+    /// there stays an error at every level.
+    pub fn missing(mut self, what: Option<&str>, level: Option<Level>) -> Builder {
+        let w = self.keep.opt(what);
+        // A level of ours is one of the library's: what is refused is no memory, and
+        // create() has that error.
+        let _ = unsafe { sys::cf_builder_missing(self.b, w, level.map_or(0, Level::raw)) };
+        self
+    }
+
+    /// `f` is asked for each required key that no source gives: its text is read and
+    /// checked like any other's, and `None` leaves the key missing. An answer of 1024
+    /// bytes or more, or with a NUL, is none. The first function given is kept.
+    pub fn ask<F>(mut self, f: F) -> Builder
+    where
+        F: Fn(&str) -> Option<String> + Send + Sync + 'static,
+    {
+        let a = std::sync::Arc::new(log::Asker(Box::new(f)));
+        let user = std::sync::Arc::as_ptr(&a) as *mut std::ffi::c_void;
+        if unsafe { sys::cf_builder_ask(self.b, log::ask, user) } != 0 {
+            self.keep.asker = Some(a);
+        }
+        self
+    }
+
     pub fn unknown(self, policy: Unknown) -> Builder {
         let p = match policy {
             Unknown::Ignore => sys::CF_UNKNOWN_IGNORE,
@@ -1326,6 +1374,23 @@ impl Builder {
             Unknown::Reject => sys::CF_UNKNOWN_REJECT,
         };
         unsafe { sys::cf_builder_unknown(self.b, p) };
+        self
+    }
+
+    /// Lower limits for every document read: levels of nesting, the document the
+    /// first, and bytes of keys and values. 0 keeps the usual one; a depth past the
+    /// library's own is the error of [`Builder::create`].
+    pub fn document_limits(mut self, max_depth: usize, max_bytes: usize) -> Builder {
+        let ok = unsafe { sys::cf_builder_document_limits(self.b, max_depth, max_bytes) };
+        self.keep.depth_taken(ok != 0, max_depth);
+        self
+    }
+
+    /// The levels of a document that is written. 0, the default, is the number of the
+    /// readers.
+    pub fn document_write_depth(mut self, max_depth: usize) -> Builder {
+        let ok = unsafe { sys::cf_builder_document_write_depth(self.b, max_depth) };
+        self.keep.depth_taken(ok != 0, max_depth);
         self
     }
 
@@ -1614,6 +1679,12 @@ impl Config {
     pub fn explain(&self, key: &str) -> String {
         let k = c(key);
         render(|buf, cap| unsafe { sys::cf_explain(self.c, k.as_ptr(), buf, cap) })
+    }
+
+    /// `explain` with every secret shown: who reads the text is the caller's to answer for.
+    pub fn explain_revealed(&self, key: &str) -> String {
+        let k = c(key);
+        render(|buf, cap| unsafe { sys::cf_explain_revealed(self.c, k.as_ptr(), buf, cap) })
     }
 
     /// Every key, explained.

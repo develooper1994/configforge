@@ -432,7 +432,7 @@ static int cmd_explain(const report* r, const char* key) {
     return 0;
 }
 
-static int usage(void) {
+static void help(FILE* to) {
     /* Split across several calls: C90 requires support for string
        literals only up to 509 characters, and one long one is the sort
        of limit that is invisible until a toolchain enforces it. */
@@ -446,23 +446,23 @@ static int usage(void) {
           "  configforge doctor blame   <key> <report>... [options]\n"
           "  configforge doctor drift   <report>... [--key <key>] [--by-source]"
           " [--files-from <list>] [--min-reports <n>] [options]\n",
-          stderr);
+          to);
     fputs(
         "  configforge doctor pull    [--timeout <seconds>] [--max-size <bytes>] "
         "<target>\n"
         "    target: unix:<path>, http://<host>[:<port>][/path], or tcp:<host>:<port>\n"
         "  configforge doctor --version\n"
         "\n",
-        stderr);
+        to);
     fputs("  configforge doctor import-git [--full]     < git config output\n"
           "  configforge doctor import-spring           < /actuator/env JSON\n"
           "  configforge doctor import-dotnet [--full]  < GetDebugView() text\n"
           "  configforge doctor import-systemd [--full] < systemd-analyze cat-config\n"
           "\n",
-          stderr);
+          to);
     fputs("  --schema <file>          lint and diff: the keys, too, against the\n"
           "                           contract in this JSON Schema (CFD012)\n",
-          stderr);
+          to);
     fputs("  --base <file> --only-changed   lint: only what changed since <file>\n"
           "  --baseline <file>  findings already accepted\n"
           "  --severity <file>  this project's severities\n"
@@ -470,27 +470,31 @@ static int usage(void) {
           "  --format <name>    text (default), sarif or markdown\n"
           "  --redact-all       show no value of any key, as for a secret\n"
           "\n",
-          stderr);
+          to);
     fputs("Reads provenance reports and never resolves configuration\n"
           "itself: it reads what a process already resolved, which is what\n"
           "keeps it from becoming a second implementation of every\n"
           "ecosystem's precedence rules.\n"
           "\n",
-          stderr);
+          to);
     fputs("A baseline records findings already accepted, one per line as\n"
           "\"CFD001 server.port\", so that only new ones fail. The\n"
           "commonest way a lint tool dies is two hundred findings on its\n"
           "first run: nobody fixes two hundred things, so everybody turns\n"
           "the tool off and the fifteen that mattered go with the rest.\n"
           "\n",
-          stderr);
+          to);
     fputs("A severity file says where a project disagrees with a rule's\n"
           "default, one per line: \"CFD010 warning\", \"CFD008 error\n"
           "production\" for one profile, \"CFD011 off\".\n"
           "\n"
           "Exit codes: 0 nothing at the --fail-on level, 1 something at\n"
           "it, 2 unusable input.\n",
-          stderr);
+          to);
+}
+
+static int usage(void) {
+    help(stderr);
     return 2;
 }
 
@@ -602,6 +606,10 @@ static int doctor_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "pull") == 0) {
         return doctor_pull(argc - 2, argv + 2);
+    }
+    if (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
+        help(stdout);
+        return 0;
     }
     /* The version, and the commit it was built from when the build knew
        it: two Doctors of one version can still differ. */

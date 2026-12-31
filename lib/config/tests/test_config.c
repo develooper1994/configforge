@@ -332,7 +332,9 @@ static void test_policy(void) {
     cf_explain(cfg, "db.password", buf, sizeof buf);
     has(buf, "rejected", "the forbidden source is marked");
     has(buf, "may only be set from env", "with the policy in the reason");
-    has(buf, "from-cli", "and the value it offered is still shown");
+    lacks(buf, "from-cli", "and not the password it offered");
+    cf_explain_revealed(cfg, "db.password", buf, sizeof buf);
+    has(buf, "from-cli", "which the program may ask to see");
     cf_config_free(cfg);
 }
 

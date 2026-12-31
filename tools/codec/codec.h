@@ -84,16 +84,43 @@ typedef struct codec_schema {
     const char*     message;
     const char*     unknown;
     cf_bool         extensions;
+    size_t          depth;       /* --max-depth: the levels a document may have, or 0 */
+    size_t          write_depth; /* --max-write-depth: of one that is written */
     cf_codec_schema by;
     cf_codec        codec;
 } codec_schema;
 
 #define SCHEMA_USAGE                                                                   \
-    "[--schema <file> --message <name> [--unknown refuse|skip] [--extensions]]"
+    "[--schema <file> --message <name> [--unknown refuse|skip] [--extensions]] "       \
+    "[--max-depth <n>]"
 
 /* Whether `arg` is --extensions, which has no argument after it (X-29). */
 cf_bool codec_schema_flag(codec_schema* s, const char* arg);
-/* The option `arg` with the argument after it: 1 when it was one of the three, 0
+/* What a command that reads several files makes of one that is not there (D-332). */
+typedef enum codec_missing {
+    CODEC_MISSING_ERROR = 0,
+    CODEC_MISSING_WARN,
+    CODEC_MISSING_IGNORE
+} codec_missing;
+
+/* --missing's word; CF_FALSE, and said, for another. */
+cf_bool codec_missing_word(const char* s, codec_missing* out);
+
+/* Whether `path` is left out: it is not there, and that is no error. One that is
+   there and cannot be read is never left out. */
+cf_bool codec_left_out(const char* path, codec_missing how);
+
+/* A sink that keeps nothing: every event is welcome, and the room a reader asks for
+   is lent from `ar`, so that none refuses a long string for want of it. */
+void codec_empty_sink(cf_doc_sink* sink, cf_arena* ar);
+/* Whether the document has no more levels than `depth`, itself the first; CF_TRUE for
+   0, which is no limit but the build's (D-330). */
+cf_bool codec_within(size_t depth, const cf_codec* c, const cf_blob* blob,
+                     cf_error* err);
+/* --max-depth's number, or --max-write-depth's, into `out`: 1, or -1 with the reason
+   said. */
+int codec_depth(const char* option, const char* next, size_t* out);
+/* The option `arg` with the argument after it: 1 when it was one of the four, 0
    when it is not, -1 when it is malformed or there already. */
 int codec_schema_option(codec_schema* s, const char* arg, const char* next);
 /* Whether the options go together: --schema with --message and --as, or none; and

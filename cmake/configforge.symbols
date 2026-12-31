@@ -38,6 +38,7 @@ cf_builder_abort
 cf_builder_alias
 cf_builder_app_files
 cf_builder_argument
+cf_builder_ask
 cf_builder_bool
 cf_builder_cli
 cf_builder_codec
@@ -51,6 +52,7 @@ cf_builder_digest_key
 cf_builder_dir
 cf_builder_document
 cf_builder_document_limits
+cf_builder_document_write_depth
 cf_builder_dotenv
 cf_builder_env
 cf_builder_env_document
@@ -66,6 +68,7 @@ cf_builder_key
 cf_builder_limits
 cf_builder_log
 cf_builder_memory
+cf_builder_missing
 cf_builder_numbers
 cf_builder_on_invalid
 cf_builder_open
@@ -151,9 +154,11 @@ cf_dom_kind
 cf_dom_name
 cf_dom_next
 cf_dom_read
+cf_dom_read_within
 cf_dom_root
 cf_dom_value
 cf_dom_write
+cf_dom_write_within
 cf_edit_abort
 cf_edit_begin
 cf_edit_changes
@@ -182,6 +187,7 @@ cf_error_set
 cf_error_set_long
 cf_explain
 cf_explain_json
+cf_explain_revealed
 cf_extensions_parse
 cf_feature_at
 cf_feature_count

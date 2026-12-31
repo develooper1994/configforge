@@ -720,6 +720,39 @@ third's (34, 36). A program that adds sources of its own with ranks from 28
 to 36 shares that band with these. The environment is the builder's: the one
 `cf_builder_env` was given, or the process's.
 
+### What is not there
+
+A required file or value that is missing stops the program, and an optional one is
+silent. `cf_builder_missing` gives the levels between (2.15, D-332):
+
+```c
+cf_builder_missing(b, "user", CF_LOG_WARN);         /* a source, by name or path */
+cf_builder_missing(b, "server.port", CF_LOG_INFO);  /* its default is used */
+cf_builder_missing(b, NULL, CF_LOG_WARN);           /* everything else */
+```
+
+| Level | An optional source, or a key that no source gives |
+| ----- | ---------- |
+| `CF_MISSING_SILENT` | nothing is said, as without the call |
+| `CF_LOG_DEBUG`, `CF_LOG_INFO`, `CF_LOG_WARN` | one line for `cf_builder_log`'s function, and the program starts |
+| `CF_LOG_ERROR` | `cf_builder_create` fails |
+
+`NULL` does not speak of a key that has a default; name such a key. What is
+`CF_REQUIRED`, and a source without `CF_OPTIONAL`, stay errors whatever the level is.
+
+A program that can find a required value itself is asked for it:
+
+```c
+static cf_bool prompt(void* user, const char* key, char* buf, size_t cap) {
+    return read_password(key, buf, cap); /* CF_FALSE: it stays missing */
+}
+cf_builder_ask(b, prompt, NULL);
+```
+
+The answer is read and checked like a file's, and `cf_explain` shows that it came
+from `asked`. In Python it is `Builder.ask(getpass.getpass)`. Go and .NET have
+`MissingIsError` only: they have no log to tell.
+
 ### The project's file, from anywhere in it
 
 A tool that is started somewhere in a project reads the project's file (2.9,
@@ -815,10 +848,10 @@ server.workers = 12  (int)
   env         not present
   cli         not present
 
-db.url = <sensitive, 26 bytes>  (text)
-  .env        <sensitive, 26 bytes> selected   .env:2
-  app.toml    <sensitive, 24 bytes> shadowed   app.toml:8:7
-  default     <sensitive, 13 bytes> shadowed
+db.url = <sensitive>  (text)
+  .env        <sensitive>           selected   .env:2
+  app.toml    <sensitive>           shadowed   app.toml:8:7
+  default     <sensitive>           shadowed
   conf.d      not present
   env         not present
   cli         not present
@@ -2526,16 +2559,26 @@ text that was there: a password that lacks its quotes is what is there most ofte
 
 Define a key `CF_SENSITIVE` and its value never appears in a diagnostic:
 `explain()`, `inspect()`, `cf_diff_text`, a validation message and a
-value-blind report all show that it exists, where it was set and how
-long it is - `<sensitive, 13 bytes>` - and not what it is. A per-key
-policy, `{ "env", NULL }`, says the environment is the only place it may
+value-blind report all show that it exists and where it was set -
+`<sensitive>` - and not what it is.
+
+A text whose name says the same is hidden too, marked or not: one that ends in
+`password`, `passphrase`, `secret`, `token`, `api_key`, `access_key` or
+`private_key` (2.15, D-329). `CF_NOT_SECRET` says of a definition that the name
+misleads. Mark a real secret all the same: only `CF_SENSITIVE` keeps it out of a
+plain key's `${...}` and out of an image.
+
+To show one on purpose, call `cf_explain_revealed`: the same text with the values
+in it. The library never does, and who reads it then is yours to answer for.
+
+A per-key policy, `{ "env", NULL }`, says the environment is the only place it may
 come from; a password someone committed to the file is then refused and
 shown as refused, which is how it gets noticed (`examples/c/secrets.c`):
 
 ```text
-db.password = <sensitive, 13 bytes>  (text)
-  env         <sensitive, 13 bytes> selected   SECRETS_DB__PASSWORD
-  file        <sensitive, 21 bytes> rejected: policy: 'db.password' may only be set from env   secrets.ini:3:1
+db.password = <sensitive>  (text)
+  env         <sensitive>           selected   SECRETS_DB__PASSWORD
+  file        <sensitive>           rejected: policy: 'db.password' may only be set from env   secrets.ini:3:1
 ```
 
 Where secrets are handed over as files - Docker and Kubernetes mount
@@ -4185,7 +4228,8 @@ An error stops a configuration; some things deserve a line in the
 program's log without stopping anything. `cf_builder_log` gives the
 library a function to call for them (`cf_log.h`): a key nobody defined,
 under `CF_UNKNOWN_WARN`; a deprecated key still in use; a value refused
-and fallen back from; and, through `cf_live_options.log`, each reload's
+and fallen back from; what is not there, as loud as `cf_builder_missing`
+makes it; and, through `cf_live_options.log`, each reload's
 result and every key waiting for a restart. Each event has a level, a
 stable name a log pipeline can match on (`"unknown-key"`, `"fallback"`,
 `"reload-failed"`...), the key, the source, the error code where there

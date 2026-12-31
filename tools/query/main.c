@@ -53,8 +53,9 @@ typedef struct q_guard {
 
 /* A second guard only: the parser has already refused what is outside the
    subset, and the coordinator sees the plan written again. */
-static const char* const q_functions[] = {"count", "sum",  "min", "max",
-                                          "avg",   "like", NULL};
+static const char* const q_functions[] = {
+    "count", "sum",  "min",    "max",     "avg",    "like", "upper",
+    "lower", "trim", "length", "replace", "substr", NULL};
 
 static int q_authorize(void* ctx, int action, const char* a, const char* b,
                        const char* db, const char* trigger) {
@@ -404,39 +405,43 @@ static void print_csv(const q_result* r) {
  * The run
  * ------------------------------------------------------------------ */
 
-static int usage(void) {
+static void help(FILE* to) {
     fputs("ConfigForge query: one SQL statement over documents and "
           "database tables\n\n",
-          stderr);
+          to);
     fputs("  configforge query <sql-or-file> --source <entry>[,<entry>...] "
           "[--source ...]\n",
-          stderr);
+          to);
     fputs("                    [--format table|json|csv|<format>] [--name <key>]\n"
           "                    [--emit-sql standard]\n",
-          stderr);
+          to);
     fputs("                    [--max-rows <n>] [--max-input-bytes <n>] "
           "[--timeout-ms <n>]\n",
-          stderr);
-    fputs("                    [--pushdown on|off] [--explain] [--stats]\n\n", stderr);
+          to);
+    fputs("                    [--pushdown on|off] [--explain] [--stats]\n\n", to);
     fputs("  configforge query \"UPDATE <name> SET <column> = <value>[, ...] "
           "[WHERE ...]\"\n                    --source <entry> [--write]\n\n",
-          stderr);
+          to);
     fputs("  configforge query --document --source <what> --format <format>\n"
           "                    [--nest <table>.<column>]... [--max-rows <n>]\n"
           "                    [--max-input-bytes <n>] [--timeout-ms <n>]\n\n",
-          stderr);
+          to);
     fputs("An entry is [name=|schema.name=]<file>[#<selector>] or "
           "[name=|schema.name=]sqlite:<db>/<table>\n"
           "or [name=|schema.name=]postgres:<profile>/<schema>.<table>.\n",
-          stderr);
+          to);
     fputs("source('<file>[#<selector>]') reads a document inside this directory.\n",
-          stderr);
+          to);
     fputs("With --document, <what> is sqlite:<db>, sql:<file>, "
           "postgres:<profile>/<schema> or\nentries that are tables.\n",
-          stderr);
+          to);
     fputs("Exit codes: 0 done, with rows or without; 1 an UPDATE without "
           "--write that would change something; 2 any error.\n",
-          stderr);
+          to);
+}
+
+static int usage(void) {
+    help(stderr);
     return 2;
 }
 
@@ -809,7 +814,7 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     st.on = opt->stats;
     g.lim = &opt->lim;
     b.lim = &opt->lim;
-#if SQLITE_VERSION_NUMBER >= 3031000
+#ifdef Q_HARD_HEAP
     (void)sqlite3_hard_heap_limit64((sqlite3_int64)Q_HEAP_LIMIT);
 #else
     (void)sqlite3_soft_heap_limit64((sqlite3_int64)Q_HEAP_LIMIT);
@@ -1229,6 +1234,10 @@ int tool_main(int argc, char** argv) {
     (void)_setmode(_fileno(stdout), _O_BINARY);
 #endif
     err[0] = '\0';
+    if (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
+        help(stdout);
+        return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("ConfigForge query %s\n", cf_version());
         return 0;

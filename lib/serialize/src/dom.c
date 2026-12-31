@@ -63,6 +63,11 @@ struct cf_dom {
     const char*  file_in;
     const char*  file_copy;
     cf_bool      nomem;
+    /* For a writer (D-331): the levels open and the most there were, and what the
+       reading asked for, 0 when it did not say. */
+    size_t level;
+    size_t deep;
+    size_t most;
 };
 
 /* A node under the open one, or the root. NULL, and the tree says so when
@@ -113,6 +118,9 @@ static cf_bool dom_open(cf_dom* d, cf_dom_node_kind kind, const char* name, size
         return CF_FALSE;
     }
     d->cur = node;
+    if (++d->level > d->deep) {
+        d->deep = d->level;
+    }
     if (kind == CF_DOM_TABLE) {
         if (d->opened != NULL) {
             d->opened->u.table.later = node;
@@ -187,6 +195,7 @@ static cf_bool dom_end(void* ctx) {
         return CF_FALSE;
     }
     d->cur = d->cur->parent;
+    --d->level;
     return CF_TRUE;
 }
 
@@ -326,8 +335,8 @@ static cf_bool dom_link(cf_dom* d) {
     return CF_TRUE;
 }
 
-cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc,
-                    cf_error* err) {
+cf_dom* cf_dom_read_within(const cf_codec* c, const cf_blob* in, size_t max_depth,
+                           const cf_allocator* alloc, cf_error* err) {
     cf_arena*   ar;
     cf_dom*     d;
     cf_doc_sink sink;
@@ -361,6 +370,8 @@ cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* al
     sink.reserve_text = dom_text;
     sink.reserve_work = dom_work;
     sink.numbers      = CF_SINK_TEXT_LENT;
+    sink.max_depth    = max_depth;
+    d->most           = max_depth;
     if (!cf_codec_decode(c, in, &sink, err)) {
         /* A sink out of room tells the reader no, and the reader's words
            for that are its own; the fault is the memory's. */
@@ -454,7 +465,7 @@ cf_bool cfi_dom_textual(const cf_dom_node* n) {
 }
 
 /* One node's opening event, or its value. */
-static cf_bool dom_put(cf_doc_sink* s, const cf_dom_node* n) {
+static cf_bool dom_put(const cf_doc_sink* s, const cf_dom_node* n) {
     if (n->kind == CF_DOM_TABLE) {
         return s->begin_table(s->ctx, n->name, n->nlen);
     }
@@ -557,7 +568,7 @@ static const char* dom_columns_of(dom_columns* c, cf_arena* ar, const cf_dom_nod
 }
 
 /* One record: a value for each column, null for one that it lacks. */
-static const cf_dom_node* dom_record(cf_doc_sink* s, const dom_columns* c,
+static const cf_dom_node* dom_record(const cf_doc_sink* s, const dom_columns* c,
                                      const cf_dom_node* r, const cf_dom_node** cells) {
     const cf_dom_node* m;
     cf_value           none;
@@ -590,7 +601,7 @@ static const cf_dom_node* dom_record(cf_doc_sink* s, const dom_columns* c,
 
 /* The tree, whose one member is the list, into the writer of `c`; `ar` is for as long
    as this is written. */
-static cf_bool dom_rows_in(const cf_dom* d, cf_arena* ar, cf_doc_sink* s,
+static cf_bool dom_rows_in(const cf_dom* d, cf_arena* ar, const cf_doc_sink* s,
                            const cf_codec* c, cf_error* err) {
     const cf_dom_node*  rows = d->root->first;
     const cf_dom_node*  bad  = rows;
@@ -644,14 +655,15 @@ static cf_bool dom_rows_in(const cf_dom* d, cf_arena* ar, cf_doc_sink* s,
     for (r = rows->first; ok && (r != NULL); r = r->next) {
         ok = (dom_record(s, &cols, r, cells) == NULL) ? CF_TRUE : CF_FALSE;
     }
-    if (!ok || !s->end(s->ctx) || !s->end(s->ctx)) {
+    ok = (ok && s->end(s->ctx)) ? CF_TRUE : CF_FALSE; /* the list, then the document */
+    if (!ok || !s->end(s->ctx)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, c->name,
                             "the '%s' encoder refused the document", c->name);
     }
     return CF_TRUE;
 }
 
-static cf_bool dom_write_rows(const cf_dom* d, cf_doc_sink* s, const cf_codec* c,
+static cf_bool dom_write_rows(const cf_dom* d, const cf_doc_sink* s, const cf_codec* c,
                               cf_error* err) {
     cf_arena* const ar = cf_arena_new(cf_arena_allocator(d->ar), 0);
     cf_bool         ok;
@@ -806,7 +818,7 @@ static cf_bool dom_twice(const cf_dom_node* n, dom_form form) {
 /* The tree in the order the format asks, the document's where it asks for
    none: a node, then its members, then its end; then the next node, or the
    parents' ends until one has a next. NULL, or the node that was refused. */
-static const cf_dom_node* dom_walk(cf_doc_sink* s, const cf_dom_node* root,
+static const cf_dom_node* dom_walk(const cf_doc_sink* s, const cf_dom_node* root,
                                    dom_form form) {
     const cf_dom_node* n = root;
 
@@ -841,11 +853,92 @@ static const cf_dom_node* dom_walk(cf_doc_sink* s, const cf_dom_node* root,
     }
 }
 
-cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
-                     cf_error* err) {
-    cf_doc_sink        sink;
+/* The tree into the encoder behind `sink`, held to `max_depth` levels. */
+static cf_bool dom_write_in(const cf_dom* dom, const cf_codec* c, size_t max_depth,
+                            const cf_doc_sink* sink, cf_error* err) {
+    cfi_depth_guard    guard;
+    const cf_doc_sink* to;
     const cf_dom_node* bad;
     dom_form           form = DOM_AS_READ;
+
+    to = cfi_depth_guard_sink(&guard, sink, max_depth);
+#if CF_WITH_CSV && CF_WITH_EMIT
+    if ((c == &cf_codec_csv) || (c == &cf_codec_tsv)) {
+        return cfi_depth_guard_said(&guard, dom_write_rows(dom, to, c, err), c->name,
+                                    err);
+    }
+#endif
+    if (strcmp(c->name, "toml") == 0) {
+        form = DOM_TOML;
+    } else if (strcmp(c->name, "ini") == 0) {
+        form = DOM_INI;
+    } else if (strcmp(c->name, "xml") == 0) {
+        form = DOM_XML;
+    } else {
+        /* every other case needs nothing */
+    }
+    bad = dom_walk(to, dom->root, form);
+    if ((bad != NULL) && (guard.over != CF_FALSE)) {
+        cf_error_clear(err);
+        return cfi_depth_guard_said(&guard, CF_FALSE, c->name, err);
+    }
+    if ((bad != NULL) && dom_twice(bad, form)) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
+                           (form == DOM_XML)
+                               ? "'%S' is given twice in one table, and XML would have "
+                                 "a list of it"
+                               : "'%S' is given twice in one table, and TOML has a "
+                                 "name once",
+                           bad->name, bad->nlen);
+        cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
+        return CF_FALSE;
+    }
+    if (bad != NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, c->name,
+                            "the '%s' encoder refused the document", c->name);
+    }
+    return CF_TRUE;
+}
+
+/* The encoder of `c`, made in `state`, given room from `ar` for the levels past
+   the build's that are to be written: the number said, else the one the tree was
+   read with. */
+static cf_bool dom_deepen(const cf_dom* d, const cf_codec* c, size_t max_depth,
+                          void* state, cf_arena** ar, cf_error* err) {
+    const size_t most  = (max_depth != 0u) ? max_depth : d->most;
+    size_t       bytes = 0u;
+    void*        room  = NULL;
+
+    if (most <= (size_t)CF_MAX_DEPTH) {
+        return CF_TRUE;
+    }
+    if (!cfi_encoder_room(c, most, &bytes)) {
+        return (d->deep <= (size_t)CF_MAX_DEPTH)
+                   ? CF_TRUE
+                   : cf_error_set(err, CF_E_CAPABILITY, NULL, c->name,
+                                  "the '%s' encoder writes at most %d levels", c->name,
+                                  (int)CF_MAX_DEPTH);
+    }
+    if (bytes != 0u) {
+        *ar  = cf_arena_new(cf_arena_allocator(d->ar), 0);
+        room = (*ar != NULL) ? cf_arena_alloc(*ar, bytes) : NULL;
+        if (room == NULL) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, c->name,
+                                "no memory for the '%s' encoder's levels", c->name);
+        }
+    }
+    if (!cfi_encoder_deepen(c, state, room, bytes, most)) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, c->name,
+                            "the '%s' encoder cannot write %zu levels", c->name, most);
+    }
+    return CF_TRUE;
+}
+
+cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_depth,
+                            cf_sink* out, cf_error* err) {
+    cf_doc_sink sink;
+    cf_arena*   room = NULL;
+    cf_bool     ok;
     /* The encoder's state, on the stack as cf_emit holds it: aligned
        through the union because a char array is not aligned for a
        struct. */
@@ -867,42 +960,24 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
         return cf_error_set(err, CF_E_MEMORY, NULL, c->name,
                             "no room for the '%s' encoder", c->name);
     }
+    if (max_depth > (size_t)CF_DEPTH_CEILING) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
+                           "%s: %zu levels are asked for, and the most is %d", c->name,
+                           max_depth, (int)CF_DEPTH_CEILING);
+        cf_error_place_at(err, CF_REASON_DEPTH, 0, 0, (size_t)-1);
+        return CF_FALSE;
+    }
     (void)memset(&sink, 0, sizeof sink);
     if (!c->encoder(out, state.b, &sink)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, c->name, "the '%s' encoder refused",
                             c->name);
     }
-#if CF_WITH_CSV && CF_WITH_EMIT
-    if ((c == &cf_codec_csv) || (c == &cf_codec_tsv)) {
-        return dom_write_rows(dom, &sink, c, err);
-    }
-#endif
-    if (strcmp(c->name, "toml") == 0) {
-        form = DOM_TOML;
-    } else if (strcmp(c->name, "ini") == 0) {
-        form = DOM_INI;
-    } else if (strcmp(c->name, "xml") == 0) {
-        form = DOM_XML;
-    } else {
-        /* every other case needs nothing */
-    }
-    bad = dom_walk(&sink, dom->root, form);
-    if ((bad != NULL) && dom_twice(bad, form)) {
-        (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
-                           (form == DOM_XML)
-                               ? "'%S' is given twice in one table, and XML would have "
-                                 "a list of it"
-                               : "'%S' is given twice in one table, and TOML has a "
-                                 "name once",
-                           bad->name, bad->nlen);
-        cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
-        return CF_FALSE;
-    }
-    if (bad != NULL) {
-        return cf_error_set(err, CF_E_SOURCE, NULL, c->name,
-                            "the '%s' encoder refused the document", c->name);
-    }
-    return CF_TRUE;
+    ok = (dom_deepen(dom, c, max_depth, state.b, &room, err) &&
+          dom_write_in(dom, c, max_depth, &sink, err))
+             ? CF_TRUE
+             : CF_FALSE;
+    cf_arena_free(room);
+    return ok;
 }
 
 #else /* !CF_WITH_DOM */
@@ -910,10 +985,11 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
 /* Compiled out: the functions stay, so a program links, and the two that
    do work say which option they need (cmake/ConfigForgeOptions.cmake). */
 
-cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc,
-                    cf_error* err) {
+cf_dom* cf_dom_read_within(const cf_codec* c, const cf_blob* in, size_t max_depth,
+                           const cf_allocator* alloc, cf_error* err) {
     (void)c;
     (void)in;
+    (void)max_depth;
     (void)alloc;
     (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                        "a document tree, and this build was compiled without "
@@ -976,10 +1052,11 @@ cf_loc cf_dom_at(const cf_dom_node* n) {
     return none;
 }
 
-cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
-                     cf_error* err) {
+cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_depth,
+                            cf_sink* out, cf_error* err) {
     (void)dom;
     (void)c;
+    (void)max_depth;
     (void)out;
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                         "a document tree, and this build was compiled without "
@@ -992,3 +1069,13 @@ cf_bool cfi_dom_textual(const cf_dom_node* n) {
 }
 
 #endif /* CF_WITH_DOM */
+
+cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc,
+                    cf_error* err) {
+    return cf_dom_read_within(c, in, 0u, alloc, err);
+}
+
+cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
+                     cf_error* err) {
+    return cf_dom_write_within(dom, c, 0u, out, err);
+}

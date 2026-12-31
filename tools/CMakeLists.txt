@@ -7,6 +7,19 @@ include(GNUInstallDirs)
 # `configforge <command>` runs `configforge-<command>`.
 add_subdirectory(configforge)
 
+option(CF_WITH_JQ "Build configforge-jq (requires libjq)" OFF)
+if(CF_WITH_JQ)
+  if(NOT CF_WITH_EMIT)
+    message(FATAL_ERROR "CF_WITH_JQ requires CF_WITH_EMIT for document output")
+  endif()
+  if(NOT TARGET configforge_front OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(
+      FATAL_ERROR "CF_WITH_JQ requires Linux process time and memory limits")
+  endif()
+  add_subdirectory(jq)
+  target_compile_definitions(configforge_front PRIVATE CF_TOOL_WITH_JQ=1)
+endif()
+
 # The serialization library's program needs neither the JSON option nor
 # the report: it reads whatever formats the build has.
 add_subdirectory(codec)
@@ -27,12 +40,17 @@ else()
   message(STATUS "gen needs CF_WITH_SCHEMA and CF_WITH_REPORT; not built")
 endif()
 
-# One SQL statement over documents and SQLite tables (D-246): only where the
-# library's build found sqlite3.
-if(CF_WITH_SQLITE)
+# One SQL statement over documents and SQLite tables (D-246). AUTO preserves
+# the existing default, while ON can use SQLite just for this executable.
+set(CF_BUILD_QUERY
+    AUTO
+    CACHE STRING "Build configforge-query (AUTO, ON or OFF)")
+set_property(CACHE CF_BUILD_QUERY PROPERTY STRINGS AUTO ON OFF)
+if(CF_BUILD_QUERY STREQUAL "ON" OR (CF_BUILD_QUERY STREQUAL "AUTO"
+                                    AND CF_WITH_SQLITE))
   add_subdirectory(query)
-else()
-  message(STATUS "query needs CF_WITH_SQLITE; not built")
+elseif(NOT CF_BUILD_QUERY STREQUAL "OFF" AND NOT CF_BUILD_QUERY STREQUAL "AUTO")
+  message(FATAL_ERROR "CF_BUILD_QUERY must be AUTO, ON or OFF")
 endif()
 
 # The programs, for `cmake --install`: the front door and every tool
@@ -44,6 +62,7 @@ foreach(
   configforge_gen
   configforge_codec
   configforge_diff
+  configforge_jq
   configforge_query)
   if(TARGET ${t})
     install(TARGETS ${t} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

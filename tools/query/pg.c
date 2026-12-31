@@ -1084,7 +1084,7 @@ static int pg_change_rows(pg_state* s, q_changes* c, pg_values* v, const char* s
     int          rc = 0;
 
     for (i = 0; i < c->cols; ++i) {
-        pg_value(v, i, sent_type(s, c->col[i]), &c->to[i]);
+        v->type[i] = sent_type(s, c->col[i])->oid;
     }
     for (i = 0; i < s->nkey; ++i) {
         v->type[c->cols + i] = sent_type(s, s->key[i])->oid;
@@ -1095,6 +1095,9 @@ static int pg_change_rows(pg_state* s, q_changes* c, pg_values* v, const char* s
     rc = pg_done(s, &n, err, cap);
     for (k = 0; k < c->rows && rc == 0; ++k) {
         c->at = k;
+        for (i = 0; i < c->cols; ++i) {
+            pg_value(v, i, sent_type(s, c->col[i]), &c->to[k * c->cols + i]);
+        }
         for (i = 0; i < s->nkey; ++i) {
             pg_value(v, c->cols + i, sent_type(s, s->key[i]), &c->key[k * s->nkey + i]);
         }

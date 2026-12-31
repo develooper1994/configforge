@@ -137,7 +137,7 @@ static cf_bool sm_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape
 
 static cf_bool sm_enc_open(sm_enc* e, const char* name, size_t n, unsigned opens,
                            unsigned ends) {
-    if ((e->depth < -1) || (e->depth >= (CF_MAX_DEPTH - 1))) {
+    if ((e->depth < -1) || (e->depth >= (e->most - 1))) {
         return CF_FALSE;
     }
     if (e->depth < 0) {
@@ -219,6 +219,8 @@ cf_bool cfi_smile_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     (void)memset(e, 0, sizeof *e);
     e->out   = out;
     e->depth = -1;
+    e->most  = CF_MAX_DEPTH;
+    e->ends  = e->own;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = sm_enc_table;
@@ -227,6 +229,18 @@ cf_bool cfi_smile_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->end         = sm_enc_end;
     sink->ctx         = e;
     return CF_TRUE;
+}
+
+size_t cfi_smile_enc_room(size_t most) {
+    return most * sizeof(unsigned char);
+}
+
+void cfi_smile_enc_deepen(void* state, void* room, size_t most) {
+    sm_enc* const e = (sm_enc*)state;
+
+    (void)memset(room, 0, cfi_smile_enc_room(most));
+    e->ends = (unsigned char*)room;
+    e->most = (int)most;
 }
 
 #endif /* CF_WITH_SMILE && CF_WITH_EMIT */

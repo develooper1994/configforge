@@ -113,6 +113,10 @@ UNMUTATED_LIMIT = 300
 # so that a new slow test costs one hour of its shard, not a run of three
 # hours and a hand edit to SKIPPED.
 TEST_LIMIT = 60 * 60
+# The tests of one shard together, below its step's 240 minutes: a shard that
+# reaches them names the tests it did not come to and ends, so that the report
+# still has the others (run 52229693610 lost all twelve shards to two).
+SHARD_LIMIT = 225 * 60
 # The same for a pull request's run, whose job ends after two hours: the
 # release of 2.6.0 lost all it had found to one test that used an hour
 # (run 51698546828).
@@ -375,7 +379,7 @@ def command_run(args):
         print("mutation: no unit test selected", file=sys.stderr)
         return 2
     mine = deal(tests, read_costs(COSTS), count)[index - 1]
-    return run_tests(mine, args.out, workers)
+    return run_tests(mine, args.out, workers, total=SHARD_LIMIT)
 
 
 def write_costs(path, spent):

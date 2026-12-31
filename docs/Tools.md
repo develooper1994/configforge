@@ -83,7 +83,7 @@ the program's exit code.
 | `configforge-diff` | Compares two documents by value. | [below](#configforge-diff) |
 | `configforge-doctor` | Reads provenance reports: `explain`, `dump`, `lint`, `diff`, `history`, `blame`, `import-*`. | [Doctor](Doctor.md) |
 | `configforge-codec` | The serialization library's own program: `formats`, `detect`, `check`, `dump`, `textconv`, `convert`, `format` and `recode`, on documents and never on a configuration. | [below](#configforge-codec) |
-| `configforge-query` | One SQL statement over documents and SQLite tables, read or, for a document, `UPDATE`d; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
+| `configforge-query` | One SQL statement over documents and SQLite tables, read or, for a document, `UPDATE`d. Selected by `CF_BUILD_QUERY`. | [below](#configforge-query) |
 | `configforge-gen` | The contract's own program: `configforge gen --schema` writes a JSON Schema contract as C, `configforge gen check` holds files to it, `configforge gen schema --from` drafts one from a sample file, `configforge gen hover` writes it again with a report's origins in its hover text. | [below](#configforge-gen) |
 
 ## configforge diff
@@ -325,7 +325,7 @@ configforge codec formats [--format text|markdown]
                                the built-in codecs and their kind
 configforge codec detect <file> [--no-unpack]
                                the format of a file, and how it was told
-configforge codec check <file>... [--as <format>] [--no-unpack] [--jobs <n>]
+configforge codec check <file>... [--as <format>] [--no-unpack] [--jobs <n>] [--missing error|warn|ignore] [--max-depth <n>]
                                whether each file is well formed
 configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
@@ -343,7 +343,7 @@ configforge codec unset <file> <key> [--as <format>] [--out <file>]
                                the file without that key
 configforge codec uncomment <file> [--as <format>] [--out <file>]
                                the file without its comments
-configforge combine <file> <file>... [--out <file>] [--to <format>] [--on-conflict error|first|last] [--overwrite] [--dry-run]
+configforge combine <file> <file>... [--out <file>] [--to <format>] [--on-conflict error|first|last] [--missing error|warn|ignore] [--overwrite] [--dry-run]
                                documents merged into one by their values
 configforge split <file> --part </path>=<file> [--to <format>]... [--rest <file> [--to <format>]] [--as <format>] [--overwrite] [--dry-run]
                                a document taken apart into files, and nothing of it lost
@@ -376,12 +376,23 @@ and not by the words of a message: `  reason: depth (warning, CWE-674)` (the
 reason's name, its severity, and its weakness when it defends one). It is
 printed whenever the refusal has a reason, and standard output is unchanged.
 
+**Depth.** `--max-depth <n>` takes 1 to 1024 (2.15, D-331): a number below the build's
+`CF_MAX_DEPTH` refuses earlier, one above it reads that deep. `check`, `dump`,
+`textconv`, `format` and `convert` take it; `--max-write-depth <n>` of `format` and
+`convert` is the same number when not given. A file whose format is told by its content
+alone is detected at the build's depth: name a deeper one with `--as`.
+
 **Many files.** `check --jobs <n>` reads its files on `n` threads, 0 for as many as
 there are processors and 64 at most; without the option it is one (D-323). The
 output and the exit code are the same whatever `n` is, in the order of the
 files. On 4 cores it is 3.8 times as fast, over 1000 small files as over 40 of 10
 MiB, and as many files as threads are in memory at once. Standard input,
 compressed files and a run with `--schema` stay on one thread.
+
+**Files that are not there.** `check` and `combine` take `--missing <how>` (D-332):
+`error`, the default, fails with 2; `warn` leaves the file out and says so on standard
+error; `ignore` leaves it out. A file that is there and cannot be read is an error
+always, and so is a run in which none of the files is there.
 
 **Compressed files.** In a build with `CF_WITH_COMPRESS`, `detect`, `check` and
 `dump` unpack a gzip, zstd, xz or lz4 file first, as a configuration's sources do
@@ -1342,9 +1353,11 @@ language is written here, because it would not be tested.
 
 One SQL statement over documents read by ConfigForge's own
 readers and tables of SQLite and PostgreSQL, with no JSON in between
-(D-246). Built only with `CF_WITH_SQLITE` (the `full` profile turns it on),
-from the sqlite3 the library's build found; the library gains nothing from
-it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)). A statement
+(D-246). `CF_BUILD_QUERY=ON` builds the tool with its own SQLite dependency.
+`CF_BUILD_QUERY=AUTO`, the default, follows the SDK's `CF_WITH_SQLITE` setting.
+`CF_BUILD_QUERY=OFF` leaves the executable out. The release archives carry the
+tool with SQLite inside and without PostgreSQL, which needs a
+build with `CF_WITH_PQ` ([below](#postgresql)). A statement
 only reads, but for [`UPDATE`](#update) of a document.
 
 ```text
@@ -1376,8 +1389,8 @@ tables: the rows are such a list, one table a row, the columns in the
 statement's order. `--name <key>` puts the list under a key; TOML, XML and
 BSON, whose top is a table, need it, and `table`, `csv`, `tsv` and `jsonl` have no
 place for it. What a format cannot hold is exit 2 with nothing printed, never
-a changed value: a NULL in TOML, XML or another format without null (`COALESCE`
-or a `WHERE` says what is meant), a BLOB, two columns of one name, and in XML a
+a changed value: a NULL in TOML, XML or another format without null (a
+`WHERE` leaves it out), a BLOB, two columns of one name, and in XML a
 list of no row or of one, which would not read back as a list.
 
 A document is the table of its nodes, `(path, type, value, present)`, one
@@ -1441,7 +1454,11 @@ one value is set by its path:
 configforge query "UPDATE app SET value = 8081 WHERE path = 'server.port'" --source app.toml --write
 ```
 
-* A value is a number, a string, `TRUE`, `FALSE` or `NULL`. A column of the
+* A value is a number, a string, `TRUE`, `FALSE`, `NULL`, or a text made of the
+  row's own values by the [functions](#the-portable-subset) and `||`:
+  `SET name = replace(name, '-prod', '')`, `SET host = name || '.local'`.
+  Every value of a row is made of what the row was before the change. A column
+  of the
   records keeps its one type; a whole number in a column of reals is a real.
 * One `--source`: a document in a format that `codec set`
   [edits](#editing-a-document), or [a table](#a-table-of-a-database).
@@ -1605,13 +1622,17 @@ relation   [schema.]table [[AS] alias]  |  source('locator') [[AS] alias]
 value      [[schema.]relation.]column  |  [-]number  |  'text'  |  X'0a1b'
            | count(*)  |  count(value) | sum(value) | min(value)
            | max(value) | avg(value)
+           | upper(value) | lower(value) | trim(value) | length(value)
+           | replace(value, old, new) | substr(value, start[, count])
+           | value || value
 condition  value = value  (and <>, !=, <, <=, >, >=)
            | value IS [NOT] NULL  |  value [NOT] IN (value, ...)
            | value [NOT] BETWEEN value AND value
            | value [NOT] LIKE value [ESCAPE 'c']
            | NOT condition | condition AND condition
            | condition OR condition | (condition)
-key        a column, a result column's name, or an aggregate
+key        a column, a result column's name, an aggregate, a function of
+           texts, or values joined by ||
 ```
 
 * Names match without regard to ASCII case. A name that is a word of the
@@ -1625,6 +1646,11 @@ key        a column, a result column's name, or an aggregate
   aggregate is one of `GROUP BY`'s. `HAVING` needs one of the two.
 * An `ON` sees the relations of its own chain of joins, not one before a
   comma.
+* `upper` and `lower` change the letters A to Z alone: `ç`, `ğ` and `ı` stay
+  as they are. `trim` takes spaces from both ends, `length` counts
+  characters, and `substr` counts from 1, or from the end where `start` is
+  negative. A number is taken as its text, and a NULL makes the result NULL.
+  `GROUP BY` still takes columns only.
 * A row limit needs an `ORDER BY`, and `n` is an integer that is not
   negative. `LIMIT n` is SQLite's spelling of the same limit. Rows that
   tie on every key come in no promised order.
@@ -1637,8 +1663,8 @@ key        a column, a result column's name, or an aggregate
   a node view's `value`, never finds `'443'` equal to `443`.
 
 Outside it, for example: subqueries, `WITH`, `UNION`, `DISTINCT`, window
-functions, arithmetic and `||`, `CASE`, `CAST`, `COLLATE`, other
-functions (`coalesce`, `lower` and the like), parameters, `RIGHT`, `FULL`,
+functions, arithmetic, `CASE`, `CAST`, `COLLATE`, other
+functions (`coalesce`, `printf` and the like), parameters, `RIGHT`, `FULL`,
 `CROSS` and `NATURAL` joins, `USING`, `OFFSET`, and a sort key given as a
 column's number. A second statement is refused as `one statement only`,
 and one that is not a `SELECT` as `not allowed`; trailing comments and `;`
@@ -1740,6 +1766,32 @@ changed     443              444
 missing     443              NULL
 unreported  443              NULL
 ```
+
+## configforge jq
+
+`configforge jq FILTER FILE [--as FORMAT] [--to FORMAT]` evaluates a jq
+filter on a document. The reader supplies values directly to libjq, and
+the result goes directly to the output format's writer. There is no
+intermediate JSON document. The output defaults to the input format.
+
+```sh
+configforge jq '.services[].name |= ascii_upcase' app.yaml --to yaml
+configforge jq '.port += 1' app.toml
+```
+
+Build the Linux tool with `-DCF_WITH_JQ=ON` and a libjq with the 1.7
+literal-number API. Without the option, the command reports that jq
+support is disabled and exits 2. Builds without tools do not discover
+libjq. The executable has its own dependency manifest installed with
+the tools.
+
+Unquoted YAML values use ConfigForge's ordinary scalar inference.
+Large integer literals survive an identity filter when the output
+format can represent them. Arithmetic follows libjq's number semantics.
+Output is rewritten, so comments are lost. Only JSON output permits
+multiple results, as a sequence of JSON values. Results are staged until
+the filter and serialization succeed. The tool limits processing to
+two seconds, 128 MiB of process address space and 32 MiB of staged output.
 
 ## From C
 

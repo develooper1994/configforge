@@ -13,13 +13,12 @@ elseif(CMAKE_HOST_UNIX OR CMAKE_HOST_WIN32)
   if(CMAKE_HOST_WIN32)
     set(suffix ".exe")
   endif()
-  foreach(
-    tool
-    configforge
-    configforge-doctor
-    configforge-gen
-    configforge-codec
-    configforge-diff)
+  set(tools configforge configforge-doctor configforge-gen configforge-codec
+            configforge-diff)
+  if(WITH_QUERY)
+    list(APPEND tools configforge-query)
+  endif()
+  foreach(tool IN LISTS tools)
     file(COPY "${TOOLS_DIR}/${tool}${suffix}" DESTINATION "${stage}/bin")
   endforeach()
 else()
@@ -27,7 +26,8 @@ else()
 endif()
 execute_process(
   COMMAND "${CMAKE_COMMAND}" "-DSTAGE=${stage}" "-DWORK=${WORK}"
-          "-DRELEASE_CONFIG=${RELEASE_CONFIG}" ${from} -P "${CHECK_SCRIPT}"
+          "-DRELEASE_CONFIG=${RELEASE_CONFIG}" "-DWITH_QUERY=${WITH_QUERY}"
+          ${from} -P "${CHECK_SCRIPT}"
   RESULT_VARIABLE rc)
 if(NOT rc STREQUAL "0")
   message(FATAL_ERROR "Release-stage smoke test failed: ${rc}")

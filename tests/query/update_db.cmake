@@ -55,6 +55,17 @@ both(services "t[7].note: 3 -> \"3\"\n" "^$"
      "UPDATE t SET note = '3' WHERE id = 7")
 both(services "t[2].size: 2.25 -> 4\n" "^$" "SELECT size FROM t WHERE id = 2"
      "size\n4\n" "UPDATE t SET size = 4.0 WHERE id = 2")
+# Values made of the row's own, one that is NULL too.
+up(1 "t[1].name: \"web\" -> \"web-80\"\nt[1].port: 80 -> 3\nt[2].name: \"db\" -> \"db-5433\"\nt[2].port: 5433 -> 2\n"
+   "^$" "UPDATE t SET name = name || '-' || port, port = length(name) WHERE id < 7" --source
+   "t=sqlite:a.db/services")
+up(0 "t[1].note: \"it's\" -> \"IT'S\"\nt[2].note: \"it's\" -> \"IT'S\"\n" "^$"
+   "UPDATE t SET note = upper(note) WHERE id < 7" --source "t=sqlite:a.db/services"
+   --write)
+up(0 "t[1].note: \"IT'S\" -> \"web80\"\nt[2].note: \"IT'S\" -> \"db5433\"\nt[7].note: \"3\" -> null\n"
+   "^$" "UPDATE t SET note = name || port" --source "t=sqlite:a.db/services" --write)
+up(0 "note\nweb80\ndb5433\n\n" "^$" "SELECT note FROM t ORDER BY id" --source
+   "t=sqlite:a.db/services" --format csv)
 # A key of two columns, and no number to a row.
 both(pairs "t[1, \"y\"].v: \"two\" -> \"2\"\n" "^$" "SELECT b, a, v FROM t ORDER BY b, a"
      "b,a,v\n1,x,one\n1,y,2\n2,x,three\n"

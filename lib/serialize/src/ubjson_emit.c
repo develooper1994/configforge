@@ -73,7 +73,7 @@ static void ub_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape) {
 
 static cf_bool ub_enc_open(ub_enc* e, const char* name, size_t n, char opens,
                            char closes) {
-    if ((e->depth < -1) || (e->depth >= (CF_MAX_DEPTH - 1))) {
+    if ((e->depth < -1) || (e->depth >= (e->most - 1))) {
         return CF_FALSE;
     }
     if ((e->depth >= 0) && (name != NULL)) {
@@ -154,8 +154,10 @@ cf_bool cfi_ubjson_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
         return CF_FALSE;
     }
     (void)memset(e, 0, sizeof *e);
-    e->out   = out;
-    e->depth = -1;
+    e->out    = out;
+    e->depth  = -1;
+    e->most   = CF_MAX_DEPTH;
+    e->closes = e->own;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = ub_enc_table;
@@ -164,6 +166,18 @@ cf_bool cfi_ubjson_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->end         = ub_enc_end;
     sink->ctx         = e;
     return CF_TRUE;
+}
+
+size_t cfi_ubjson_enc_room(size_t most) {
+    return most * sizeof(char);
+}
+
+void cfi_ubjson_enc_deepen(void* state, void* room, size_t most) {
+    ub_enc* const e = (ub_enc*)state;
+
+    (void)memset(room, 0, cfi_ubjson_enc_room(most));
+    e->closes = (char*)room;
+    e->most   = (int)most;
 }
 
 #endif /* CF_WITH_UBJSON && CF_WITH_EMIT */

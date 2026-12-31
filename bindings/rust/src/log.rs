@@ -117,3 +117,34 @@ pub(crate) extern "C" fn trampoline(user: *mut c_void, e: *const sys::cf_log_eve
     // A panic must not unwind into C; a log line that panicked is lost.
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (logger.sink)(&ev)));
 }
+
+type Answer = dyn Fn(&str) -> Option<String> + Send + Sync;
+
+/// The function behind [`crate::Builder::ask`].
+pub(crate) struct Asker(pub(crate) Box<Answer>);
+
+/// Called by the library, on the thread that creates.
+pub(crate) extern "C" fn ask(
+    user: *mut c_void,
+    key: *const c_char,
+    buf: *mut c_char,
+    cap: usize,
+) -> sys::cf_bool {
+    if user.is_null() || buf.is_null() {
+        return 0;
+    }
+    let asker = unsafe { &*(user as *const Asker) };
+    let Some(key) = opt(key) else { return 0 };
+    // A panic must not unwind into C; one that panicked has no answer.
+    let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (asker.0)(key)));
+    match made {
+        Ok(Some(text)) if text.len() < cap && !text.contains('\0') => {
+            unsafe {
+                std::ptr::copy_nonoverlapping(text.as_ptr().cast::<c_char>(), buf, text.len());
+                *buf.add(text.len()) = 0;
+            }
+            1
+        }
+        _ => 0,
+    }
+}

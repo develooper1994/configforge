@@ -82,9 +82,7 @@ static size_t explain_value(char* buf, size_t cap, size_t at, const cf_value* v,
     size_t n;
 
     if (secret != CF_FALSE) {
-        return (v->type == CF_TYPE_TEXT)
-                   ? cf_fmt_append(buf, cap, at, "<sensitive, %zu bytes>", v->u.t.n)
-                   : cf_fmt_append(buf, cap, at, "<sensitive>");
+        return cf_fmt_append(buf, cap, at, "<sensitive>");
     }
     if (v->type == CF_TYPE_TEXT) {
         /* From the value itself: a text may be longer than any room here. */

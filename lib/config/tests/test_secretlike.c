@@ -130,11 +130,122 @@ static void sl_open(void) {
     }
 }
 
+/* A name says that its value is a secret, whoever forgot to (D-329). */
+static void sl_named(void) {
+    static const cf_pair     pairs[]  = {{"auth.api_key", "MARK-KEY"},
+                                         {"auth.tokens.0", "MARK-LIST"},
+                                         {"auth.accesstoken", "MARK-UNDEF"},
+                                         {"lexer.token", "shown-word"},
+                                         {"auth.token_ttl", "shown-ttl"},
+                                         {"auth.password", "918273"},
+                                         {"auth.max_tokens", "4096"},
+                                         {"auth.url", "x-${auth.api_key}"},
+                                         {NULL, NULL}};
+    static const char* const hidden[] = {"auth.api_key", "auth.tokens.0",
+                                         "auth.accesstoken", "auth.password"};
+    cf_error                 err      = CF_ERROR_INIT;
+    cf_builder*              b        = cf_build(NULL);
+    cf_config*               c;
+    size_t                   i;
+
+    cf_builder_memory(b, "mem", CF_RANK_USER_FILE, pairs, 8);
+    cf_builder_text(b, "auth.api_key", NULL, 0);
+    cf_builder_text(b, "lexer.token", NULL, CF_NOT_SECRET);
+    cf_builder_text(b, "auth.token_ttl", NULL, 0);
+    cf_builder_text(b, "auth.url", NULL, 0);
+    cf_builder_unknown(b, CF_UNKNOWN_IGNORE);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "a name alone refuses nothing, a reference to it neither");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    for (i = 0; i < (sizeof hidden / sizeof hidden[0]); ++i) {
+        cf_explain(c, hidden[i], sl_buf, sizeof sl_buf);
+        has(sl_buf, "<sensitive>", hidden[i]);
+        lacks(sl_buf, "MARK", hidden[i]);
+        lacks(sl_buf, "918273", hidden[i]);
+    }
+    cf_explain(c, "lexer.token", sl_buf, sizeof sl_buf);
+    has(sl_buf, "shown-word", "CF_NOT_SECRET is shown");
+    cf_explain(c, "auth.token_ttl", sl_buf, sizeof sl_buf);
+    has(sl_buf, "shown-ttl", "a name that only begins so is shown");
+    cf_explain(c, "auth.max_tokens", sl_buf, sizeof sl_buf);
+    has(sl_buf, "4096", "a number of tokens is shown");
+    cf_explain_revealed(c, "auth.api_key", sl_buf, sizeof sl_buf);
+    has(sl_buf, "MARK-KEY", "the program may show it");
+    cf_explain_revealed(c, "auth.tokens", sl_buf, sizeof sl_buf);
+    has(sl_buf, "MARK-LIST", "of a list too");
+    check(cf_explain_revealed(NULL, "x", sl_buf, sizeof sl_buf) == 0u,
+          "no configuration");
+    if (cf_has_feature("report")) {
+        cf_report_info info = CF_REPORT_INFO_INIT;
+
+        info.mode        = CF_REPORT_BLIND;
+        info.application = "named";
+        cf_report(c, &info, sl_buf, sizeof sl_buf);
+        lacks(sl_buf, "\"MARK-KEY\"", "a blind report hides a defined one");
+        lacks(sl_buf, "MARK-UNDEF", "and one nobody defined");
+        lacks(sl_buf, "918273", "a password of digits");
+        has(sl_buf, "shown-word", "and shows what is none");
+    }
+    cf_config_free(c);
+}
+
+/* A value refused for its type is quoted in the reason, unless the name is a
+   secret's: by what was declared, or by what was given. */
+static void sl_refused(void) {
+    static const char* const keys[] = {"db.password", "auth.token", "db.port"};
+    size_t                   i;
+
+    for (i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
+        const cf_bool shown = (i == 2u) ? CF_TRUE : CF_FALSE;
+        cf_error      err   = CF_ERROR_INIT;
+        cf_pair       pair;
+        cf_builder*   b = cf_build(NULL);
+        cf_config*    c;
+
+        pair.key   = keys[i];
+        pair.value = "MARK-REFUSED";
+        cf_builder_memory(b, "mem", CF_RANK_USER_FILE, &pair, 1);
+        cf_builder_int(b, keys[i], 7, 0, 100000, 0);
+        c = cf_builder_create(b, &err);
+        check(c == NULL, "no integer is refused");
+        check((strstr(err.message, "MARK-REFUSED") != NULL) == (shown != CF_FALSE),
+              keys[i]);
+        has(err.message, keys[i], "the key is named");
+        cf_config_free(c);
+        cf_error_clear(&err);
+
+        b = cf_build(NULL);
+        cf_builder_memory(b, "mem", CF_RANK_USER_FILE, &pair, 1);
+        cf_builder_int(b, keys[i], 7, 0, 100000, 0);
+        cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+        c = cf_builder_create(b, &err);
+        check(c != NULL, "the default is taken");
+        cf_explain(c, keys[i], sl_buf, sizeof sl_buf);
+        check((strstr(sl_buf, "MARK-REFUSED") != NULL) == (shown != CF_FALSE),
+              "explain's reason");
+        if (cf_has_feature("report")) {
+            cf_report_info info = CF_REPORT_INFO_INIT;
+
+            info.mode = CF_REPORT_BLIND;
+            cf_report(c, &info, sl_buf, sizeof sl_buf);
+            check((strstr(sl_buf, "MARK-REFUSED") != NULL) == (shown != CF_FALSE),
+                  "a blind report's reason");
+        }
+        cf_config_free(c);
+        cf_error_clear(&err);
+    }
+}
+
 int main(void) {
     sl_report();
+    sl_named();
     sl_fingerprint();
     sl_diff();
     sl_reference();
     sl_open();
+    sl_refused();
     return cf_test_done();
 }

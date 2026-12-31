@@ -793,6 +793,75 @@ static int try_read(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
     return CF_OOM_DONE;
 }
 
+#define DOM_SWEEP_LEVELS 60u
+
+/* YAML through libyaml or libfyaml keeps the build's levels (docs/Limits.md). */
+static cf_bool reads_deeper(const cf_codec* c) {
+#if (defined(CF_YAML_LIBYAML) && CF_YAML_LIBYAML) ||                                   \
+    (defined(CF_YAML_LIBFYAML) && CF_YAML_LIBFYAML)
+    return (strcmp(c->name, "yaml") != 0) ? CF_TRUE : CF_FALSE;
+#else
+    (void)c;
+    return CF_TRUE;
+#endif
+}
+
+#if CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
+static size_t deep_json(char* to, size_t levels, cf_bool arrays);
+
+/* A tree read and written past the build's levels (D-331), in every format that
+   writes: the readers' room and the encoder's come from the tree's allocator. */
+static int try_deep(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
+    static const char* const formats[] = {"json", "yaml",  "toml",   "xml",    "cbor",
+                                          "bson", "smile", "ubjson", "msgpack"};
+    static char              text[2048];
+    static char              out[65536];
+    static char              bytes[65536];
+    const size_t             levels = DOM_SWEEP_LEVELS;
+    const size_t             n      = deep_json(text, levels, CF_FALSE);
+    cf_blob                  in;
+    cf_dom*                  d;
+    size_t                   i;
+    int                      rc = CF_OOM_DONE;
+
+    (void)ctx;
+    *digest = 0;
+    cf_blob_mem(&in, text, n, "deep");
+    d = cf_dom_read_within(cf_codec_by_name("json"), &in, levels + 1u, a, err);
+    if (d == NULL) {
+        return CF_OOM_FAILED;
+    }
+    for (i = 0; (rc == CF_OOM_DONE) && (i < sizeof formats / sizeof formats[0]); ++i) {
+        const cf_codec* c = cf_codec_by_name(formats[i]);
+        cf_sink         to;
+        cf_dom*         back;
+
+        if ((c == NULL) || !can_write(c) || !reads_deeper(c)) {
+            continue;
+        }
+        cf_sink_init(&to, bytes, sizeof bytes);
+        if (!cf_dom_write_within(d, c, levels + 1u, &to, err)) {
+            rc = CF_OOM_FAILED;
+            break;
+        }
+        cf_blob_mem(&in, bytes, to.len, "deep");
+        back = cf_dom_read_within(c, &in, levels + 1u, a, err);
+        if (back == NULL) {
+            rc = CF_OOM_FAILED;
+            break;
+        }
+        cf_sink_init(&to, out, sizeof out);
+        if (!cf_dom_write(back, c, &to, err)) {
+            rc = CF_OOM_FAILED;
+        }
+        *digest = ((*digest & 0xFFFFFFFFu) * 131u) + (cf_u64)to.len;
+        cf_dom_free(back);
+    }
+    cf_dom_free(d);
+    return rc;
+}
+#endif
+
 static void test_sweep(void) {
     static char long_text[3000];
     static char text[3200];
@@ -808,6 +877,9 @@ static void test_sweep(void) {
     sc.text    = text;
     sc.payload = long_text;
     (void)cf_oom_sweep("cf_dom_read", try_read, &sc);
+#if CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
+    (void)cf_oom_sweep("cf_dom_write_within", try_deep, NULL);
+#endif
 }
 
 /* What a tree of `from`'s reading of `text` is when written through `to`
@@ -1193,6 +1265,341 @@ static void test_binary_places(void) {
 #endif
 }
 
+/* A document's levels held to fewer than the build's, itself the first (D-330). */
+static void test_within(void) {
+    static const struct {
+        const char* format;
+        const char* text; /* four levels, the document's own counted */
+    } docs[] = {{"json", "{\"a\":{\"b\":[{\"c\":1}]}}"},
+                {"json5", "{a:{b:[{c:1}]}}"},
+                {"toml", "[[a.b]]\nc = 1\n"},
+                {"yaml", "a:\n  b:\n    - c: 1\n"},
+                {"xml", "<r><a><b><c><d>1</d></c></b></a></r>"},
+                {"ini", "[a.b.c]\nd = 1\n"},
+                {"cbor", "\xA1\x61\x61\xA1\x61\x62\x81\xA1\x61\x63\x01"},
+                {"msgpack", "\x81\xA1\x61\x81\xA1\x62\x91\x81\xA1\x63\x01"}};
+    size_t i;
+
+    for (i = 0; i < (sizeof docs / sizeof docs[0]); ++i) {
+        const cf_codec* const c   = cf_codec_by_name(docs[i].format);
+        cf_error              err = CF_ERROR_INIT;
+        cf_blob               in;
+        cf_dom*               d;
+
+        if (c == NULL) {
+            continue;
+        }
+        cf_blob_mem(&in, docs[i].text, strlen(docs[i].text), "deep");
+        d = cf_dom_read_within(c, &in, 4u, NULL, &err);
+        check(d != NULL, docs[i].format);
+        if (d == NULL) {
+            printf("  %s\n", err.message);
+        }
+        cf_dom_free(d);
+        d = cf_dom_read_within(c, &in, 3u, NULL, &err);
+        check(d == NULL && err.reason == CF_REASON_DEPTH, docs[i].format);
+        has(err.message, "deeper than 3 levels", docs[i].format);
+        cf_dom_free(d);
+        d = cf_dom_read_within(c, &in, (size_t)CF_MAX_DEPTH + 1u, NULL, &err);
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
+        check(d != NULL, "a number past the build's raises it");
+#else
+        check(d == NULL && err.reason == CF_REASON_DEPTH, "fixed limit cannot rise");
+        cf_dom_free(d);
+        cf_error_clear(&err);
+        d = cf_dom_read_within(c, &in, 4u, NULL, &err);
+#endif
+        if ((d != NULL) && ((c->caps & CF_CODEC_WRITE) != 0u)) {
+            static char out[512];
+            cf_sink     to;
+
+            cf_sink_init(&to, out, sizeof out);
+            check(cf_dom_write_within(d, c, 4u, &to, &err), "written as deep as it is");
+            cf_sink_init(&to, out, sizeof out);
+            check(!cf_dom_write_within(d, c, 3u, &to, &err) &&
+                      err.reason == CF_REASON_DEPTH,
+                  "and no deeper than is said");
+            has(err.message, "deeper than 3 levels", "in the reader's words");
+        }
+        cf_dom_free(d);
+        cf_error_clear(&err);
+    }
+}
+
+/* A document's levels raised past the build's (D-331). */
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
+static void* deep_work(void* ctx, size_t n) {
+    return cf_arena_alloc((cf_arena*)ctx, n);
+}
+#endif
+
+/* {"a":{"a":...1}} of `levels` tables, or {"a":[[...1]]} of arrays, as JSON. */
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH || CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
+static size_t deep_json(char* to, size_t levels, cf_bool arrays) {
+    size_t n = 0;
+    size_t i;
+
+    to[n++] = '{';
+    for (i = 1; i < levels; ++i) {
+        n += (size_t)sprintf(to + n, "%s",
+                             (arrays == CF_FALSE) ? "\"a\":{"
+                                                  : ((i == 1u) ? "\"a\":[" : "["));
+    }
+    n += (size_t)sprintf(to + n, "%s",
+                         (arrays == CF_FALSE) ? "\"b\":\"x\""
+                                              : ((levels == 1u) ? "" : "\"x\""));
+    for (i = 1; i < levels; ++i) {
+        to[n++] = (arrays == CF_FALSE) ? '}' : ']';
+    }
+    to[n++] = '}';
+    to[n]   = '\0';
+    return n;
+}
+#endif
+
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
+/* The tree as compact enough text to compare: JSON at any depth. */
+static const char* as_json(const cf_dom* d, char* to, size_t room) {
+    cf_sink s;
+
+    cf_sink_init(&s, to, room);
+    if (!cf_dom_write_within(d, cf_codec_by_name("json"), (size_t)CF_DEPTH_CEILING, &s,
+                             NULL) ||
+        (s.len >= s.cap)) {
+        return "";
+    }
+    to[s.len] = '\0';
+    return to;
+}
+
+#define DEEP_ROOM ((size_t)1 << 23)
+
+static void deep_one(const cf_codec* c, size_t asked, cf_bool arrays, char* text,
+                     char* out, char* a, char* b) {
+    /* XML's leaf is an element too. The build's number counts it, and so does the
+       ceiling, where there is no level more to give; between them only the tables are.
+     */
+    const size_t levels =
+        asked -
+        (((strcmp(c->name, "xml") == 0) &&
+          ((asked <= (size_t)CF_MAX_DEPTH) || (asked >= (size_t)CF_DEPTH_CEILING)))
+             ? 1u
+             : 0u);
+    static char note[96];
+    cf_error    err = CF_ERROR_INIT;
+    cf_blob     in;
+    cf_sink     to;
+    cf_dom*     d;
+    cf_dom*     back = NULL;
+    size_t      n    = deep_json(text, levels, arrays);
+
+    (void)sprintf(note, "%s, %lu levels%s", c->name, (unsigned long)levels,
+                  (arrays != CF_FALSE) ? " of arrays" : "");
+    cf_blob_mem(&in, text, n, "deep");
+    d = cf_dom_read_within(cf_codec_by_name("json"), &in, asked, NULL, &err);
+    check(d != NULL, note);
+    if (d == NULL) {
+        printf("  %s: %s\n", note, err.message);
+        return;
+    }
+    cf_sink_init(&to, out, DEEP_ROOM);
+    if (!cf_dom_write_within(d, c, asked, &to, &err) || (to.len >= to.cap)) {
+        check(CF_FALSE, note);
+        printf("  %s: written: %s\n", note, err.message);
+    } else {
+        cf_blob_mem(&in, out, to.len, "deep");
+        back = cf_dom_read_within(c, &in, asked, NULL, &err);
+        check(back != NULL, note);
+        if (back == NULL) {
+            printf("  %s: read back: %s\n", note, err.message);
+        } else {
+            check(strcmp(as_json(d, a, DEEP_ROOM), as_json(back, b, DEEP_ROOM)) == 0,
+                  note);
+            cf_sink_init(&to, b, DEEP_ROOM);
+            check(cf_dom_write(back, c, &to, &err) && (to.len < to.cap), note);
+        }
+        cf_dom_free(back);
+        back = cf_dom_read_within(c, &in, levels - 1u, NULL, &err);
+        if (!((back == NULL) && (err.reason == CF_REASON_DEPTH))) {
+            printf("  %s: one less: %d %s\n", note, back == NULL, err.message);
+        }
+        check((back == NULL) && (err.reason == CF_REASON_DEPTH), note);
+        cf_dom_free(back);
+    }
+    cf_error_clear(&err);
+    cf_sink_init(&to, out, DEEP_ROOM);
+    check(!cf_dom_write_within(d, c, levels - 1u, &to, &err) &&
+              (err.reason == CF_REASON_DEPTH),
+          note);
+    cf_dom_free(d);
+    cf_error_clear(&err);
+}
+
+static void test_depth(void) {
+    static const struct {
+        const char* format;
+        cf_bool     arrays; /* it has arrays in arrays */
+    } writers[] = {{"json", CF_TRUE},    {"json5", CF_TRUE}, {"yaml", CF_TRUE},
+                   {"toml", CF_TRUE},    {"xml", CF_FALSE},  {"cbor", CF_TRUE},
+                   {"msgpack", CF_TRUE}, {"bson", CF_TRUE},  {"ubjson", CF_TRUE},
+                   {"smile", CF_TRUE}};
+    static const size_t levels[] = {(size_t)CF_MAX_DEPTH + 1u, 200u,
+                                    (size_t)CF_DEPTH_CEILING};
+    char* const         text     = (char*)malloc(DEEP_ROOM);
+    char* const         out      = (char*)malloc(DEEP_ROOM);
+    char* const         a        = (char*)malloc(DEEP_ROOM);
+    char* const         b        = (char*)malloc(DEEP_ROOM);
+    cf_arena* const     ar       = cf_arena_new(NULL, 0);
+    size_t              i;
+    size_t              k;
+
+    if ((text == NULL) || (out == NULL) || (a == NULL) || (b == NULL) || (ar == NULL)) {
+        check(CF_FALSE, "room for the deep documents");
+    } else if (cf_codec_by_name("json") == NULL) {
+        printf("skipped: the deep documents are made of json\n");
+    } else {
+        for (i = 0; i < (sizeof writers / sizeof writers[0]); ++i) {
+            const cf_codec* const c = cf_codec_by_name(writers[i].format);
+
+            if ((c == NULL) || ((c->caps & CF_CODEC_WRITE) == 0u) || !reads_deeper(c)) {
+                continue;
+            }
+            for (k = 0; k < (sizeof levels / sizeof levels[0]); ++k) {
+                if (levels[k] > (size_t)CF_DEPTH_CEILING) {
+                    continue;
+                }
+                deep_one(c, levels[k], CF_FALSE, text, out, a, b);
+                if (writers[i].arrays != CF_FALSE) {
+                    deep_one(c, levels[k], CF_TRUE, text, out, a, b);
+                }
+            }
+        }
+        /* JSON Lines: the list "rows" of objects, the first of them in two. */
+        if ((cf_codec_by_name("jsonl") != NULL) &&
+            ((cf_codec_by_name("jsonl")->caps & CF_CODEC_WRITE) != 0u)) {
+            const cf_codec* const c   = cf_codec_by_name("jsonl");
+            cf_error              err = CF_ERROR_INIT;
+            cf_blob               in;
+            cf_sink               to;
+            cf_dom*               d;
+            size_t                n;
+
+            (void)strcpy(text, "{\"rows\":[");
+            n = strlen(text);
+            n += deep_json(text + n, 198u, CF_FALSE);
+            (void)strcpy(text + n, "]}");
+            cf_blob_mem(&in, text, n + 2u, "deep");
+            d = cf_dom_read_within(cf_codec_by_name("json"), &in, 200u, NULL, &err);
+            check(d != NULL, "rows, 200 levels");
+            cf_sink_init(&to, out, DEEP_ROOM);
+            check((d != NULL) && cf_dom_write_within(d, c, 200u, &to, &err),
+                  "jsonl writes 200 levels");
+            cf_dom_free(d);
+            cf_blob_mem(&in, out, to.len, "deep");
+            d = cf_dom_read_within(c, &in, 200u, NULL, &err);
+            check(d != NULL, "jsonl reads 200 levels");
+            cf_dom_free(d);
+            d = cf_dom_read_within(c, &in, 199u, NULL, &err);
+            check((d == NULL) && (err.reason == CF_REASON_DEPTH), "jsonl and not 199");
+            cf_dom_free(d);
+        }
+        /* A sink that asks for more needs reserve_work, and has a ceiling. */
+        {
+            static const char* const names[] = {"json", "yaml", "toml", "cbor"};
+
+            for (i = 0; i < (sizeof names / sizeof names[0]); ++i) {
+                const cf_codec* const c   = cf_codec_by_name(names[i]);
+                cf_error              err = CF_ERROR_INIT;
+                cf_doc_sink           sink;
+                relay                 r;
+                cf_blob               in;
+
+                if (c == NULL) {
+                    continue;
+                }
+                cf_blob_mem(&in, "{}", 2u, "x");
+                (void)memset(&r, 0, sizeof r);
+                relay_sink(&sink, &r);
+                sink.reserve_work = NULL;
+                sink.max_depth    = (size_t)CF_MAX_DEPTH + 1u;
+                check(!cf_codec_decode(c, &in, &sink, &err) &&
+                          (err.reason == CF_REASON_DEPTH),
+                      "raised without reserve_work");
+                has(err.message, "reserve_work", names[i]);
+                sink.reserve_work = deep_work;
+                sink.ctx          = ar;
+                sink.max_depth    = (size_t)CF_DEPTH_CEILING + 1u;
+                cf_error_clear(&err);
+                check(!cf_codec_decode(c, &in, &sink, &err) &&
+                          (err.reason == CF_REASON_DEPTH),
+                      "past the ceiling");
+                has(err.message, "the most is", names[i]);
+                cf_error_clear(&err);
+            }
+        }
+    }
+    cf_arena_free(ar);
+    free(text);
+    free(out);
+    free(a);
+    free(b);
+}
+
+/* The readers of formats with no writer: lists in lists. */
+static void test_depth_read_only(void) {
+    static const struct {
+        const char* format;
+        const char* head; /* before the lists */
+        const char* open;
+        const char* leaf;
+        const char* close;
+        const char* tail;
+    } docs[]         = {{"bencode", "d1:a", "l", "i1e", "e", "e"},
+                        {"plist", "<plist><dict><key>a</key>", "<array>",
+                         "<integer>1</integer>", "</array>", "</dict></plist>"}};
+    char* const text = (char*)malloc(DEEP_ROOM);
+    size_t      i;
+
+    for (i = 0; (text != NULL) && (i < (sizeof docs / sizeof docs[0])); ++i) {
+        const cf_codec* const c = cf_codec_by_name(docs[i].format);
+        size_t                levels;
+
+        if (c == NULL) {
+            continue;
+        }
+        for (levels = 200u; levels <= (size_t)CF_DEPTH_CEILING; levels += 824u) {
+            cf_error err = CF_ERROR_INIT;
+            cf_blob  in;
+            cf_dom*  d;
+            size_t   n = 0;
+            size_t   k;
+
+            n += (size_t)sprintf(text + n, "%s", docs[i].head);
+            for (k = 1; k < levels; ++k) {
+                n += (size_t)sprintf(text + n, "%s", docs[i].open);
+            }
+            n += (size_t)sprintf(text + n, "%s", docs[i].leaf);
+            for (k = 1; k < levels; ++k) {
+                n += (size_t)sprintf(text + n, "%s", docs[i].close);
+            }
+            n += (size_t)sprintf(text + n, "%s", docs[i].tail);
+            cf_blob_mem(&in, text, n, "deep");
+            d = cf_dom_read_within(c, &in, levels, NULL, &err);
+            check(d != NULL, docs[i].format);
+            if (d == NULL) {
+                printf("  %s\n", err.message);
+            }
+            cf_dom_free(d);
+            d = cf_dom_read_within(c, &in, levels - 1u, NULL, &err);
+            check((d == NULL) && (err.reason == CF_REASON_DEPTH), docs[i].format);
+            cf_dom_free(d);
+            cf_error_clear(&err);
+        }
+    }
+    free(text);
+}
+#endif
+
 int main(void) {
     test_fixtures();
     test_binary_room();
@@ -1210,6 +1617,11 @@ int main(void) {
     test_accessors();
     test_refusals();
     test_sweep();
+    test_within();
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
+    test_depth();
+    test_depth_read_only();
+#endif
     return cf_test_done();
 }
 

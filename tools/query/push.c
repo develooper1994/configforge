@@ -119,7 +119,7 @@ static int filter(cf_arena* ar, const q_plan* p, const q_table* t,
         f->value  = NULL;
         return 1;
     }
-    if (e->kind != QX_COMPARE) {
+    if (e->kind != QX_COMPARE || v->kind == QX_TEXT || v->kind == QX_JOIN) {
         *why = "only a comparison with a literal and IS NULL are sent";
         return 0;
     }

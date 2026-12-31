@@ -1,7 +1,34 @@
 # configforge-query (Y-43, Y-44, D-246): one read-only SQL statement over
-# documents read by ConfigForge's own readers and SQLite tables. Built only
-# with CF_WITH_SQLITE, with the sqlite3 the library's build found; the library
-# and its profiles gain nothing from it.
+# documents read by ConfigForge's own readers and SQLite tables. Its SQLite
+# dependency is private. Reuse the SDK store's SQLite when both need it.
+if(CF_WITH_SQLITE)
+  set(query_sqlite_include "${CF_SQLITE_INCLUDE_DIR}")
+  set(query_sqlite_library "${CF_SQLITE_LIBRARY}")
+else()
+  find_path(CF_QUERY_SQLITE_INCLUDE_DIR sqlite3.h)
+  find_library(CF_QUERY_SQLITE_LIBRARY NAMES sqlite3 libsqlite3)
+  if(NOT CF_QUERY_SQLITE_INCLUDE_DIR OR NOT CF_QUERY_SQLITE_LIBRARY)
+    message(FATAL_ERROR "CF_BUILD_QUERY=ON needs sqlite3 (headers and library)")
+  endif()
+  set(query_sqlite_include "${CF_QUERY_SQLITE_INCLUDE_DIR}")
+  set(query_sqlite_library "${CF_QUERY_SQLITE_LIBRARY}")
+endif()
+add_library(configforge_query_sqlite INTERFACE)
+target_include_directories(configforge_query_sqlite SYSTEM
+                           INTERFACE "${query_sqlite_include}")
+target_link_libraries(configforge_query_sqlite
+                      INTERFACE "${query_sqlite_library}")
+
+# The limit SQLite may not pass came with 3.31, and Apple's header leaves it
+# out: the soft one stands in. Compiled only, so that what a static library
+# needs at the link does not decide it.
+include(CheckSymbolExists)
+set(CMAKE_REQUIRED_INCLUDES "${query_sqlite_include}")
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+check_symbol_exists(sqlite3_hard_heap_limit64 sqlite3.h CF_QUERY_HARD_HEAP)
+unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+unset(CMAKE_REQUIRED_INCLUDES)
+
 add_executable(
   configforge_query
   main.c
@@ -22,9 +49,11 @@ add_executable(
   node_view.c
   ../node_path.c
   ../args.c)
-target_compile_definitions(configforge_query PRIVATE CF_INTERNAL_API=1)
+target_compile_definitions(
+  configforge_query PRIVATE CF_INTERNAL_API=1
+                            $<$<BOOL:${CF_QUERY_HARD_HEAP}>:Q_HARD_HEAP=1>)
 target_link_libraries(configforge_query PRIVATE configforge
-                                                ${CF_SQLITE_LIBRARY})
+                                                configforge_query_sqlite)
 # Y-45: a PostgreSQL table, through libpq. The tool's own option: the library
 # and its profiles gain nothing from it.
 option(CF_WITH_PQ "configforge query reads PostgreSQL (requires libpq)" OFF)
@@ -50,7 +79,6 @@ endif()
 if(MINGW)
   target_link_libraries(configforge_query PRIVATE -municode) # args.c has wmain
 endif()
-target_include_directories(configforge_query PRIVATE ${CF_SQLITE_INCLUDE_DIR})
 set_target_properties(
   configforge_query
   PROPERTIES C_STANDARD 90

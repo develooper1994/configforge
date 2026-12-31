@@ -4,12 +4,16 @@ The bill of materials, split by who needs what:
 
 1. **Using the library** - what a program that links ConfigForge needs.
    For the default build, nothing but a C89 compiler and its C library.
-2. **Developing the library** - what building its tests, gates and tools
+2. **Using the tools** - dependencies of the shipped command-line tools,
+   in addition to the ConfigForge libraries they use.
+3. **Developing the library** - what building its tests and gates
    needs, in two kinds: libraries that get linked into a test build, and
    binary tools that are run and never linked.
-3. **Continuous integration** - what the CI jobs install.
+4. **Continuous integration** - what the CI jobs install.
 
-Nothing in sections 2 and 3 ships with the library.
+Tool dependencies belong to the executable that uses them. A combined
+release can include these dependencies without making them part of the SDK's
+public headers, exported targets or link metadata.
 
 A machine-readable SBOM (SPDX 2.3) is generated for each build from the
 options it was configured with, at `<build>/configforge.spdx.json`, and
@@ -41,7 +45,6 @@ not, and has to be asked for:
 | libfyaml 0.9.1 or later | MIT | `CF_YAML_BACKEND=libfyaml`; YAML is read by the built-in parser otherwise (D-69) | reading YAML as YAML 1.2 says, all of yaml-test-suite (D-62). Found as `libfyaml.h` and a library named `fyaml`; its version from the `libfyaml.pc` beside the library, and one before 0.9.1, which hangs on malformed input, is refused. Its header needs C11, so `yaml.c` is compiled as C11 in such a build; not on MSVC. Ubuntu 26.04's `libfyaml-dev` is 0.9.4 |
 | libyaml | MIT | `CF_YAML_BACKEND=libyaml` | reading YAML 1.1, everywhere, MSVC included; writing YAML is done here, by hand, for either. Found as `yaml.h` and a library named `yaml`, which every packager agrees on |
 | sqlite3 | public domain | `CF_WITH_SQLITE=ON`, off by default | the store: a source that reads typed values with their writer's note, and `cf_store_set`, which writes them in one transaction. Found as `sqlite3.h` and a library named `sqlite3` |
-| libpq | PostgreSQL | `CF_WITH_PQ=ON`, with `CF_WITH_SQLITE`, `CF_WITH_INI` and the tools; off by default | `configforge query` reading a PostgreSQL table (D-246). The tool's only: the library and its profiles never have it. Found by CMake's `FindPostgreSQL` |
 | zlib 1.2.13 or later | Zlib | `CF_WITH_ZLIB=ON`, with `CF_WITH_COMPRESS`; off by default | gzip: the deflate bodies and the CRC-32, the framing being read here (D-198). Found as `zlib.h` and a library named `z`; an older one (CVE-2022-37434) is refused when the build is configured, when it is compiled and when it runs. zlib-ng in its compatible build does as well. Its memory is the arena's |
 | libzstd 1.5.0 or later | BSD-3-Clause, or GPL-2.0; ConfigForge takes the BSD one | `CF_WITH_ZSTD=ON`, with `CF_WITH_COMPRESS`; off by default | zstd: the frames, walked here first (D-199). Found as `zstd.h` and a library named `zstd`; an older one is refused at the same three times as zlib. Only its whole-buffer call is used: the streaming decoder before 1.6.0 has CVE-2026-124851. Its context (about 160 KB) is libzstd's own memory, freed before `cf_unpack` returns; the library itself still allocates nothing outside its arenas |
 | none | - | `CF_WITH_INFLATE=ON`, with `CF_WITH_COMPRESS`, never with `CF_WITH_ZLIB`; off by default | gzip read by `lib/compress/src/inflate.c`, written for this library (D-202) |
@@ -54,9 +57,23 @@ SQLite (D-23) - would each add a row here when they arrive.
 The single-file amalgamation needs the same and nothing else: no build
 system, no generated header, no options.
 
-## 2. Developing the library
+## 2. Using the tools
 
-### 2a. Libraries, linked only into test builds
+| Library | Licence | When | Notes |
+| ------- | ------- | ---- | ----- |
+| sqlite3 | public domain | Building `configforge query` through `CF_BUILD_QUERY` | The tool's private SQL engine (D-246). `CF_WITH_SQLITE` controls the SDK store separately. |
+| libpq | PostgreSQL | `CF_WITH_PQ=ON` with `CF_WITH_INI` and the query tool enabled. Off by default. | `configforge query` reading a PostgreSQL table (D-246). Found by CMake's `FindPostgreSQL`. |
+
+`configforge-jq` uses libjq (MIT, `jq.h`, `libjq`) only with
+`CF_WITH_JQ=ON` in a Linux tools build. Debian and Ubuntu provide
+`libjq-dev`. The enabled tool links the jq 1.7 literal-number API.
+The opt-in build and installed dependency checks are specified in
+[Q-17-m](plan/Q-data.md#q-17-m) and the
+[SDK and tools study](research/sdk-tool-boundary.md).
+
+## 3. Developing the library
+
+### 3a. Libraries, linked only into test builds
 
 | Library | Licence | Used for |
 | ------- | ------- | -------- |
@@ -64,7 +81,7 @@ system, no generated header, no options.
 | Threads (pthreads, through CMake's `Threads`) | the platform's | `test_threads`, the threading contract (D-14) under real threads |
 | zlib (CMake's `ZLIB`) | Zlib | the compressed-input example (`examples/c/inflate.c`, Y-14); skipped when absent. The example does not use the library's own method: the program's zlib inflates in its repair |
 
-### 2b. Binary tools, run and never linked
+### 3b. Binary tools, run and never linked
 
 | Tool | Licence | Needed for |
 | ---- | ------- | ---------- |
@@ -142,7 +159,7 @@ tool is missing is not registered, and the build says which.
 A tool's licence binds the tool, not what it reads: running a GPL
 formatter over this code does not change the code's licence.
 
-### 2c. The build environment (`scripts/buildenv`)
+### 3c. The build environment (`scripts/buildenv`)
 
 What `setup.sh` installs is the tools above. These are what make the
 environment itself, and what `freebsd.sh` boots; none is needed to
@@ -157,7 +174,7 @@ build or test on a machine that already has the tools.
 | OpenSSH client | BSD-style | `freebsd.sh`: copying the tree in and running the suite |
 | FreeBSD 14 (the official BASIC-CI image) | BSD-2-Clause | `freebsd.sh`: the real kqueue, checked against `CHECKSUM.SHA256` |
 
-## 3. Continuous integration
+## 4. Continuous integration
 
 | Component | Licence | Used for |
 | --------- | ------- | -------- |
@@ -193,7 +210,7 @@ build or test on a machine that already has the tools.
 | GitHub CLI (`gh`, on the runner) | MIT | the release workflow: creating the release |
 | Ubuntu packages: libkqueue-dev, cppcheck, clang, clang-tidy, clang-format, locales | as above | the jobs that name them |
 
-## 4. Fetches
+## 5. Fetches
 
 No code reaches a build of this repository unpinned and unseen. Every line
 of a workflow, script, CMake file, benchmark or packaging file that

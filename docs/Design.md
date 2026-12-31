@@ -664,7 +664,8 @@ one index are adjacent, so each is counted where it first appears, and the large
 says whether any was left out. It never counts up to `count`, which a source can set to
 anything.
 
-The walk is where nesting is counted. It refuses a container at level `CF_MAX_DEPTH`
+The walk is where nesting is counted. It refuses a container at level `CF_MAX_DEPTH`,
+or the builder's larger number (D-331),
 before it asks an encoder to open one, so the refusal reads the same in every format -
 `CF_E_KEY`, "the document nests deeper than 32 levels" - and no format has to be right
 about a count of its own. The readers take the document and `CF_MAX_DEPTH - 1` levels in

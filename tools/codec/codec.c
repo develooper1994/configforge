@@ -46,7 +46,7 @@ void codec_report(const cf_error* err) {
             cf_reason_severity(err->reason), (weak[0] != '\0') ? ", " : "", weak);
 }
 
-static int usage(void) {
+static void help(FILE* to) {
     static const char* const text[] = {
         "ConfigForge codec: documents, in every format the library reads\n",
         "\n",
@@ -129,6 +129,10 @@ static int usage(void) {
         "                                 flatbuffers|capnp|capnp-packed\n",
         "                                 [--unknown refuse|skip] [--extensions]]\n",
         "                                 the document is one of a compiled schema\n",
+        "  They and codec format take [--max-depth <n>]: a document of more levels,\n",
+        "                                 itself the first, is refused; convert and\n",
+        "                                 format [--max-write-depth <n>] too, the\n",
+        "                                 same number when it is not given\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
         "                                 changed\n",
@@ -144,8 +148,12 @@ static int usage(void) {
     size_t i;
 
     for (i = 0; i < sizeof text / sizeof text[0]; ++i) {
-        fputs(text[i], stderr);
+        fputs(text[i], to);
     }
+}
+
+static int usage(void) {
+    help(stderr);
     return 2;
 }
 
@@ -207,6 +215,10 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "recode") == 0) {
         return codec_recode(argc - 2, argv + 2);
+    }
+    if (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
+        help(stdout);
+        return 0;
     }
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("ConfigForge codec %s\n", cf_serialize_version());

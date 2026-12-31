@@ -29,9 +29,10 @@
 #if CF_WITH_BENCODE
 
 typedef struct be_scan {
-    cfi_bin b;
-    int     depth;               /* of `array`, -1 before the top */
-    cf_bool array[CF_MAX_DEPTH]; /* whether the container of that depth is a list */
+    cfi_bin  b;
+    int      depth; /* of `array`, -1 before the top */
+    cf_bool* array; /* whether the container of that depth is a list */
+    cf_bool  own[CF_MAX_DEPTH];
 } be_scan;
 
 static size_t be_at(const be_scan* s) {
@@ -128,7 +129,7 @@ static cf_bool be_open(be_scan* s, size_t start, cf_bool array, const char* name
     const cf_doc_sink* out = s->b.out;
     cf_bool            opened;
 
-    if ((s->depth + 1) >= CF_MAX_DEPTH) {
+    if ((s->depth + 1) >= s->b.most) {
         return cfi_bin_deep(&s->b, start);
     }
     opened = (array != CF_FALSE) ? out->begin_array(out->ctx, name, nlen)
@@ -203,6 +204,10 @@ static cf_bool be_item(be_scan* s) {
 /* The document, its bytes at the cursor: a dictionary. */
 static cf_bool be_document(be_scan* s) {
     s->depth = -1;
+    s->array = (cf_bool*)cfi_bin_room(&s->b, s->own, sizeof *s->array);
+    if (s->array == NULL) {
+        return CF_FALSE;
+    }
     if (!cfi_view_has(&s->b.v, 1u)) {
         if (!cfi_view_ended(&s->b.v)) {
             return CF_FALSE;

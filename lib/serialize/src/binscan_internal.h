@@ -31,6 +31,7 @@ typedef struct cfi_bin {
     cfi_gather         text;      /* a stream's string longer than its window */
     cfi_gather         key;       /* and its keys */
     size_t             shared;    /* what cfi_bin_share has counted */
+    int                most;      /* the levels it allows, the document the first */
     cfi_place          place;
 } cfi_bin;
 
@@ -44,6 +45,13 @@ CF_NODISCARD cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in,
                                   const cf_doc_sink* out, const char* format,
                                   cf_error* err);
 #endif
+
+/* For a reader whose depth a program may raise (D-331): s->most is what its sink
+   asks for, where without the call it is the build's CF_MAX_DEPTH. */
+void cfi_bin_raise(cfi_bin* s);
+/* The same, with the room of the levels: `fixed`, of CF_MAX_DEPTH entries of `each`
+   bytes, or a block of the sink's; NULL, with the error, when it has none. */
+CF_NODISCARD void* cfi_bin_room(cfi_bin* s, void* fixed, size_t each);
 
 /* The refusals: each returns CF_FALSE, with the error, and leaves a failed feed's
    own error as it is.

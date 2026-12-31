@@ -49,7 +49,8 @@ typedef struct cf_log_event {
                             "fallback", "reload", "reload-pending",
                             "reload-failed", "restart-pending",
                             "edit-refused", "reload-rolled-back",
-                            "reload-confirmed", "key-changed"       */
+                            "reload-confirmed", "key-changed",
+                            "missing-source", "missing-value" (2.15) */
     cf_code     code;    /* CF_OK, or the error a failure carried     */
     const char* key;     /* the key it is about, or NULL              */
     const char* source;  /* the source, or where the value was set    */

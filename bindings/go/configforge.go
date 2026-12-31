@@ -81,6 +81,8 @@ const (
 	Hidden = uint(C.CF_HIDDEN)
 	// A document may have a null here, which says nothing: the sources below and the default count.
 	Nullable = uint(C.CF_NULLABLE)
+	// NotSecret is a key whose name says that it is a secret, and it is none.
+	NotSecret = uint(C.CF_NOT_SECRET)
 )
 
 // What a configuration does with a key no definition names.
@@ -530,6 +532,51 @@ func (b *Builder) Unknown(policy UnknownPolicy) *Builder {
 	return b
 }
 
+// DocumentLimits lowers the limits of every document read: levels of nesting,
+// the document the first, and bytes of keys and values. 0 keeps the usual one;
+// a depth past the library's own is Create's error.
+func (b *Builder) DocumentLimits(maxDepth, maxBytes uint) *Builder {
+	if h := b.live(); h != nil {
+		if C.cf_builder_document_limits(h, C.size_t(maxDepth), C.size_t(maxBytes)) == 0 {
+			b.err = pastDepth(maxDepth)
+		}
+	}
+	return b
+}
+
+// DocumentWriteDepth is the levels of a document that is written. 0, the
+// default, is the number of the readers.
+func (b *Builder) DocumentWriteDepth(maxDepth uint) *Builder {
+	if h := b.live(); h != nil {
+		if C.cf_builder_document_write_depth(h, C.size_t(maxDepth)) == 0 {
+			b.err = pastDepth(maxDepth)
+		}
+	}
+	return b
+}
+
+// MissingIsError makes it an error of Create that an optional source - by its
+// name or its path - is not there, or that no source gives a key. "" is every
+// optional source and every key left with no value.
+func (b *Builder) MissingIsError(what string) *Builder {
+	if h := b.live(); h != nil {
+		var w *C.char
+		if what != "" {
+			w = C.CString(what) // copied by the library
+			defer C.free(unsafe.Pointer(w))
+		}
+		if C.cf_builder_missing(h, w, C.CF_LOG_ERROR) == 0 {
+			b.err = &Error{Code: -1, Name: "memory", Message: "no room for the level"}
+		}
+	}
+	return b
+}
+
+func pastDepth(n uint) error {
+	return &Error{Code: -1, Name: "argument",
+		Message: fmt.Sprintf("a depth of %d is past the most the library takes", n)}
+}
+
 // Close discards a Builder without resolving it. Calling it more than once
 // or after Create is harmless. Do not copy a Builder or share it between threads.
 func (b *Builder) Close() {
@@ -706,6 +753,27 @@ func (c *Config) Explain(key string) (string, error) {
 		buf := (*C.char)(C.malloc(n + 1))
 		defer C.free(unsafe.Pointer(buf))
 		m := C.cf_explain(h, k, buf, n+1)
+		if m > n {
+			m = n
+		}
+		s = C.GoStringN(buf, C.int(m))
+		return C.CF_OK
+	})
+	return s, err
+}
+
+// ExplainRevealed is Explain with every secret shown: who reads the text is
+// the caller's to answer for.
+func (c *Config) ExplainRevealed(key string) (string, error) {
+	var s string
+	err := c.read(key, func(h *C.cf_config, k *C.char) C.cf_code {
+		n := C.cf_explain_revealed(h, k, nil, 0)
+		if n == 0 {
+			return C.CF_OK
+		}
+		buf := (*C.char)(C.malloc(n + 1))
+		defer C.free(unsafe.Pointer(buf))
+		m := C.cf_explain_revealed(h, k, buf, n+1)
 		if m > n {
 			m = n
 		}

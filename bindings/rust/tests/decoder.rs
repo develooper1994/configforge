@@ -38,3 +38,18 @@ fn refused() {
     let e = build("${vault::TOP}", |t| panic!("{t}")).unwrap_err();
     assert!(!e.to_string().contains("TOP"), "{e}");
 }
+
+#[test]
+fn what_is_not_there() {
+    let make = || Builder::new().define_text("db.password", None, configforge::flag::REQUIRED);
+    let cfg = make().ask(|key| Some(format!("{key}!"))).create().unwrap();
+    assert_eq!(cfg.text("db.password").unwrap(), "db.password!");
+    assert!(make().ask(|_| None).create().is_err());
+    assert!(make().ask(|_| panic!("no")).create().is_err());
+    let e = Builder::new()
+        .define_int("server.port", 8080, 1, 65535, 0)
+        .missing(Some("server.port"), Some(configforge::Level::Error))
+        .create()
+        .unwrap_err();
+    assert!(e.to_string().contains("server.port"), "{e}");
+}

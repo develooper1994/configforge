@@ -126,7 +126,7 @@ static cf_bool mp_enc_member(mp_enc* e) {
 static cf_bool mp_enc_open(mp_enc* e, const char* name, size_t n, unsigned head) {
     size_t at;
 
-    if (e->depth < -1 || e->depth >= CF_MAX_DEPTH - 1) {
+    if (e->depth < -1 || e->depth >= (e->most - 1)) {
         return CF_FALSE;
     }
     if (!mp_enc_member(e)) {
@@ -228,6 +228,8 @@ cf_bool cfi_msgpack_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     memset(e, 0, sizeof *e);
     e->out   = out;
     e->depth = -1;
+    e->most  = CF_MAX_DEPTH;
+    e->open  = e->own;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = mp_enc_table;
@@ -236,6 +238,18 @@ cf_bool cfi_msgpack_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->end         = mp_enc_end;
     sink->ctx         = e;
     return CF_TRUE;
+}
+
+size_t cfi_msgpack_enc_room(size_t most) {
+    return most * sizeof(mp_open);
+}
+
+void cfi_msgpack_enc_deepen(void* state, void* room, size_t most) {
+    mp_enc* const e = (mp_enc*)state;
+
+    (void)memset(room, 0, cfi_msgpack_enc_room(most));
+    e->open = (mp_open*)room;
+    e->most = (int)most;
 }
 
 #endif /* CF_WITH_MSGPACK && CF_WITH_EMIT */

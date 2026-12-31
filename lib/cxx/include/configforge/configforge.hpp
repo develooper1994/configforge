@@ -728,6 +728,17 @@ class Config {
     std::string explain(const char* key) const {
         return render(key);
     }
+    /* With every secret shown (2.15, D-329): who reads the text is the caller's to
+       answer for. */
+    std::string explain_revealed(const char* key) const {
+        size_t n = cf_explain_revealed(c_, key, 0, 0);
+        if (n == 0) {
+            return std::string();
+        }
+        std::string s(n, '\0');
+        cf_explain_revealed(c_, key, &s[0], n + 1);
+        return s;
+    }
     std::string inspect() const {
         return render(0);
     }
@@ -1530,6 +1541,18 @@ class Builder {
         return *this;
     }
 
+    /* Lower limits for every document this builder reads (cf_builder_document_limits):
+       levels of nesting, the document the first, and bytes of keys and values; 0
+       keeps the usual one. A depth past the build's CF_MAX_DEPTH raises it; false,
+       and nothing changed, past CF_DEPTH_CEILING. (2.15, D-330, D-331) */
+    bool documentLimits(size_t maxDepth, size_t maxBytes = 0) {
+        return b_ && cf_builder_document_limits(b_, maxDepth, maxBytes) != CF_FALSE;
+    }
+    /* The levels of a document that is written; 0 is the number of the readers. */
+    bool documentWriteDepth(size_t maxDepth) {
+        return b_ && cf_builder_document_write_depth(b_, maxDepth) != CF_FALSE;
+    }
+
     Builder& unknown(cf_unknown_policy p) {
         if (b_) {
             cf_builder_unknown(b_, p);
@@ -1552,6 +1575,18 @@ class Builder {
             cf_builder_log(b_, fn, user, min);
         }
         return *this;
+    }
+
+    /* How loud it is that an optional source or a key is not there: a source's name or
+       path, a key, or 0 for everything. CF_MISSING_SILENT, CF_LOG_DEBUG to CF_LOG_WARN
+       to log's function, CF_LOG_ERROR to fail create(). (2.15, D-332) */
+    bool missing(const char* what, int level) {
+        return b_ && cf_builder_missing(b_, what, level) != CF_FALSE;
+    }
+    /* What answers for a required key that no source gives. `user` must outlive
+       create(); an exception must not leave `fn`. */
+    bool ask(cf_ask_fn fn, void* user = 0) {
+        return b_ && cf_builder_ask(b_, fn, user) != CF_FALSE;
     }
 
     /* Consumes the builder either way, so there is one release path
@@ -2334,8 +2369,10 @@ constexpr detail::flags_t command = {CF_COMMAND};
 constexpr detail::flags_t hidden = {CF_HIDDEN};
 /* A document may have a null here, which says nothing: the sources below and the
    default count (2.9, D-304). A std::optional has it of itself. */
-constexpr detail::flags_t    nullable = {CF_NULLABLE};
-constexpr detail::argument_t argument = {0};
+constexpr detail::flags_t nullable = {CF_NULLABLE};
+/* The name says that it is a secret, and it is none (2.15, D-329). */
+constexpr detail::flags_t    not_secret = {CF_NOT_SECRET};
+constexpr detail::argument_t argument   = {0};
 
 constexpr detail::flags_t flags(unsigned bits) {
     return detail::flags_t{bits};

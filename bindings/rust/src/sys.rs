@@ -47,6 +47,7 @@ pub const CF_COUNTED: u32 = 1 << 7;
 pub const CF_COMMAND: u32 = 1 << 8;
 pub const CF_HIDDEN: u32 = 1 << 9;
 pub const CF_NULLABLE: u32 = 1 << 10;
+pub const CF_NOT_SECRET: u32 = 1 << 11;
 
 pub const CF_OK: c_int = 0;
 pub const CF_E_CONVERT: c_int = 3;
@@ -296,6 +297,12 @@ pub type cf_decode_fn = extern "C" fn(
     why: *mut c_char,
     whycap: usize,
 ) -> cf_bool;
+pub type cf_ask_fn = extern "C" fn(
+    user: *mut std::ffi::c_void,
+    key: *const c_char,
+    buf: *mut c_char,
+    cap: usize,
+) -> cf_bool;
 pub type cf_log_fn = extern "C" fn(user: *mut std::ffi::c_void, e: *const cf_log_event);
 
 #[repr(C)]
@@ -543,6 +550,12 @@ extern "C" {
     ) -> cf_bool;
     pub fn cf_builder_open(b: *mut cf_builder, prefix: *const c_char) -> cf_bool;
     pub fn cf_builder_unknown(b: *mut cf_builder, policy: c_int);
+    pub fn cf_builder_document_limits(
+        b: *mut cf_builder,
+        max_depth: usize,
+        max_decode_bytes: usize,
+    ) -> cf_bool;
+    pub fn cf_builder_document_write_depth(b: *mut cf_builder, max_depth: usize) -> cf_bool;
     pub fn cf_number_options_init(o: *mut cf_number_options);
     pub fn cf_builder_numbers(b: *mut cf_builder, o: *const cf_number_options) -> cf_bool;
     pub fn cf_get_number_text(
@@ -581,6 +594,12 @@ extern "C" {
         cap: usize,
     ) -> usize;
     pub fn cf_explain(
+        c: *const cf_config,
+        key: *const c_char,
+        buf: *mut c_char,
+        cap: usize,
+    ) -> usize;
+    pub fn cf_explain_revealed(
         c: *const cf_config,
         key: *const c_char,
         buf: *mut c_char,
@@ -626,6 +645,12 @@ extern "C" {
         err: *mut cf_error,
     ) -> *mut cf_live;
     pub fn cf_live_open_with(o: *const cf_live_options, err: *mut cf_error) -> *mut cf_live;
+    pub fn cf_builder_missing(b: *mut cf_builder, what: *const c_char, level: c_int) -> cf_bool;
+    pub fn cf_builder_ask(
+        b: *mut cf_builder,
+        f: cf_ask_fn,
+        user: *mut std::ffi::c_void,
+    ) -> cf_bool;
     pub fn cf_builder_log(
         b: *mut cf_builder,
         f: cf_log_fn,

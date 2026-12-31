@@ -101,6 +101,7 @@ set(CF_UNIT_TESTS
     test_reader
     test_predict
     test_log
+    test_missing
     test_edit
     test_lifetime
     test_truncate

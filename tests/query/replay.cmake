@@ -591,6 +591,38 @@ q_refused(
   --source
   "services.yaml,")
 
+# ---- texts --------------------------------------------------------------
+file(
+  WRITE "${IN}/texts.json"
+  "{\"t\":[{\"n\":\"web-prod\",\"u\":\"https://web.example:8080/a\",\"p\":80},"
+  "{\"n\":\" db-test \",\"u\":\"https://dç.example/b\",\"p\":5432}]}")
+set(TXT --source "t=texts.json#t")
+replay(
+  text_all
+  "SELECT upper(n) AS a, lower('ABC') AS b, trim(n) AS c, replace(n, '-', '_') AS d,
+ substr(u, 9) AS e, substr(u, 9, 2) AS f, length(u) AS g, n || ':' || p AS h
+ FROM t ORDER BY length(trim(n)) DESC, p"
+  ${TXT})
+rows(
+  text_all
+  "\"a\": \"WEB-PROD\", \"b\": \"abc\", \"c\": \"web-prod\", \"d\": \"web_prod\", \"e\": \"web.example:8080/a\", \"f\": \"we\", \"g\": 26, \"h\": \"web-prod:80\""
+  "\"a\": \" DB-TEST \", \"b\": \"abc\", \"c\": \"db-test\", \"d\": \" db_test \", \"e\": \"dç.example/b\", \"f\": \"dç\", \"g\": 20, \"h\": \" db-test :5432\""
+)
+# In a condition, a join of tables, a pattern, HAVING and an aggregate.
+replay(
+  text_where
+  "SELECT max(upper(a.n)) AS m, upper(min(a.n)) AS l FROM t a
+ JOIN t b ON trim(a.n) = trim(b.n) AND a.n LIKE '%' || 'prod'
+ WHERE lower(a.n) IN ('x', 'web' || '-prod') AND length(a.n) BETWEEN 1 AND length(a.u)
+ GROUP BY a.p HAVING length(max(a.n)) = 8"
+  ${TXT})
+rows(text_where "\"m\": \"WEB-PROD\", \"l\": \"WEB-PROD\"")
+# A column may still have a function's name.
+file(WRITE "${IN}/named.json" "{\"t\":[{\"length\":\"x\",\"replace\":1}]}")
+replay(text_named "SELECT length, replace, length(length) AS n FROM t" --source
+       "t=named.json#t")
+rows(text_named "\"length\": \"x\", \"replace\": 1, \"n\": 1")
+
 # ---- what the subset does not have --------------------------------------
 set(OUTSIDE "outside the portable subset")
 refused(window "window function.*${OUTSIDE}" "SELECT count(*) OVER () FROM s"
@@ -605,13 +637,16 @@ if(NOT "${q_err}" MATCHES
 endif()
 refused(pointer "no such column 'nme' at line 2, column 3\n    nme\n    \\^"
         "SELECT\n  nme\nFROM s" ${SVC})
+# A file with Windows' line ends: the line is shown without its "\r".
+refused(pointer_crlf "no such column 'nme' at line 2, column 3\n    nme\n    \\^"
+        "SELECT\r\n  nme\r\nFROM s" ${SVC})
 foreach(
   f
   coalesce
-  lower
-  upper
+  printf
+  ltrim
   abs
-  length)
+  hex)
   refused(scalar_${f} "function '${f}' is not allowed.*${OUTSIDE}"
           "SELECT ${f}(name) FROM s" ${SVC})
 endforeach()
@@ -619,7 +654,31 @@ refused(distinct "${OUTSIDE}" "SELECT DISTINCT name FROM s" ${SVC})
 refused(all_word "${OUTSIDE}" "SELECT ALL name FROM s" ${SVC})
 refused(arithmetic "${OUTSIDE}" "SELECT port + 1 FROM s" ${SVC})
 refused(minus "${OUTSIDE}" "SELECT port - 1 FROM s" ${SVC})
-refused(concat "${OUTSIDE}" "SELECT name || 'x' FROM s" ${SVC})
+refused(join_nothing "a value is expected" "SELECT name || FROM s" ${SVC})
+refused(join_condition "a value is expected here, not a condition"
+        "SELECT name || (port = 1) FROM s" ${SVC})
+refused(join_sum "arithmetic is ${OUTSIDE}" "SELECT name || port + 1 FROM s"
+        ${SVC})
+refused(text_none "it is written upper.text." "SELECT upper() FROM s" ${SVC})
+refused(text_two "it is written trim.text." "SELECT trim(name, 'a') FROM s"
+        ${SVC})
+refused(text_replace "it is written replace.text, old, new."
+        "SELECT replace(name, 'a') FROM s" ${SVC})
+refused(text_substr "it is written substr.text, start.*count"
+        "SELECT substr(name, 1, 2, 3) FROM s" ${SVC})
+refused(text_star "${OUTSIDE}" "SELECT length(*) FROM s" ${SVC})
+refused(text_column "no such column 'nme'" "SELECT upper(nme) FROM s" ${SVC})
+refused(text_group "GROUP BY" "SELECT upper(name), count(*) FROM s" ${SVC})
+refused(text_aggregate "aggregate" "SELECT 1 FROM s WHERE upper(max(name)) = 'A'"
+        ${SVC})
+# Every replace() makes the text 50 times as long: the statement stops at
+# SQLite's heap of 64 MiB and not at the machine's memory.
+string(REPEAT "a" 50 FIFTY)
+set(GROWN "name")
+foreach(i RANGE 1 12)
+  set(GROWN "replace(${GROWN}, 'a', '${FIFTY}')")
+endforeach()
+refused(text_grown "out of memory|too big" "SELECT length(${GROWN}) FROM s" ${SVC})
 refused(double_equal "${OUTSIDE}" "SELECT name FROM s WHERE port == 443" ${SVC})
 refused(from_select "${OUTSIDE}" "SELECT name FROM (SELECT name FROM s) t"
         ${SVC})
@@ -892,6 +951,9 @@ refused(
   "SELECT path FROM source('services.yaml')"
   --max-input-bytes
   ${UNDER})
+# The help, asked for.
+q_run(help 0 --help)
+expect(help "${q_out}" "^ConfigForge query")
 # A table's input is the bytes of the values copied from it.
 q_run(
   table_at

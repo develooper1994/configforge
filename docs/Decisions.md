@@ -346,6 +346,12 @@ gets reopened every six months.
 | [D-324](decisions/D-324.md) | A script of SQL for DuckDB | adds to D-315, D-316 | Built |
 | [D-325](decisions/D-325.md) | `UPDATE` changes a table of SQLite or PostgreSQL | adds to D-320, amends D-246 | Built |
 | [D-326](decisions/D-326.md) | One reader of dates and times, whose value is a text | adds to D-62, amends D-141, D-142, D-143, D-288 | Built |
+| [D-327](decisions/D-327.md) | `query` works on texts: `upper`, `lower`, `trim`, `length`, `replace`, `substr`, `\|\|` | amends D-246 | Built |
+| [D-328](decisions/D-328.md) | `UPDATE` sets texts made of the row | amends D-320, D-325 | Built |
+| [D-329](decisions/D-329.md) | A value named like a secret is shown only when the program says so | extends D-84 | Built |
+| [D-330](decisions/D-330.md) | A document's depth is held at run time, for reading and for writing, and from every language | extends D-245 | Built |
+| [D-331](decisions/D-331.md) | A document's depth can be raised while the program runs, up to 1024 | replaces part of D-330 | Built |
+| [D-332](decisions/D-332.md) | What is not there has a level, and the program may answer for it | — | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
