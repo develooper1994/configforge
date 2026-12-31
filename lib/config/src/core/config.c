@@ -66,7 +66,7 @@ typedef struct config_choice {
 /* One call of cf_builder_missing. */
 typedef struct missing_rule {
     const char*                what; /* a source's name or path, or a key; NULL: all */
-    cf_log_level               level;
+    int                        level;
     const struct missing_rule* next;
 } missing_rule;
 
@@ -222,6 +222,8 @@ struct cf_config {
     const char** watch_paths;
     cf_stamp*    watch_stamps;
     size_t       watch_count;
+    /* The source load outcomes, kept only for builds with a missing policy. */
+    unsigned char* source_absent;
 
     /* Which sources cf_write may write, by slot: granted by the program
        and able to be written, both checked when this was created. */
@@ -2637,7 +2639,7 @@ static void config_log(const cf_config* c, const cfi_errors* errors, cf_log_leve
  * What is not there (D-332)
  * ------------------------------------------------------------------ */
 
-cf_bool cf_builder_missing(cf_builder* b, const char* what, cf_log_level level) {
+cf_bool cf_builder_missing(cf_builder* b, const char* what, int level) {
     missing_rule* r;
 
     if ((b == NULL) ||
@@ -2663,10 +2665,10 @@ cf_bool cf_builder_missing(cf_builder* b, const char* what, cf_log_level level) 
 }
 
 /* The level said for a name or its other name, else for everything. */
-static cf_log_level missing_level(const missing_rule* rules, const char* name,
-                                  const char* path, cf_bool* named) {
+static int missing_level(const missing_rule* rules, const char* name, const char* path,
+                         cf_bool* named) {
     const missing_rule* r;
-    cf_log_level        wide = CF_MISSING_SILENT;
+    int                 wide = CF_MISSING_SILENT;
     cf_bool             some = CF_FALSE;
 
     *named = CF_FALSE;
@@ -2690,23 +2692,21 @@ static cf_log_level missing_level(const missing_rule* rules, const char* name,
 /* What a source or a key says of itself: kept as an error while the build may
    still fail, told as an event once it cannot. */
 static cf_bool missing_say(const cf_config* c, const cf_builder* b, cf_bool failing,
-                           cf_log_level level, cf_code code, const char* key,
-                           const char* source, const char* message, cf_error* e) {
+                           int level, cf_code code, const char* key, const char* source,
+                           const char* message, cf_error* e) {
     cf_bool ok = CF_TRUE;
 
-    if (level == CF_MISSING_SILENT) {
-        /* nothing */
-    } else if (level == CF_LOG_ERROR) {
+    if (level == CF_LOG_ERROR) {
         if (failing != CF_FALSE) {
             (void)cf_error_set(e, code, key, source, "%s", message);
             ok = cfi_errors_keep(b->errors, e);
         }
-    } else if (failing == CF_FALSE) {
-        config_log(c, b->errors, level,
+    } else if ((level != CF_MISSING_SILENT) && (failing == CF_FALSE)) {
+        config_log(c, b->errors, (cf_log_level)level,
                    (key != NULL) ? "missing-value" : "missing-source", code, key,
                    source, message);
     } else {
-        /* told later */
+        /* silent, or told later */
     }
     return ok;
 }
@@ -2785,13 +2785,11 @@ static cf_bool config_missed(const cf_config* c, const cf_builder* b, cf_bool fa
         return CF_FALSE;
     }
     for (i = 0; i < c->sv.count; ++i) {
-        const char*        path  = cf_source_path(&c->sources[i]);
-        const char*        name  = c->sources[i].name;
-        const cf_log_level level = missing_level(b->missing, name, path, &named);
-        cf_stamp           st;
-
+        const char* path  = cf_source_path(&c->sources[i]);
+        const char* name  = c->sources[i].name;
+        const int   level = missing_level(b->missing, name, path, &named);
         if ((path == NULL) || (level == CF_MISSING_SILENT) ||
-            cf_platform_stamp(path, &st)) {
+            (c->source_absent[i] == 0u)) {
             continue;
         }
         (void)cf_fmt(msg, sizeof msg, "'%s' is not there", path);
@@ -2802,8 +2800,8 @@ static cf_bool config_missed(const cf_config* c, const cf_builder* b, cf_bool fa
     }
     cfi_command_scope(&c->defs, &c->keys, scope, sizeof scope);
     for (i = 0; i < c->defs.count; ++i) {
-        const cf_def*      d     = &c->defs.defs[i];
-        const cf_log_level level = missing_level(b->missing, d->key, NULL, &named);
+        const cf_def* d     = &c->defs.defs[i];
+        const int     level = missing_level(b->missing, d->key, NULL, &named);
 
         if ((level == CF_MISSING_SILENT) || ((d->flags & CF_REQUIRED) != 0u) ||
             (d->has_default && !named) || !missing_value(c, d, scope)) {
@@ -2860,7 +2858,7 @@ cf_bool cf_builder_ask(cf_builder* b, cf_ask_fn fn, void* user) {
 /* Each required key that is still missing, asked of the program; the key space is
    resolved again when one was answered. */
 static cf_bool config_ask(cf_config* c, const cf_builder* b) {
-    char   text[CF_ASK_MAX];
+    char*  text = NULL;
     char   scope[CF_KEY_MAX];
     size_t i;
     size_t from     = 0;
@@ -2889,21 +2887,28 @@ static cf_bool config_ask(cf_config* c, const cf_builder* b) {
         if (!missing_value(c, d, scope)) {
             continue;
         }
-        (void)memset(text, 0, sizeof text);
-        if (!b->ask(b->ask_user, d->key, text, sizeof text)) {
-            continue;
+        /* Only a key that is actually asked for needs this buffer. The
+           callback may write a secret even when it declines the answer. */
+        if (text == NULL) {
+            text = (char*)cf_arena_calloc(c->arena, CF_ASK_MAX);
+            if (text == NULL) {
+                return CF_FALSE;
+            }
         }
-        text[(sizeof text) - 1u] = '\0';
-        c->keys.resolved         = CF_FALSE;
-        ok = cf_ks_add_text(&c->keys, d->key, strlen(d->key), CF_RANK_DEFAULT - 1, text,
-                            strlen(text), NULL);
-        for (k = 0; k < sizeof text; ++k) {
-            ((volatile char*)text)[k] = '\0'; /* it may be a secret */
+        ok = CF_TRUE;
+        if (b->ask(b->ask_user, d->key, text, CF_ASK_MAX)) {
+            text[CF_ASK_MAX - 1u] = '\0';
+            c->keys.resolved      = CF_FALSE;
+            ok = cf_ks_add_text(&c->keys, d->key, strlen(d->key), CF_RANK_DEFAULT - 1,
+                                text, strlen(text), NULL);
+            ++answered;
+        }
+        for (k = 0; k < CF_ASK_MAX; ++k) {
+            ((volatile char*)text)[k] = '\0';
         }
         if (!ok) {
             return CF_FALSE;
         }
-        ++answered;
     }
     c->keys.loading  = 0;
     c->keys.resolved = (answered == 0u) ? CF_TRUE : CF_FALSE;
@@ -3380,9 +3385,12 @@ static cf_bool config_load(cf_config* c, cfi_errors* errors, size_t i, cf_error*
     /* What each candidate records as its source: the rank may be
        another source's too. */
     c->keys.loading = (int)i + 1;
-    loaded          = cf_source_load(&c->sources[i], &c->keys);
+    loaded          = cfi_source_load_outcome(&c->sources[i], &c->keys);
     c->keys.loading = 0;
     if (loaded != CF_FALSE) {
+        if ((loaded == CFI_SOURCE_ABSENT) && (c->source_absent != NULL)) {
+            c->source_absent[i] = 1u;
+        }
         return CF_TRUE;
     }
     /* A file source knows a dozen ways to fail and keeps the
@@ -3737,6 +3745,14 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         config_inherit_origins(c, b->inherit);
     }
 
+    if ((b->missed != NULL) && (c->sv.count != 0u)) {
+        c->source_absent = (unsigned char*)cf_arena_calloc(c->arena, c->sv.count);
+        if (c->source_absent == NULL) {
+            (void)cf_error_set(e, CF_E_MEMORY, NULL, NULL,
+                               "no room for the sources' absence records");
+            return create_failed(b, err, e, e);
+        }
+    }
     for (i = 0; i < c->sv.count; ++i) {
         if ((config_choice_of(c, i) == NULL) && !config_load(c, b->errors, i, e)) {
             return create_failed(b, err, e, e);
@@ -5147,20 +5163,20 @@ static size_t explain_with(const cf_config* c, const cf_defset* ds, const char* 
     }
     if ((n == 0u) && (key[0] != '\0')) {
         /* Nothing gives it, and that is the answer. */
-        const cf_def* like  = NULL;
-        size_t        apart = 0;
+        const cf_def* nearest  = NULL;
+        size_t        distance = 0;
 
         n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, 0u, "%s: ", key);
         if (cf_defset_find(&c->defs, key, strlen(key)) != NULL) {
             return cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n,
                                  "defined, and no source gives it a value\n");
         }
-        n    = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n,
-                             "not defined and not given");
-        like = cf_defset_nearest(&c->defs, key, strlen(key), &apart);
-        if (like != NULL) {
+        n       = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n,
+                                "not defined and not given");
+        nearest = cf_defset_nearest(&c->defs, key, strlen(key), &distance);
+        if (nearest != NULL) {
             n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n, " (did you mean '%s'?)",
-                              like->key);
+                              nearest->key);
         }
         n = cf_fmt_append(buf, (buf != NULL) ? cap : 0u, n, "\n");
     }

@@ -405,6 +405,11 @@ void         cfi_include_done(cfi_include* inc, cf_bool ok, cf_error* err);
    read is never excused. */
 cf_bool cfi_source_excused(unsigned flags, const char* path, cf_error* err);
 
+/* A built-in path source skipped an optional input. The public load call
+   maps this outcome to CF_TRUE. The builder keeps the outcome for D-332. */
+#define CFI_SOURCE_ABSENT 2
+cf_bool cfi_source_load_outcome(const cf_source* s, cf_keyspace* ks);
+
 /* Internal: cf_source_read_blob with the extensions of `io` (NULL: none). The
    key space's arena holds what the include's own state needs and the list
    of files it leaves in `io`. */

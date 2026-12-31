@@ -896,6 +896,8 @@ CF_API void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode);
    Guarantee: nothrow. */
 CF_API void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level min);
 
+#define CF_MISSING_SILENT 0
+
 /* How loud it is that `what` is not there (2.15, D-332): an optional source, by its
    name or its path, or a defined key that no source gives. CF_MISSING_SILENT says
    nothing; CF_LOG_DEBUG to CF_LOG_WARN tell cf_builder_log's function, as
@@ -909,9 +911,8 @@ CF_API void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level
    document - is never told. Asked at each build: a reload tells again. A derived
    configuration tells nothing. False for a NULL builder, another level, no room.
    Guarantee: strong. */
-#define CF_MISSING_SILENT ((cf_log_level)0)
 CF_NODISCARD CF_API cf_bool cf_builder_missing(cf_builder* b, const char* what,
-                                               cf_log_level level);
+                                               int level);
 
 /* The program's answer for a key that is CF_REQUIRED and that no source gives: write
    the value as text and its NUL into `buf`, and return CF_TRUE; CF_FALSE leaves it

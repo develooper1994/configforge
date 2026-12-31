@@ -209,8 +209,8 @@ static void test_app_limits(void) {
 }
 #endif
 
-#if CF_WITH_JSON && CF_WITH_EMIT
 #define DEEP_LEVELS 100u
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_DEPTH_CEILING >= DEEP_LEVELS
 #define DEEP_OUT 65536u
 
 /* "a" nested `levels` deep around b: its JSON text and its key. */
@@ -256,9 +256,6 @@ static void test_deep_config(void) {
     cf_config*  c;
     size_t      i;
 
-    if ((size_t)CF_DEPTH_CEILING < (size_t)DEEP_LEVELS) {
-        return;
-    }
     deep_names(doc, key, DEEP_LEVELS);
     (void)remove(path);
     b = cf_build(NULL);
@@ -329,7 +326,7 @@ int main(void) {
     test_every_format();
 #if CF_WITH_JSON
     test_app_limits();
-#if CF_WITH_EMIT
+#if CF_WITH_EMIT && CF_DEPTH_CEILING >= DEEP_LEVELS
     test_deep_config();
 #endif
 #endif

@@ -89,9 +89,10 @@ static void test_explain_held(void) {
         }
     }
     check(cap == whole + 1, "cut anywhere, it is the beginning of the whole");
-    check(cf_explain(c, "a.c", ex, sizeof ex) == strlen(ex) &&
-              strncmp(ex, "a.c: not defined and not given", 30) == 0,
-          "a name that holds nothing says so (D-332)");
+    whole = cf_explain(c, "a.c", ex, sizeof ex);
+    check(whole == strlen(ex) && whole == cf_explain(c, "a.c", NULL, 0),
+          "the length of the missing key's explanation");
+    has(ex, "a.c: not defined and not given", "a key without a value is explained");
     check(cf_explain(c, "", ex, sizeof ex) == 0 && ex[0] == '\0',
           "and no name explains nothing");
     cf_config_free(c);

@@ -850,7 +850,10 @@ static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
     }
 #endif
     if (!file_bytes(st, &raw, bytes)) {
-        return (st->err.code == CF_OK) ? CF_TRUE : CF_FALSE;
+        if (st->err.code != CF_OK) {
+            return CF_FALSE;
+        }
+        return (st->envvar == NULL && !st->document) ? CFI_SOURCE_ABSENT : CF_TRUE;
     }
     if ((writable || (st->envvar != NULL)) && (packing != CFI_UNPACK_LEAVE)) {
         packing = CF_COMPRESSED_NONE; /* not written back, and never a variable's */
@@ -890,6 +893,7 @@ static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writabl
     file_state* st = (file_state*)s->ext;
     cf_arena*   ar = cf_ks_arena(ks);
     cf_arena*   bytes;
+    cf_bool     outcome;
 
     st->failed        = CF_TRUE; /* until it is read */
     st->stamp.present = CF_FALSE;
@@ -910,11 +914,10 @@ static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writabl
         return cf_error_set(&st->err, CF_E_MEMORY, NULL, st->path,
                             "no room to read '%s'", st->path);
     }
-    if (file_load_in(st, s, ks, writable, bytes) != CF_FALSE) {
-        st->failed = CF_FALSE;
-    }
+    outcome    = file_load_in(st, s, ks, writable, bytes);
+    st->failed = (outcome == CF_FALSE) ? CF_TRUE : CF_FALSE;
     cf_blob_arena_done(bytes, ar);
-    return st->failed ? CF_FALSE : CF_TRUE;
+    return outcome;
 }
 
 static cf_bool file_load(const cf_source* s, cf_keyspace* ks) {

@@ -46,7 +46,7 @@ static cf_bool dotenv_read(dotenv_state* st, const cf_source* s, cf_keyspace* ks
     }
     if (!cf_blob_file(&blob, bytes, st->path, &st->err)) {
         if (cfi_source_excused(st->flags, st->path, &st->err)) {
-            return CF_TRUE;
+            return CFI_SOURCE_ABSENT;
         }
         st->failed = CF_TRUE;
         return CF_FALSE;
