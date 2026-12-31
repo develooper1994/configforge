@@ -5905,39 +5905,39 @@
 - td_mark 70-72
 - enum td_kind 78-87
 - struct td_token 89-95
-- td_quoted 98-123
-- td_line_break 125-127
-- td_ends 130-160
-- td_next 162-201
-- td_between 204-228
-- td_marks 232-287
-- td_marked 290-306
-- struct ty_col 313-316
-- struct ty_scan 318-330
-- struct ty_line 333-339
-- ty_look 341-365
-- ty_border 368-376
-- ty_column 380-404
-- ty_plain_end 407-419
-- ty_rest 422-427
-- ty_props 430-440
-- ty_closed 443-478
-- ty_key 481-501
-- ty_moved 504-511
-- ty_block 514-532
-- ty_plain 535-572
-- ty_value 576-618
-- ty_begin 621-626
-- ty_comment 630-655
-- ty_node 658-742
-- ty_lines 744-777
-- td_yaml 779-790
-- td_space 796-798
-- td_bytes 801-821
-- td_run 824-836
-- td_tidy 839-886
-- td_usage 888-893
-- codec_tidy 895-960
+- td_quoted 98-121
+- td_line_break 123-125
+- td_ends 128-158
+- td_next 160-199
+- td_between 202-226
+- td_marks 230-285
+- td_marked 288-304
+- struct ty_col 311-314
+- struct ty_scan 316-328
+- struct ty_line 331-337
+- ty_look 339-363
+- ty_border 366-374
+- ty_column 378-402
+- ty_plain_end 405-417
+- ty_rest 420-425
+- ty_props 428-438
+- ty_closed 441-476
+- ty_key 479-499
+- ty_moved 502-509
+- ty_block 512-530
+- ty_plain 533-570
+- ty_value 574-616
+- ty_begin 619-624
+- ty_comment 628-653
+- ty_node 656-740
+- ty_lines 742-775
+- td_yaml 777-788
+- td_space 794-796
+- td_bytes 799-819
+- td_run 822-834
+- td_tidy 837-884
+- td_usage 886-891
+- codec_tidy 893-958
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42
@@ -6837,17 +6837,17 @@
 - ec_in_order 404-415
 - ec_ask 417-480
 - ec_lines 487-497
-- ec_enum 500-514
-- ec_header 516-558
-- ec_helpers 561-598
-- ec_state 600-620
-- ec_steps 622-648
-- ec_values 650-700
-- ec_events 702-749
-- ec_ends 751-774
-- ec_function 776-814
-- ec_file 816-837
-- q_emit_c 839-869
+- ec_enum 500-518
+- ec_header 520-562
+- ec_helpers 565-602
+- ec_state 604-624
+- ec_steps 626-652
+- ec_values 654-704
+- ec_events 706-753
+- ec_ends 755-778
+- ec_function 780-818
+- ec_file 820-841
+- q_emit_c 843-873
 `tools/query/lite.c`
 - struct lite_state 14-33
 - plain_type 37-47
