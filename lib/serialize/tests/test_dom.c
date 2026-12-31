@@ -1364,15 +1364,22 @@ static const char* as_json(const cf_dom* d, char* to, size_t room) {
 
 static void deep_one(const cf_codec* c, size_t asked, cf_bool arrays, char* text,
                      char* out, char* a, char* b) {
-    /* XML's leaf is an element too, as for the build's number: one level fewer. */
-    const size_t levels = asked - ((strcmp(c->name, "xml") == 0) ? 1u : 0u);
-    static char  note[96];
-    cf_error     err = CF_ERROR_INIT;
-    cf_blob      in;
-    cf_sink      to;
-    cf_dom*      d;
-    cf_dom*      back = NULL;
-    size_t       n    = deep_json(text, levels, arrays);
+    /* XML's leaf is an element too. The build's number counts it, and so does the
+       ceiling, where there is no level more to give; between them only the tables are.
+     */
+    const size_t levels =
+        asked -
+        (((strcmp(c->name, "xml") == 0) &&
+          ((asked <= (size_t)CF_MAX_DEPTH) || (asked >= (size_t)CF_DEPTH_CEILING)))
+             ? 1u
+             : 0u);
+    static char note[96];
+    cf_error    err = CF_ERROR_INIT;
+    cf_blob     in;
+    cf_sink     to;
+    cf_dom*     d;
+    cf_dom*     back = NULL;
+    size_t      n    = deep_json(text, levels, arrays);
 
     (void)sprintf(note, "%s, %lu levels%s", c->name, (unsigned long)levels,
                   (arrays != CF_FALSE) ? " of arrays" : "");

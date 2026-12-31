@@ -353,7 +353,7 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     }
     if (d->has_range && (d->type == CF_TYPE_INT) &&
         ((v->u.i < d->imin) || (v->u.i > d->imax))) {
-        if ((d->flags & CF_SENSITIVE) != 0u) {
+        if (cfi_named_secret(d, d->key, strlen(d->key), d->type) != CF_FALSE) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "default is outside its own range");
         }
@@ -369,7 +369,7 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     }
 #endif
     if ((d->step > 1) && ((v->u.i % d->step) != 0)) {
-        if ((d->flags & CF_SENSITIVE) != 0u) {
+        if (cfi_named_secret(d, d->key, strlen(d->key), d->type) != CF_FALSE) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "'%s': the default is not a multiple of its step",
                                 d->key);

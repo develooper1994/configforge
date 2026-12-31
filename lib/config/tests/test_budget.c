@@ -5,6 +5,7 @@
  * refused by a limit that names itself.
  */
 
+#include <configforge/cf_platform.h>
 #include <configforge/configforge.h>
 
 #include <stdio.h>
@@ -292,6 +293,10 @@ static void test_deep_config(void) {
             printf("  %s: %s\n", formats[i], err.message);
             cf_error_clear(&err);
         }
+    }
+    if (cf_platform_write_steps() == 0) {
+        cf_config_free(c); /* a platform with no files (none) saves nothing */
+        return;
     }
     {
         cf_write_item item;
