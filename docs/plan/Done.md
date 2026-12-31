@@ -462,3 +462,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-16 | Texts in `UPDATE` | 21d6456a | Q-data.md |
 | Q-18-m | `codec repair`: a broken document mended | 14f37935 | Q-data.md |
 | Q-14-m | A query as C code: `--emit-c` | 3a2b6423 | Q-data.md |
+| Q-17-m | `configforge jq`: a jq program over any format | @@ | Q-data.md |

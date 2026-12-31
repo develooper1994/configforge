@@ -38,6 +38,10 @@ elseif(SCENARIO STREQUAL "time-limit")
   set(filter "def spin: spin; spin")
   set(want 2)
   set(pattern "time limit")
+elseif(SCENARIO STREQUAL "deep")
+  set(filter "reduce range(300000) as $i (null; [.])")
+  set(want 2)
+  set(pattern "nested too deeply|limit")
 elseif(SCENARIO STREQUAL "slow-reader")
   # The time limit is the filter's: a pager left open cuts nothing off.
   execute_process(

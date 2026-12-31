@@ -13,6 +13,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - `configforge query` prints a real with the digits that make it: it printed 15, so 9007199254740992.0 came out as 9007199254740990.0
+- `configforge jq` says so and exits 2 when a filter nests a value too deeply for libjq, which crashed it
 
 ## 2.15.0 — 2026-12-31
 
