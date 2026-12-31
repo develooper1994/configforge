@@ -716,7 +716,7 @@ class Builder:
         b = self._live()
         if not (n.lib.cf_builder_document_limits(b, max_depth, max_bytes)
                 and n.lib.cf_builder_document_write_depth(b, max_write_depth)):
-            raise ValueError("a depth past the library's CF_MAX_DEPTH: "
+            raise ValueError("a depth past the most the library takes: "
                              f"{max(max_depth, max_write_depth)}")
         return self
 
@@ -763,6 +763,48 @@ class Builder:
         fn = log_sink(logger)
         self._keep.items.append(fn)  # the C side keeps the pointer
         n.lib.cf_builder_log(self._live(), fn, None, level)
+        return self
+
+    def missing(self, what: str | None = None, level: int = logging.WARNING) -> Builder:
+        """How loud it is that ``what`` is not there (2.15): an optional source, by
+        its name or path, a key that no source gives, or with None every optional
+        source and every key left with no value. ``logging.DEBUG`` to
+        ``logging.WARNING`` go to :meth:`log`'s logger, ``logging.ERROR`` fails
+        :meth:`create`, and ``logging.NOTSET`` says nothing. What must be there stays
+        an error at every level."""
+        n.needs("missing", "cf_builder_missing")
+        if not n.lib.cf_builder_missing(self._live(), self._keep.s(what), level):
+            raise ValueError(f"not a level of logging the library knows: {level}")
+        return self
+
+    def ask(self, answer: Callable[[str], str | None]) -> Builder:
+        """``answer(key)`` is asked for each required key that no source gives (2.15),
+        ``getpass.getpass`` for one: its text is read and checked like any other's.
+        None leaves the key missing. What it raises goes on from :meth:`create`."""
+        n.needs("ask", "cf_builder_ask")
+        raised = self._keep.raised
+
+        def call(_user: Any, key: bytes, buf: Any, cap: int) -> int:
+            if raised:
+                return 0
+            try:
+                made = answer(key.decode("utf-8"))
+                if made is None:
+                    return 0
+                data = made.encode("utf-8")
+                if len(data) >= cap or b"\0" in data:
+                    raise ValueError(f"the answer for '{n.decode(key)}' is not a text "
+                                     f"of fewer than {cap} bytes")
+                ctypes.memmove(buf, data + b"\0", len(data) + 1)
+            except BaseException as exc:  # noqa: BLE001 - never across the C frame
+                raised.append(exc)
+                return 0
+            return 1
+
+        fn = n.ASK_FN(call)
+        self._keep.items.append(fn)  # the C side keeps the pointer
+        if not n.lib.cf_builder_ask(self._live(), fn, None):
+            raise ValueError("the builder has one to ask, or no room for a source")
         return self
 
     def create(self) -> Config:

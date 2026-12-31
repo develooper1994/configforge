@@ -16,6 +16,7 @@
  */
 
 #include "codecs_internal.h"
+#include "doc_sink_internal.h"
 #include "digits_internal.h"
 #include "treescan_internal.h"
 #include "window_internal.h"
@@ -68,7 +69,9 @@ typedef struct px_scan {
     cfi_gather text;
     cfi_gather key;
     int        depth;
-    cf_bool    array[CF_MAX_DEPTH];
+    int        most;  /* the levels it allows, the document the first */
+    cf_bool*   array; /* own, or the sink's when more are asked for */
+    cf_bool    own[CF_MAX_DEPTH];
 } px_scan;
 
 /* "<what> <<name>>", or without the name where it is none of a property list's: it
@@ -733,10 +736,10 @@ static cf_bool px_open(px_scan* s, const cfi_spot* w, const px_tag* t, const cha
     const cf_bool      array = (t->name == PX_ARRAY) ? CF_TRUE : CF_FALSE;
     cf_bool            opened;
 
-    if ((s->depth + 1) >= CF_MAX_DEPTH) {
+    if ((s->depth + 1) >= s->most) {
         return cf_text_fail_at(s->c.err, CF_E_SOURCE, s->c.file, w->line, w->col,
                                (size_t)(w->at - s->c.base), CF_REASON_DEPTH,
-                               "nests deeper than %d levels", (int)CF_MAX_DEPTH);
+                               "nests deeper than %d levels", s->most);
     }
     opened = (array != CF_FALSE) ? out->begin_array(out->ctx, name, nlen)
                                  : out->begin_table(out->ctx, name, nlen);
@@ -926,6 +929,13 @@ static cf_bool px_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     (void)memset(&s, 0, sizeof s);
     cfi_cur_open(&s.c, in, out, "<plist>", err);
     s.depth = -1;
+    s.most  = (int)cfi_doc_sink_depth(out);
+    s.array = (cf_bool*)cfi_doc_sink_room(out, s.own, (size_t)CF_MAX_DEPTH,
+                                          (size_t)s.most, sizeof *s.array);
+    if (s.array == NULL) {
+        return cfi_cur_fail(&s.c, CF_REASON_STORAGE,
+                            "no work storage for the levels asked for");
+    }
     return px_document(&s);
 }
 

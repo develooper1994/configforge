@@ -15,12 +15,13 @@
 static const char cb_cmd[] = "combine";
 
 typedef struct cb_args {
-    int     inputs; /* the first arguments, moved to the front */
-    eo_file out;
-    et_rule rule;
-    em_set  em;
-    cf_bool dry_run;
-    cf_bool overwrite;
+    int           inputs; /* the first arguments, moved to the front */
+    eo_file       out;
+    et_rule       rule;
+    em_set        em;
+    codec_missing missing;
+    cf_bool       dry_run;
+    cf_bool       overwrite;
 } cb_args;
 
 static cf_bool cb_rule(const char* s, et_rule* rule) {
@@ -40,6 +41,7 @@ static cf_bool cb_rule(const char* s, et_rule* rule) {
 static cf_bool cb_parse(int argc, char** argv, cb_args* a, cf_arena* ar) {
     cf_bool     options = CF_TRUE;
     const char* rule    = NULL;
+    const char* missing = NULL;
     int         i;
 
     memset(a, 0, sizeof *a);
@@ -57,6 +59,8 @@ static cf_bool cb_parse(int argc, char** argv, cb_args* a, cf_arena* ar) {
             slot = &a->out.to;
         } else if (strcmp(argv[i], "--on-conflict") == 0) {
             slot = &rule;
+        } else if (strcmp(argv[i], "--missing") == 0) {
+            slot = &missing;
         } else if (strcmp(argv[i], "--dry-run") == 0) {
             a->dry_run = CF_TRUE;
         } else if (strcmp(argv[i], "--overwrite") == 0) {
@@ -77,7 +81,9 @@ static cf_bool cb_parse(int argc, char** argv, cb_args* a, cf_arena* ar) {
     if (a->out.path != NULL && strcmp(a->out.path, "-") == 0) {
         a->out.path = NULL;
     }
-    return a->inputs >= 2 && (rule == NULL || cb_rule(rule, &a->rule));
+    return a->inputs >= 2 &&
+           (missing == NULL || codec_missing_word(missing, &a->missing)) &&
+           (rule == NULL || cb_rule(rule, &a->rule));
 }
 
 /* One input's tree in `t`, beside `with` when there is one before it. */
@@ -129,9 +135,22 @@ static void cb_conflicts(FILE* to, const et_merge* m) {
 static int cb_merge(char** in, int n, cb_args* a, cf_arena* ar) {
     cv_tree  all;
     et_merge m;
-    int      rc = cb_read(in[0], a, ar, NULL, &all);
+    int      rc;
     int      i;
+    int      kept = 0;
 
+    /* What is not there goes first: the others are merged as if named alone. */
+    for (i = 0; i < n; ++i) {
+        if (!codec_left_out(in[i], a->missing)) {
+            in[kept++] = in[i];
+        }
+    }
+    n = kept;
+    if (n == 0) {
+        fputs("combine: none of the files is there\n", stderr);
+        return 2;
+    }
+    rc = cb_read(in[0], a, ar, NULL, &all);
     if (rc != 0) {
         return rc;
     }
@@ -188,8 +207,8 @@ int codec_combine(int argc, char** argv) {
     }
     if (!cb_parse(argc, argv, &a, ar)) {
         fputs("codec: combine <file> <file>... [--out <file>] [--to <format>] "
-              "[--on-conflict error|first|last] [--overwrite] [--dry-run] " EM_USAGE
-              "\n",
+              "[--on-conflict error|first|last] "
+              "[--missing error|warn|ignore] [--overwrite] [--dry-run] " EM_USAGE "\n",
               stderr);
     } else {
         rc = eo_format(&a.out, cb_cmd, NULL);

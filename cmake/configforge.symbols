@@ -38,6 +38,7 @@ cf_builder_abort
 cf_builder_alias
 cf_builder_app_files
 cf_builder_argument
+cf_builder_ask
 cf_builder_bool
 cf_builder_cli
 cf_builder_codec
@@ -67,6 +68,7 @@ cf_builder_key
 cf_builder_limits
 cf_builder_log
 cf_builder_memory
+cf_builder_missing
 cf_builder_numbers
 cf_builder_on_invalid
 cf_builder_open

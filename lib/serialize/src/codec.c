@@ -12,6 +12,17 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"
 #include "codecs_internal.h"
+#include "bson_internal.h"
+#include "cbor_internal.h"
+#include "csv_internal.h"
+#include "ini_internal.h"
+#include "json_internal.h"
+#include "msgpack_internal.h"
+#include "smile_internal.h"
+#include "toml_internal.h"
+#include "ubjson_internal.h"
+#include "xml_internal.h"
+#include "yaml_internal.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 
@@ -317,12 +328,14 @@ cf_bool cfi_codec_decode_raw(const cf_codec* c, const cf_blob* in,
 }
 
 /* ------------------------------------------------------------------ *
- * A limit of depth below the build's (D-330)
+ * A limit of depth a program says (D-330, D-331)
  *
  * The room of the readers and the writers is made for CF_MAX_DEPTH levels.
- * Where fewer are wanted, one sink stands in front of another: the events
- * pass through and the levels are counted, so that no format has to know.
- * A reader is held by it (cf_codec_decode) and a writer (cf_dom_write_within).
+ * Where a number is said, one sink stands in front of another: the events
+ * pass through and the levels are counted, so that no format has to know how
+ * many are allowed. A number past the build's is also passed on, and the
+ * readers that can, take room for it. A reader is held by it (cf_codec_decode)
+ * and a writer (cf_dom_write_within).
  * ------------------------------------------------------------------ */
 
 static cf_bool guard_opens(cfi_depth_guard* g) {
@@ -384,7 +397,7 @@ static cf_bool guard_number(void* ctx, const char* name, size_t n, const cf_valu
 const cf_doc_sink* cfi_depth_guard_sink(cfi_depth_guard* g, const cf_doc_sink* out,
                                         size_t most) {
     g->over = CF_FALSE;
-    if ((out == NULL) || (most == 0u) || (most >= (size_t)CF_MAX_DEPTH)) {
+    if ((out == NULL) || (most == 0u)) {
         return out;
     }
     (void)memset(&g->sink, 0, sizeof g->sink);
@@ -405,10 +418,17 @@ const cf_doc_sink* cfi_depth_guard_sink(cfi_depth_guard* g, const cf_doc_sink* o
     if (g->sink.number != NULL) {
         g->sink.number = guard_number;
     }
+    /* Past the build's number the reader takes room for two more than is asked,
+       so that the count here is what refuses, in the same words as below it. */
     g->sink.max_depth = 0u;
-    g->to             = out;
-    g->most           = most;
-    g->depth          = 0u;
+    if (most > (size_t)CF_MAX_DEPTH) {
+        g->sink.max_depth = (most < ((size_t)CF_DEPTH_CEILING - 2u))
+                                ? (most + 2u)
+                                : (size_t)CF_DEPTH_CEILING;
+    }
+    g->to    = out;
+    g->most  = most;
+    g->depth = 0u;
     return &g->sink;
 }
 
@@ -434,15 +454,33 @@ cf_bool cfi_depth_guard_said(const cfi_depth_guard* g, cf_bool ok, const char* n
     return ok;
 }
 
-/* The sink to read into: `out`, held to the levels it asks for. */
-static const cf_doc_sink* guard_sink(cfi_depth_guard* g, const cf_doc_sink* out) {
-    const cf_bool asks =
+/* The sink to read into: `out`, held to the levels it asks for; NULL, with the
+   error, when they cannot be given (D-331). `out` itself may be NULL. */
+static cf_bool guard_sink(cfi_depth_guard* g, const cf_doc_sink* out, const char* name,
+                          cf_error* err, const cf_doc_sink** to) {
+    const size_t most =
         ((out != NULL) &&
          (out->size >= (offsetof(cf_doc_sink, max_depth) + sizeof out->max_depth)))
-            ? CF_TRUE
-            : CF_FALSE;
+            ? out->max_depth
+            : 0u;
 
-    return cfi_depth_guard_sink(g, out, (asks != CF_FALSE) ? out->max_depth : 0u);
+    if (most > (size_t)CF_DEPTH_CEILING) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, name,
+                           "%s: %zu levels are asked for, and the most is %d",
+                           (name != NULL) ? name : "", most, (int)CF_DEPTH_CEILING);
+        cf_error_place_at(err, CF_REASON_DEPTH, 0, 0, (size_t)-1);
+        return CF_FALSE;
+    }
+    if ((most > (size_t)CF_MAX_DEPTH) && !cfi_doc_sink_has_work(out)) {
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+                           "%s: more than %d levels need a sink that lends "
+                           "reserve_work",
+                           (name != NULL) ? name : "", (int)CF_MAX_DEPTH);
+        cf_error_place_at(err, CF_REASON_DEPTH, 0, 0, (size_t)-1);
+        return CF_FALSE;
+    }
+    *to = cfi_depth_guard_sink(g, out, most);
+    return CF_TRUE;
 }
 
 cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out,
@@ -458,7 +496,9 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
         !cf_encoding_check(in->name, in->p, in->n, err)) {
         return CF_FALSE;
     }
-    to = guard_sink(&g, out);
+    if (!guard_sink(&g, out, (in != NULL) ? in->name : NULL, err, &to)) {
+        return CF_FALSE;
+    }
     return cfi_depth_guard_said(&g, cfi_codec_decode_raw(c, in, to, err),
                                 (in != NULL) ? in->name : NULL, err);
 }
@@ -476,14 +516,18 @@ cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const cha
             if (!cf_encoding_check(name, buf, n, err)) {
                 return CF_FALSE;
             }
-            to = guard_sink(&g, out);
+            if (!guard_sink(&g, out, name, err, &to)) {
+                return CF_FALSE;
+            }
             return cfi_depth_guard_said(
                 &g, cfi_json_decode_insitu(buf, n, name, to, err), name, err);
         }
 #endif
 #if CF_WITH_CBOR
         if (c == &cf_codec_cbor) {
-            to = guard_sink(&g, out);
+            if (!guard_sink(&g, out, name, err, &to)) {
+                return CF_FALSE;
+            }
             return cfi_depth_guard_said(
                 &g, cfi_cbor_decode_insitu(buf, n, name, to, err), name, err);
         }
@@ -543,9 +587,12 @@ cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink
     name = (in->name != NULL) ? in->name : "<feed>";
     if ((c != NULL) && (c->size >= CODEC_SIZE_1_0) &&
         ((c->caps & CF_CODEC_READ) != 0u) && codec_has_stream(c)) {
-        cfi_depth_guard          g;
-        const cf_doc_sink* const to = guard_sink(&g, out);
+        cfi_depth_guard    g;
+        const cf_doc_sink* to;
 
+        if (!guard_sink(&g, out, name, err, &to)) {
+            return CF_FALSE;
+        }
         return cfi_depth_guard_said(&g, c->decode_stream(c, in, to, err), name, err);
     }
     if (!cf_codec_can_read(c)) {
@@ -816,4 +863,112 @@ cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t kee
     *buf = block;
     *cap = more;
     return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
+ * An encoder given more levels than the build's (D-331)
+ *
+ * The state is the caller's and stays as large as it is: what is kept by level
+ * moves into room the caller gets. Only the library's own encoders can.
+ * ------------------------------------------------------------------ */
+
+#if CF_WITH_EMIT
+typedef struct deeper {
+    cf_bool (*encoder)(cf_sink* out, void* state, cf_doc_sink* sink);
+    size_t (*room)(size_t most); /* NULL: nothing by level, the build's limits hold */
+    void (*deepen)(void* state, void* room, size_t most);
+} deeper;
+
+static const deeper* deeper_of(const cf_codec* c) {
+    static const deeper list[] = {
+#if CF_WITH_JSON
+        {cfi_json_encoder, cfi_json_enc_room, cfi_json_enc_deepen},
+#endif
+#if CF_WITH_JSONL
+        {cfi_jsonl_encoder, cfi_json_enc_room, cfi_jsonl_enc_deepen},
+#endif
+#if CF_WITH_YAML
+        {cfi_yaml_encoder, cfi_yaml_enc_room, cfi_yaml_enc_deepen},
+#endif
+#if CF_WITH_TOML
+        {cfi_toml_encoder, cfi_toml_enc_room, cfi_toml_enc_deepen},
+#endif
+#if CF_WITH_XML
+        {cfi_xml_encoder, cfi_xml_enc_room, cfi_xml_enc_deepen},
+#endif
+#if CF_WITH_CBOR
+        {cfi_cbor_encoder, cfi_cbor_enc_room, cfi_cbor_enc_deepen},
+#endif
+#if CF_WITH_MSGPACK
+        {cfi_msgpack_encoder, cfi_msgpack_enc_room, cfi_msgpack_enc_deepen},
+#endif
+#if CF_WITH_BSON
+        {cfi_bson_encoder, cfi_bson_enc_room, cfi_bson_enc_deepen},
+#endif
+#if CF_WITH_UBJSON
+        {cfi_ubjson_encoder, cfi_ubjson_enc_room, cfi_ubjson_enc_deepen},
+#endif
+#if CF_WITH_SMILE
+        {cfi_smile_encoder, cfi_smile_enc_room, cfi_smile_enc_deepen},
+#endif
+#if CF_WITH_INI
+        {cfi_ini_encoder, NULL, NULL},
+#endif
+#if CF_WITH_CSV
+        {cfi_csv_encoder, NULL, NULL},
+        {cfi_tsv_encoder, NULL, NULL},
+#endif
+        {NULL, NULL, NULL}};
+    size_t i;
+
+    for (i = 0; list[i].encoder != NULL; ++i) {
+        if ((c != NULL) && (c->encoder == list[i].encoder)) {
+            return &list[i];
+        }
+    }
+    return NULL;
+}
+#endif /* CF_WITH_EMIT */
+
+cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
+#if CF_WITH_EMIT
+    const deeper* const d = deeper_of(c);
+
+    /* An encoder that cannot be deepened keeps the levels it was built with. */
+    if ((d != NULL) && (depth <= (size_t)CF_DEPTH_CEILING) &&
+        ((depth <= (size_t)CF_MAX_DEPTH) || (d->deepen != NULL))) {
+        *n =
+            ((depth > (size_t)CF_MAX_DEPTH) && (d->room != NULL)) ? d->room(depth) : 0u;
+        return CF_TRUE;
+    }
+#else
+    (void)c;
+    (void)depth;
+#endif
+    *n = 0u;
+    return CF_FALSE;
+}
+
+cf_bool cfi_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n,
+                           size_t depth) {
+#if CF_WITH_EMIT
+    const deeper* const d    = deeper_of(c);
+    size_t              need = 0u;
+
+    if (!cfi_encoder_room(c, depth, &need) || (n < need) || (state == NULL) ||
+        ((need != 0u) && (room == NULL))) {
+        return CF_FALSE;
+    }
+    if ((depth > (size_t)CF_MAX_DEPTH) && (d->deepen != NULL)) {
+        d->deepen(state, room, depth);
+    }
+    return CF_TRUE;
+#else
+    (void)c;
+    (void)state;
+    (void)room;
+    (void)n;
+    (void)depth;
+    return CF_FALSE;
+#endif
 }

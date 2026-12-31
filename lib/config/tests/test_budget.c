@@ -152,8 +152,8 @@ static void test_app_limits(void) {
     b = cf_build(NULL);
     check(b != NULL && cf_builder_document_limits(b, 1, 64),
           "set a low cap before replacing it");
-    check(!cf_builder_document_limits(b, CF_MAX_DEPTH + 1u, 0),
-          "the API cannot raise the build's depth ceiling");
+    check(!cf_builder_document_limits(b, (size_t)CF_DEPTH_CEILING + 1u, 0),
+          "the API cannot go past the depth ceiling");
     check(cf_builder_document(b, "settings.json", CF_RANK_USER_FILE, two_levels,
                               sizeof two_levels - 1, "json", 0),
           "register a two-level document");
@@ -200,12 +200,124 @@ static void test_app_limits(void) {
             cf_error_clear(&err);
         }
         b = cf_build(NULL);
-        check(!cf_builder_document_write_depth(b, CF_MAX_DEPTH + 1u) &&
+        check(!cf_builder_document_write_depth(b, (size_t)CF_DEPTH_CEILING + 1u) &&
                   !cf_builder_document_write_depth(NULL, 0),
-              "nor is the build's raised for a writer");
+              "nor past the ceiling for a writer");
         cf_config_free(cf_builder_create(b, &err));
     }
 #endif
+}
+#endif
+
+#define DEEP_LEVELS 100u
+#if CF_WITH_JSON && CF_WITH_EMIT && CF_DEPTH_CEILING >= DEEP_LEVELS
+#define DEEP_OUT 65536u
+
+/* "a" nested `levels` deep around b: its JSON text and its key. */
+static void deep_names(char* doc, char* key, size_t levels) {
+    size_t n = 0;
+    size_t k = 0;
+    size_t i;
+
+    doc[n++] = '{';
+    for (i = 1; i < levels; ++i) {
+        n += (size_t)sprintf(doc + n, "\"a\":{");
+        k += (size_t)sprintf(key + k, "a.");
+    }
+    n += (size_t)sprintf(doc + n, "\"b\":\"x\"");
+    (void)sprintf(key + k, "b");
+    for (i = 0; i < levels; ++i) {
+        doc[n++] = '}';
+    }
+    doc[n] = '\0';
+}
+
+/* A configuration of `levels` levels with the limit raised (D-331): loaded,
+   emitted, saved to an overrides file and read again. Where the build fixes its
+   limits, the build's number is all there is. */
+static void test_deep_config(void) {
+    static const char* const formats[] = {"json"
+#if CF_WITH_YAML
+                                          ,
+                                          "yaml"
+#endif
+#if CF_WITH_TOML
+                                          ,
+                                          "toml"
+#endif
+    };
+    static char doc[2048];
+    static char out[DEEP_OUT];
+    static char key[CF_KEY_MAX];
+    static char why[128];
+    const char* path = "test_budget_deep.json";
+    cf_error    err  = CF_ERROR_INIT;
+    cf_builder* b;
+    cf_config*  c;
+    size_t      i;
+
+    deep_names(doc, key, DEEP_LEVELS);
+    (void)remove(path);
+    b = cf_build(NULL);
+    cf_builder_document(b, "deep.json", CF_RANK_USER_FILE - 1, doc, strlen(doc), "json",
+                        0);
+    check(cf_builder_document_limits(b, DEEP_LEVELS - 1u, 0), "one level short");
+    c = cf_builder_create(b, &err);
+    check((c == NULL) && (err.reason == CF_REASON_BUDGET),
+          "a document a level past the number asked is refused");
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    b = cf_build(NULL);
+    cf_builder_document(b, "deep.json", CF_RANK_USER_FILE - 1, doc, strlen(doc), "json",
+                        0);
+    check(cf_builder_document_limits(b, DEEP_LEVELS, 0) &&
+              cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path) &&
+              cf_builder_writable(b, "user"),
+          "raise the limit and take an overrides file");
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "the deep document loads");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        cf_error_clear(&err);
+        return;
+    }
+    check(strcmp(cf_get_text(c, key, ""), "x") == 0, "its value is there");
+    for (i = 0; i < (sizeof formats / sizeof formats[0]); ++i) {
+        const size_t n = cf_emit(c, formats[i], CF_EMIT_ALL, 0, out, sizeof out, &err);
+
+        (void)sprintf(why, "emitted as %s", formats[i]);
+        check((n != 0u) && (n < sizeof out), why);
+        if (n == 0u) {
+            printf("  %s: %s\n", formats[i], err.message);
+            cf_error_clear(&err);
+        }
+    }
+    {
+        cf_write_item item;
+
+        (void)memset(&item, 0, sizeof item);
+        item.key = key;
+        item.op  = CF_WRITE_SET;
+        cf_value_text(&item.value, "y", 1u);
+        check(cf_write(c, "user", &item, 1, "test", &err), "the deep key is saved");
+        if (err.code != CF_OK) {
+            printf("  %s\n", err.message);
+            cf_error_clear(&err);
+        }
+    }
+    cf_config_free(c);
+
+    b = cf_build(NULL);
+    check(cf_builder_document_limits(b, DEEP_LEVELS, 0) &&
+              cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path),
+          "read the saved file");
+    c = cf_builder_create(b, &err);
+    check((c != NULL) && (strcmp(cf_get_text(c, key, ""), "y") == 0),
+          "the saved value comes back");
+    cf_config_free(c);
+    cf_error_clear(&err);
+    (void)remove(path);
 }
 #endif
 
@@ -214,6 +326,9 @@ int main(void) {
     test_every_format();
 #if CF_WITH_JSON
     test_app_limits();
+#if CF_WITH_EMIT && CF_DEPTH_CEILING >= DEEP_LEVELS
+    test_deep_config();
+#endif
 #endif
 #if CF_WITH_YAML
     test_aliases();

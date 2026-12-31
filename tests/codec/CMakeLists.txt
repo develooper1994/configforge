@@ -38,6 +38,7 @@ set(cf_codec_scripts
     dump
     depth
     jobs
+    missing
     packed
     recode
     schema
@@ -72,6 +73,7 @@ foreach(script ${cf_codec_scripts})
       "-DYAML_OTHER=$<OR:$<BOOL:${_CF_YAML_LIBYAML}>,$<BOOL:${_CF_YAML_LIBFYAML}>>"
       -DINFLATE=${CF_WITH_INFLATE} -DZSTD=${CF_WITH_ZSTD}
       -DCOMPRESS=${CF_WITH_COMPRESS} -DEMIT=${CF_WITH_EMIT} -DKEY_MAX=${CF_KEY_MAX}
+      -DFIXED=${CF_FIXED_LIMITS}
       -DDATA=${CMAKE_CURRENT_SOURCE_DIR}/data -P
       ${CMAKE_CURRENT_SOURCE_DIR}/${script}.cmake)
 endforeach()

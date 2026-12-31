@@ -69,6 +69,18 @@ Put that line in CI. The same schema writes the code that reads the file, in C,
 C++, Rust or Python, the man page, and the completion of your shell
 (`configforge gen --lang`).
 
+### The file that was never there
+
+The server runs on defaults, because its file was never copied, and nobody knows.
+One line says how loud that is:
+
+```c
+cf_builder_missing(b, "app.yaml", CF_LOG_WARN); /* or CF_LOG_ERROR: do not start */
+```
+
+`'app.yaml' is not there` is then in the program's own log. A password that nobody gave
+can be asked for instead: `cf_builder_ask`, or `Builder().ask(getpass.getpass)`.
+
 ### Change it while it runs
 
 `examples/c/live.c` is a gateway that takes a new file without stopping. A port

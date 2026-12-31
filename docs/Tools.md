@@ -325,7 +325,7 @@ configforge codec formats [--format text|markdown]
                                the built-in codecs and their kind
 configforge codec detect <file> [--no-unpack]
                                the format of a file, and how it was told
-configforge codec check <file>... [--as <format>] [--no-unpack] [--jobs <n>] [--max-depth <n>]
+configforge codec check <file>... [--as <format>] [--no-unpack] [--jobs <n>] [--missing error|warn|ignore] [--max-depth <n>]
                                whether each file is well formed
 configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
@@ -343,7 +343,7 @@ configforge codec unset <file> <key> [--as <format>] [--out <file>]
                                the file without that key
 configforge codec uncomment <file> [--as <format>] [--out <file>]
                                the file without its comments
-configforge combine <file> <file>... [--out <file>] [--to <format>] [--on-conflict error|first|last] [--overwrite] [--dry-run]
+configforge combine <file> <file>... [--out <file>] [--to <format>] [--on-conflict error|first|last] [--missing error|warn|ignore] [--overwrite] [--dry-run]
                                documents merged into one by their values
 configforge split <file> --part </path>=<file> [--to <format>]... [--rest <file> [--to <format>]] [--as <format>] [--overwrite] [--dry-run]
                                a document taken apart into files, and nothing of it lost
@@ -376,12 +376,23 @@ and not by the words of a message: `  reason: depth (warning, CWE-674)` (the
 reason's name, its severity, and its weakness when it defends one). It is
 printed whenever the refusal has a reason, and standard output is unchanged.
 
+**Depth.** `--max-depth <n>` takes 1 to 1024 (2.15, D-331): a number below the build's
+`CF_MAX_DEPTH` refuses earlier, one above it reads that deep. `check`, `dump`,
+`textconv`, `format` and `convert` take it; `--max-write-depth <n>` of `format` and
+`convert` is the same number when not given. A file whose format is told by its content
+alone is detected at the build's depth: name a deeper one with `--as`.
+
 **Many files.** `check --jobs <n>` reads its files on `n` threads, 0 for as many as
 there are processors and 64 at most; without the option it is one (D-323). The
 output and the exit code are the same whatever `n` is, in the order of the
 files. On 4 cores it is 3.8 times as fast, over 1000 small files as over 40 of 10
 MiB, and as many files as threads are in memory at once. Standard input,
 compressed files and a run with `--schema` stay on one thread.
+
+**Files that are not there.** `check` and `combine` take `--missing <how>` (D-332):
+`error`, the default, fails with 2; `warn` leaves the file out and says so on standard
+error; `ignore` leaves it out. A file that is there and cannot be read is an error
+always, and so is a run in which none of the files is there.
 
 **Compressed files.** In a build with `CF_WITH_COMPRESS`, `detect`, `check` and
 `dump` unpack a gzip, zstd, xz or lz4 file first, as a configuration's sources do

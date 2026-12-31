@@ -548,12 +548,26 @@ public sealed class Builder : IDisposable
         if (Native.cf_builder_document_limits(b, (nuint)maxDepth, checked((nuint)maxBytes)) == 0)
         {
             throw new ArgumentOutOfRangeException(nameof(maxDepth), maxDepth,
-                                                  "past the library's CF_MAX_DEPTH");
+                                                  "past the most the library takes");
         }
         if (Native.cf_builder_document_write_depth(b, (nuint)maxWriteDepth) == 0)
         {
             throw new ArgumentOutOfRangeException(nameof(maxWriteDepth), maxWriteDepth,
-                                                  "past the library's CF_MAX_DEPTH");
+                                                  "past the most the library takes");
+        }
+        return this;
+    }
+
+    /// <summary>Makes it an error of <see cref="Create"/> that an optional source, by
+    /// its name or its path, is not there, or that no source gives a key. Null is every
+    /// optional source and every key left with no value.</summary>
+    public Builder MissingIsError(string? what = null)
+    {
+        const int error = 40; // CF_LOG_ERROR
+        if (Native.cf_builder_missing(Live().DangerousGetHandle(),
+                                      what is null ? null : Native.Whole(what), error) == 0)
+        {
+            throw new OutOfMemoryException("no room for the level");
         }
         return this;
     }

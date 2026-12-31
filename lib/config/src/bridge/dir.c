@@ -155,7 +155,7 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
            one that cannot be read as a file. Optional is for a directory
            that is not there, never for one missing a file. */
         if (n == -1 && cfi_source_excused(st->flags, st->path, &st->err)) {
-            return CF_TRUE;
+            return CFI_SOURCE_ABSENT;
         }
         return CF_FALSE;
     }

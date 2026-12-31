@@ -24,6 +24,16 @@ public class BuilderTests
     }
 
     [Fact]
+    public void MissingIsError()
+    {
+        var e = Assert.Throws<ConfigForgeException>(
+            () => Port().MissingIsError("server.port").Create());
+        Assert.Contains("server.port", e.Message);
+        using Config cfg = Port().MissingIsError().Create();
+        Assert.Equal(8080, cfg.GetInt("server.port"));
+    }
+
+    [Fact]
     public void MemoryWins()
     {
         using Config cfg = Port()

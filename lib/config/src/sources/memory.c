@@ -86,11 +86,17 @@ cf_bool cf_source_memory(cf_source* s, const char* name, int rank, const cf_pair
  * Dispatch
  * ------------------------------------------------------------------ */
 
-cf_bool cf_source_load(const cf_source* s, cf_keyspace* ks) {
+cf_bool cfi_source_load_outcome(const cf_source* s, cf_keyspace* ks) {
     if ((s == NULL) || (s->vt == NULL) || (s->vt->load == NULL) || (ks == NULL)) {
         return CF_FALSE;
     }
     return s->vt->load(s, ks);
+}
+
+cf_bool cf_source_load(const cf_source* s, cf_keyspace* ks) {
+    const cf_bool outcome = cfi_source_load_outcome(s, ks);
+
+    return (outcome == CFI_SOURCE_ABSENT) ? CF_TRUE : outcome;
 }
 
 void cf_source_destroy(cf_source* s) {

@@ -88,7 +88,8 @@
 # TEST_TIMEOUT is the seconds a test may run that sets no timeout of its
 # own (default 900).
 #
-# JOBS bounds the parallelism of every build. A full run builds five
+# JOBS bounds the parallelism of every build, by default to the processors
+# there are. A full run builds five
 # presets, and unbounded parallel builds have filled a workstation's
 # memory doing it.
 
@@ -193,9 +194,13 @@ else()
       analyze)
 endif()
 
-set(parallel "")
 if(DEFINED JOBS)
   set(parallel --parallel ${JOBS})
+else()
+  # Never without a number: Make then starts all there is at once, and macOS
+  # refuses the processes past its limit.
+  cmake_host_system_information(RESULT cores QUERY NUMBER_OF_LOGICAL_CORES)
+  set(parallel --parallel ${cores})
 endif()
 
 # Run one step. Anything other than a zero exit stops the whole run and
@@ -236,6 +241,29 @@ function(step label)
   else()
     message("${padded}FAILED")
     message("${out}")
+    if(WIN32 AND "$ENV{GITHUB_ACTIONS}" STREQUAL "true")
+      # The summary remains readable when the job's downloadable log is
+      # unavailable. Annotate only the first compiler or CTest diagnostics.
+      set(diagnostic "verification stopped at: ${label}")
+      # The C++ examples emit C4996 even when they build successfully.
+      string(REGEX REPLACE "[^\r\n]*warning C4996:[^\r\n]*" "" relevant "${out}")
+      string(REGEX MATCHALL
+             "[^\r\n]*(warning C[0-9]+|error [A-Z]+[0-9]+|error:|CMake Error|\\*\\*\\*Failed|\\*\\*\\*Timeout)[^\r\n]*"
+             failures "${relevant}")
+      set(failure_count 0)
+      foreach(failure IN LISTS failures)
+        string(APPEND diagnostic "\n${failure}")
+        math(EXPR failure_count "${failure_count} + 1")
+        if(failure_count EQUAL 8)
+          break()
+        endif()
+      endforeach()
+      string(SUBSTRING "${diagnostic}" 0 2500 diagnostic)
+      string(REPLACE "%" "%25" diagnostic "${diagnostic}")
+      string(REPLACE "\r" "%0D" diagnostic "${diagnostic}")
+      string(REPLACE "\n" "%0A" diagnostic "${diagnostic}")
+      execute_process(COMMAND "${CMAKE_COMMAND}" -E echo "::error::${diagnostic}")
+    endif()
     if(SOURCE STREQUAL "index")
       message("the staged copy is kept at ${ROOT}")
     endif()

@@ -128,10 +128,12 @@ struct cfi_fold {
 
     /* The name of each open table, and how many of the outer ones are in
        `names`: one is put there by its first value, which has a place. */
-    const char* open[CF_FLATTEN_MAX_DEPTH];
-    size_t      openlen[CF_FLATTEN_MAX_DEPTH];
-    int         noted;
-    cf_bool     failed;
+    const char** open; /* own_open, or a block for the deeper levels */
+    size_t*      openlen;
+    const char*  own_open[CF_FLATTEN_MAX_DEPTH];
+    size_t       own_openlen[CF_FLATTEN_MAX_DEPTH];
+    int          noted;
+    cf_bool      failed;
 };
 
 cf_bool cfi_flatten_fold(cf_flatten* f, cf_arena* work) {
@@ -141,6 +143,17 @@ cf_bool cfi_flatten_fold(cf_flatten* f, cf_arena* work) {
         return CF_FALSE;
     }
     cfi_ks_limits(&o->names, cfi_ks_key_limit(f->ks), 0u);
+    o->open    = o->own_open;
+    o->openlen = o->own_openlen;
+    if (f->ks->document_depth > (size_t)CF_FLATTEN_MAX_DEPTH) {
+        o->open =
+            (const char**)cf_arena_alloc(work, f->ks->document_depth * sizeof *o->open);
+        o->openlen =
+            (size_t*)cf_arena_alloc(work, f->ks->document_depth * sizeof *o->openlen);
+        if ((o->open == NULL) || (o->openlen == NULL)) {
+            return CF_FALSE;
+        }
+    }
     f->fold = o;
     return CF_TRUE;
 }
@@ -265,7 +278,7 @@ static cf_bool fold_open(cf_flatten* f, const char* name, size_t n) {
 
     o->open[f->depth]    = NULL;
     o->openlen[f->depth] = n;
-    if ((name != NULL) && ((f->depth == 0) || !f->stack[f->depth - 1].is_array)) {
+    if ((name != NULL) && ((f->depth == 0) || !f->frames[f->depth - 1].is_array)) {
         o->open[f->depth] = cf_arena_dup(o->names.arena, name, n);
         if (o->open[f->depth] == NULL) {
             o->failed = CF_TRUE;
@@ -281,7 +294,7 @@ static cf_bool fold_tables(cf_flatten* f, size_t plen, const char* at) {
 
     while (o->noted <= f->depth) {
         const int    d   = o->noted;
-        const size_t end = (d < f->depth) ? (size_t)f->stack[d + 1].saved_len : plen;
+        const size_t end = (d < f->depth) ? (size_t)f->frames[d + 1].saved_len : plen;
 
         ++o->noted;
         if ((d >= 0) && (o->open[d] != NULL) &&
@@ -340,6 +353,18 @@ static cf_bool fl_room(cf_flatten* f, size_t n) {
     return fl_fit(f, f->plen + ((f->plen > 0u) ? 1u : 0u) + n);
 }
 
+static cf_bool fl_deepen(cf_flatten* f, size_t most) {
+    cf_flatten_frame* const room = (cf_flatten_frame*)cf_arena_alloc(
+        (f->work != NULL) ? f->work : f->ks->arena, most * sizeof *room);
+
+    if (room == NULL) {
+        return CF_FALSE;
+    }
+    (void)memcpy(room, f->stack, sizeof f->stack);
+    f->frames = room;
+    return CF_TRUE;
+}
+
 static cf_bool fl_can_push(cf_flatten* f) {
     const size_t cap  = f->ks->document_depth;
     const size_t next = (f->depth < 0) ? 0u : ((size_t)f->depth + 1u);
@@ -349,9 +374,14 @@ static cf_bool fl_can_push(cf_flatten* f) {
         f->overflow   = CF_TRUE;
         return CF_FALSE;
     }
-    if (next >= (sizeof f->stack / sizeof f->stack[0])) {
-        f->overflow = CF_TRUE;
-        return CF_FALSE;
+    if (next >= (sizeof f->stack / sizeof f->frames[0])) {
+        /* Past the build's levels: where the builder asks for more, the frames
+           move to a block of that many. */
+        if ((cap <= (size_t)CF_FLATTEN_MAX_DEPTH) ||
+            ((f->frames == f->stack) && !fl_deepen(f, cap))) {
+            f->overflow = CF_TRUE;
+            return CF_FALSE;
+        }
     }
     return CF_TRUE;
 }
@@ -378,7 +408,7 @@ static cf_bool fl_push(cf_flatten* f, const char* name, size_t n, cf_bool is_arr
         }
     }
 
-    fr            = &f->stack[++f->depth];
+    fr            = &f->frames[++f->depth];
     fr->saved_len = (cf_flatten_len)f->plen;
     fr->is_array  = (cf_u8)(is_array ? 1 : 0);
     fr->index     = 0;
@@ -400,15 +430,15 @@ static cf_bool fl_enter_member(cf_flatten* f, const char* name, size_t n,
                                size_t* saved) {
     *saved = f->plen;
 
-    if ((f->depth >= 0) && f->stack[f->depth].is_array) {
+    if ((f->depth >= 0) && f->frames[f->depth].is_array) {
         char   idx[CF_I64_DIGITS];
         size_t k;
-        if (f->stack[f->depth].index == 0xFFFFFFFFu) {
+        if (f->frames[f->depth].index == 0xFFFFFFFFu) {
             f->overflow = CF_TRUE;
             return CF_FALSE;
         }
-        k = cf_u64_to_text((cf_u64)f->stack[f->depth].index, idx, sizeof idx);
-        ++f->stack[f->depth].index;
+        k = cf_u64_to_text((cf_u64)f->frames[f->depth].index, idx, sizeof idx);
+        ++f->frames[f->depth].index;
         if (!fl_room(f, k)) {
             f->overflow = CF_TRUE;
             return CF_FALSE;
@@ -454,7 +484,7 @@ static cf_bool fl_begin_table(void* ctx, const char* name, size_t n) {
             if (!fl_can_push(f)) {
                 return CF_FALSE;
             }
-            fr            = &f->stack[++f->depth];
+            fr            = &f->frames[++f->depth];
             fr->saved_len = (cf_flatten_len)saved;
             fr->is_array  = 0;
             fr->index     = 0;
@@ -479,7 +509,7 @@ static cf_bool fl_begin_array(void* ctx, const char* name, size_t n) {
     if (!fl_can_push(f)) {
         return CF_FALSE;
     }
-    fr            = &f->stack[++f->depth];
+    fr            = &f->frames[++f->depth];
     fr->saved_len = (cf_flatten_len)saved;
     fr->is_array  = 1;
     fr->index     = 0;
@@ -578,7 +608,7 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
           (memcmp(name, "$include", 8) == 0)) ||
          ((n == 7u) && ((f->hook->kinds & CF_HOOK_IMPORT) != 0u) &&
           (memcmp(name, "$import", 7) == 0))) &&
-        !f->stack[f->depth].is_array) {
+        !f->frames[f->depth].is_array) {
         return f->hook->member(f->hook->ctx, f, name, n, v, at);
     }
     if (!fl_enter_member(f, name, n, &saved)) {
@@ -602,12 +632,12 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
     }
     if ((f->fold != NULL) &&
         (!fold_tables(f, saved, at_text) ||
-         (!f->stack[f->depth].is_array && !fold_note(f, f->plen, name, n, at_text)))) {
+         (!f->frames[f->depth].is_array && !fold_note(f, f->plen, name, n, at_text)))) {
         f->plen = saved;
         return CF_FALSE;
     }
     if ((f->lists != NULL) && textual && (v->type == CF_TYPE_TEXT) &&
-        !f->stack[f->depth].is_array) {
+        !f->frames[f->depth].is_array) {
         const cf_def* d = cf_defset_find(f->lists, f->path, f->plen);
         if ((d != NULL) && (d->list_mode != CF_LIST_NONE) && (d->list_separator != 0) &&
             (cfi_member_key(d->key) ||
@@ -664,7 +694,7 @@ static cf_bool fl_end(void* ctx) {
     if (f->depth < 0) {
         return CF_FALSE;
     }
-    fr = &f->stack[f->depth];
+    fr = &f->frames[f->depth];
     if ((f->fold != NULL) && !fold_close(f)) {
         return CF_FALSE;
     }
@@ -747,6 +777,7 @@ cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
     f->depth    = -1;
     f->path     = f->path_buf;
     f->path_cap = sizeof f->path_buf;
+    f->frames   = f->stack;
 
     f->sink.size         = sizeof(cf_doc_sink);
     f->sink.begin_table  = fl_begin_table;
@@ -759,6 +790,16 @@ cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
     f->sink.key_limit    = ks->key_limit;
     f->sink.number       = fl_number;
     f->sink.numbers      = ks->numbers;
+    /* The readers take room for more levels than the build's where the builder
+       asks (D-331). The number itself is held here, as the frames are pushed, so
+       that it is refused in the same words whatever it is: a reader gets two more,
+       which covers XML's leaf element. */
+    f->sink.max_depth = 0u;
+    if (ks->document_depth > (size_t)CF_MAX_DEPTH) {
+        f->sink.max_depth = (ks->document_depth < ((size_t)CF_DEPTH_CEILING - 2u))
+                                ? (ks->document_depth + 2u)
+                                : (size_t)CF_DEPTH_CEILING;
+    }
     return CF_TRUE;
 }
 
@@ -1329,9 +1370,9 @@ static cf_bool fl_override_child(fl_override* o, const char* name, size_t n) {
             o->dotted = CF_TRUE;
             return CF_FALSE;
         }
-        if (!f->stack[f->depth].is_array) {
+        if (!f->frames[f->depth].is_array) {
             /* A table does not use index to count array elements. */
-            f->stack[f->depth].index = 1;
+            f->frames[f->depth].index = 1;
         }
     }
     return CF_TRUE;
@@ -1381,7 +1422,8 @@ static cf_bool fl_override_end(void* ctx) {
     fl_override* o = (fl_override*)ctx;
     cf_flatten*  f = o->flat;
 
-    if (f->depth > 0 && !f->stack[f->depth].is_array && f->stack[f->depth].index == 0) {
+    if (f->depth > 0 && !f->frames[f->depth].is_array &&
+        f->frames[f->depth].index == 0) {
         fl_empty_table* e;
 
         if (!o->reopened_tables) {
@@ -1804,19 +1846,20 @@ static cf_bool emit_refused(const cf_keyspace* ks, cf_error* err, const cf_entry
 
 /* The levels a document made of `ks` may have: what the program said of writing, or
    of reading, or the build's. */
-static int write_depth(const cf_keyspace* ks) {
+int cfi_doc_write_depth(const cf_keyspace* ks) {
     size_t most = ks->document_write_depth;
 
     if (most == 0u) {
         most = ks->document_depth;
     }
-    return ((most == 0u) || (most > (size_t)CF_EMIT_MAX_DEPTH)) ? CF_EMIT_MAX_DEPTH
-                                                                : (int)most;
+    return ((most == 0u) || (most > (size_t)CF_DEPTH_CEILING)) ? CF_EMIT_MAX_DEPTH
+                                                               : (int)most;
 }
 
 static cf_bool too_deep(const cf_keyspace* ks, cf_error* err) {
     return cf_error_set(err, CF_E_KEY, NULL, NULL,
-                        "the document nests deeper than %d levels", write_depth(ks));
+                        "the document nests deeper than %d levels",
+                        cfi_doc_write_depth(ks));
 }
 
 /* One container: [i, j) are its keys and `n` is the length of its
@@ -1844,7 +1887,7 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
         return fl_key_fail(ks, err, CF_E_CAPABILITY, e->key,
                            "cannot change the shape of an array: '%s'", e->key);
     }
-    if (depth + 1 >= write_depth(ks)) {
+    if (depth + 1 >= cfi_doc_write_depth(ks)) {
         return too_deep(ks, err);
     }
     if (!(is_array ? out->begin_array(out->ctx, name, nlen)
@@ -1977,7 +2020,7 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
 /* The empty tables from `*next` up to `index`, which have no keys. */
 static cf_bool emit_empties(const cf_keyspace* ks, const cf_doc_sink* out, cf_u64* next,
                             cf_u64 index, int depth, cf_error* err) {
-    if (*next < index && depth + 1 >= write_depth(ks)) {
+    if (*next < index && depth + 1 >= cfi_doc_write_depth(ks)) {
         return too_deep(ks, err);
     }
     for (; *next < index; ++*next) {

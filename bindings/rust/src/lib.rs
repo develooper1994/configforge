@@ -287,6 +287,8 @@ struct Keep {
     /// The log this builder's configurations call, kept with each of
     /// them - and with every one derived - so it outlives the calls.
     logger: Option<log::SharedLogger>,
+    /// What is asked for a missing key, while the builder is made.
+    asker: Option<std::sync::Arc<log::Asker>>,
     /// The checks of its definitions, kept as the logger is.
     checks: Vec<std::sync::Arc<Check>>,
     /// Its decoders, kept the same way.
@@ -328,7 +330,7 @@ impl Keep {
                 name: text_of(unsafe { sys::cf_code_name(sys::CF_E_POLICY) }),
                 key: String::new(),
                 source: String::new(),
-                message: format!("a depth of {depth} is past the library's CF_MAX_DEPTH"),
+                message: format!("a depth of {depth} is past the most the library takes"),
             });
         }
     }
@@ -1334,6 +1336,34 @@ impl Builder {
         let lg = log::logger(f);
         unsafe { sys::cf_builder_log(self.b, log::trampoline, log::Logger::user(&lg), min.raw()) };
         self.keep.logger = Some(lg);
+        self
+    }
+
+    /// How loud it is that an optional source - by its name or its path - or a key is
+    /// not there; `None` for `what` is every optional source and every key left with no
+    /// value. `None` for `level` says nothing, [`Level::Error`] fails
+    /// [`Builder::create`], the others go to [`Builder::log`]'s function. What must be
+    /// there stays an error at every level.
+    pub fn missing(mut self, what: Option<&str>, level: Option<Level>) -> Builder {
+        let w = self.keep.opt(what);
+        // A level of ours is one of the library's: what is refused is no memory, and
+        // create() has that error.
+        let _ = unsafe { sys::cf_builder_missing(self.b, w, level.map_or(0, Level::raw)) };
+        self
+    }
+
+    /// `f` is asked for each required key that no source gives: its text is read and
+    /// checked like any other's, and `None` leaves the key missing. An answer of 1024
+    /// bytes or more, or with a NUL, is none. The first function given is kept.
+    pub fn ask<F>(mut self, f: F) -> Builder
+    where
+        F: Fn(&str) -> Option<String> + Send + Sync + 'static,
+    {
+        let a = std::sync::Arc::new(log::Asker(Box::new(f)));
+        let user = std::sync::Arc::as_ptr(&a) as *mut std::ffi::c_void;
+        if unsafe { sys::cf_builder_ask(self.b, log::ask, user) } != 0 {
+            self.keep.asker = Some(a);
+        }
         self
     }
 

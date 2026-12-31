@@ -114,7 +114,7 @@ static cf_bool store_load(const cf_source* s, cf_keyspace* ks) {
     if (rc != SQLITE_OK) {
         sqlite3_close(db);
         if (cfi_source_excused(st->flags, st->path, &st->err)) {
-            return CF_TRUE;
+            return CFI_SOURCE_ABSENT;
         }
         st->failed = CF_TRUE;
         return cf_error_set(&st->err, CF_E_SOURCE, NULL, st->path,

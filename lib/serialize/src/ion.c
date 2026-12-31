@@ -79,7 +79,7 @@ typedef struct ion_scan {
     unsigned   numbers; /* CF_NUMBERS_* the sink asked for */
     int        depth;   /* of `level`, -1 at the top */
     cfi_seen   symbols; /* from ION_SYSTEM on */
-    ion_level* level;   /* CF_MAX_DEPTH of them, the sink's */
+    ion_level* level;   /* b.most of them, the sink's */
 } ion_scan;
 
 static size_t ion_at(const ion_scan* s) {
@@ -718,7 +718,7 @@ static cf_bool ion_open(ion_scan* s, const ion_head* h, const char* name, size_t
     const cf_bool      list = (h->type == (unsigned)ION_LIST) ? CF_TRUE : CF_FALSE;
     cf_bool            opened;
 
-    if ((s->depth + 1) >= CF_MAX_DEPTH) {
+    if ((s->depth + 1) >= s->b.most) {
         return cfi_bin_deep(&s->b, h->start);
     }
     opened = (list != CF_FALSE) ? out->begin_array(out->ctx, name, nlen)

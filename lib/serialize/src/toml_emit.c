@@ -46,25 +46,21 @@ static const cf_text_escaper toml_escaper = {"\"\""
                                              0x20u, 0x7Fu, 0x7Fu, 0u};
 
 static void toml_quote(cf_sink* out, const char* p, size_t n) {
-    size_t i     = 0u;
-    size_t first = 0u;
-
     cfi_sink_putc(out, '"');
     for (;;) {
-        char   esc[8];
-        size_t len;
+        char         esc[8];
+        const size_t plain = cf_text_plain(p, n, '"'); /* it stops at what is escaped */
 
-        i += cf_text_plain(&p[i], n - i, '"'); /* it stops at all that is escaped */
-        if (i > first) {
-            cf_sink_write(out, &p[first], i - first);
+        if (plain != 0u) {
+            cf_sink_write(out, p, plain);
         }
-        if (i >= n) {
+        if (plain >= n) {
             break;
         }
-        len = cf_text_escape(&toml_escaper, (unsigned char)p[i], esc);
-        cf_sink_write(out, esc, len);
-        ++i;
-        first = i;
+        cf_sink_write(out, esc,
+                      cf_text_escape(&toml_escaper, (unsigned char)p[plain], esc));
+        p = &p[plain + 1u];
+        n -= plain + 1u;
     }
     cfi_sink_putc(out, '"');
 }
@@ -164,7 +160,7 @@ static cf_bool toml_enc_open_inline(toml_enc* e, const char* name, size_t n,
                                     cf_bool array) {
     /* The tables above it count too: the decoder allows the document and
        TOML_MAX_DEPTH - 1 levels inside it, however they are written. */
-    if (e->depth + e->inl >= TOML_MAX_DEPTH) {
+    if (e->depth + e->inl >= e->most) {
         return CF_FALSE;
     }
     if (!toml_enc_lead(e, name, n)) {
@@ -184,7 +180,9 @@ static cf_bool toml_enc_table(void* ctx, const char* name, size_t n) {
         return toml_enc_open_inline(e, name, n, CF_FALSE);
     }
     if (e->depth >= TOML_MAX_DEPTH) {
-        return CF_FALSE;
+        /* A header has no more parts than the reader takes: a deeper table is a
+           value, where more levels are asked for. */
+        return toml_enc_open_inline(e, name, n, CF_FALSE);
     }
     /* Before anything is opened: a caller that leaves the table out goes on
        where it was. */
@@ -333,6 +331,9 @@ cf_bool cfi_toml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     }
     memset(e, 0, sizeof *e);
     e->out            = out;
+    e->most           = TOML_MAX_DEPTH;
+    e->first          = e->own_first;
+    e->is_array       = e->own_is_array;
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = toml_enc_table;
     sink->begin_array = toml_enc_array;
@@ -340,6 +341,19 @@ cf_bool cfi_toml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->end         = toml_enc_end;
     sink->ctx         = e;
     return CF_TRUE;
+}
+
+size_t cfi_toml_enc_room(size_t most) {
+    return 2u * (most + 2u);
+}
+
+void cfi_toml_enc_deepen(void* state, void* room, size_t most) {
+    toml_enc* const e = (toml_enc*)state;
+
+    (void)memset(room, 0, cfi_toml_enc_room(most));
+    e->first    = (cf_u8*)room;
+    e->is_array = &((cf_u8*)room)[most + 2u];
+    e->most     = (int)most;
 }
 
 #endif /* CF_WITH_TOML && CF_WITH_EMIT */

@@ -44,7 +44,10 @@ typedef struct dp_ctx {
     cf_bool   plain; /* no place column and no "-" lead (textconv) */
     cf_bool   mute;  /* print nothing: the first reading of textconv */
     size_t    depth; /* frames in use */
-    dp_frame  stack[CF_MAX_DEPTH + 1];
+    size_t    most;  /* --max-depth, or 0 */
+    size_t    cap;   /* the frames `stack` holds */
+    dp_frame* stack; /* own, or from the arena for the deeper levels */
+    dp_frame  own[CF_MAX_DEPTH + 1];
 } dp_ctx;
 
 /* Everything the sink prints goes through these, so that a muted reading
@@ -187,7 +190,7 @@ static cf_bool dp_open(void* ctx, const char* name, size_t n, const char* kind,
     dp_out_c(c, '\t');
     dp_out_s(c, kind);
     dp_out_c(c, '\n');
-    if (c->depth >= sizeof c->stack / sizeof c->stack[0]) {
+    if (c->depth >= c->cap) {
         return CF_FALSE;
     }
     c->stack[c->depth++] = f;
@@ -310,11 +313,15 @@ static cf_bool dp_run(const cf_codec* codec, const cf_blob* blob, dp_ctx* ctx,
     cf_arena*   ar    = ctx->ar;
     cf_bool     plain = ctx->plain;
     cf_bool     mute  = ctx->mute;
+    size_t      most  = ctx->most;
 
     memset(ctx, 0, sizeof *ctx);
     ctx->ar    = ar;
     ctx->plain = plain;
     ctx->mute  = mute;
+    ctx->most  = most;
+    ctx->stack = ctx->own;
+    ctx->cap   = sizeof ctx->own / sizeof ctx->own[0];
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = dp_table;
@@ -324,6 +331,14 @@ static cf_bool dp_run(const cf_codec* codec, const cf_blob* blob, dp_ctx* ctx,
     sink.ctx          = ctx;
     sink.reserve_text = dp_text;
     sink.reserve_work = dp_work;
+    if (most > (size_t)CF_MAX_DEPTH) {
+        sink.max_depth = most;
+        ctx->cap       = most + 1u;
+        ctx->stack     = (dp_frame*)cf_arena_alloc(ar, ctx->cap * sizeof *ctx->stack);
+        if (ctx->stack == NULL) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, blob->name, "out of memory");
+        }
+    }
     return cf_codec_decode(codec, blob, &sink, err);
 }
 
@@ -360,7 +375,8 @@ int codec_dump(int argc, char** argv) {
     }
     if (rc == 0) {
         memset(ctx, 0, sizeof *ctx);
-        ctx->ar = ar;
+        ctx->ar   = ar;
+        ctx->most = by.depth;
         if (!dp_run(c, &blob, ctx, &err)) {
             fflush(stdout);
             fputs("codec: ", stderr);
@@ -423,6 +439,7 @@ int codec_textconv(int argc, char** argv) {
             memset(ctx, 0, sizeof *ctx);
             ctx->ar   = ar;
             ctx->mute = CF_TRUE;
+            ctx->most = by.depth;
             if (!dp_run(c, &blob, ctx, &err)) {
                 fputs("codec: ", stderr);
                 tool_line(stderr, err.message);

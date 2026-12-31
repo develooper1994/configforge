@@ -85,7 +85,7 @@ typedef struct cfi_depth_guard {
     cf_bool            over;
 } cfi_depth_guard;
 
-/* The sink to give events to: `out` itself when `most` is 0 or the build's, or `g`
+/* The sink to give events to: `out` itself when `most` is 0, or `g`
    in front of it. */
 const cf_doc_sink* cfi_depth_guard_sink(cfi_depth_guard* g, const cf_doc_sink* out,
                                         size_t most);

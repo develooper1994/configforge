@@ -1672,6 +1672,25 @@ class Encoding(unittest.TestCase):
         with patched, raised:
             cf.Builder().file("f", rank.USER_FILE, self.path, encoding="windows-1254")
 
+    def test_what_is_not_there(self):
+        def make():
+            return cf.Builder().define_text("db.password", flags=flag.REQUIRED)
+        with self.assertRaisesRegex(cf.Error, "is required"):
+            make().ask(lambda key: None).create()
+        self.assertEqual(make().ask(lambda key: key + "!").create()["db.password"],
+                         "db.password!")
+        with self.assertRaises(KeyError):
+            make().ask(lambda key: {}[key]).create()
+        with self.assertLogs("configforge", "WARNING") as log:
+            cf.Builder().file("f", rank.USER_FILE, "no.json", flags=cf.OPTIONAL).log(
+            ).missing("f").create()
+        self.assertIn("no.json", log.output[0])
+        with self.assertRaisesRegex(cf.Error, "no.json"):
+            cf.Builder().file("f", rank.USER_FILE, "no.json", flags=cf.OPTIONAL).missing(
+                level=logging.ERROR).create()
+        with self.assertRaises(ValueError):
+            cf.Builder().missing("f", 5)
+
     def test_a_library_of_an_earlier_version_names_what_it_has_not(self):
         b = cf.Builder()
         for name, call in {

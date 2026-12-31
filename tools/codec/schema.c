@@ -32,7 +32,7 @@ cf_bool codec_schema_flag(codec_schema* s, const char* arg) {
 }
 
 int codec_depth(const char* option, const char* next, size_t* out) {
-    const size_t most = (size_t)CF_MAX_DEPTH;
+    const size_t most = (size_t)CF_DEPTH_CEILING;
     size_t       n    = 0u;
     const char*  p;
 
@@ -43,10 +43,7 @@ int codec_depth(const char* option, const char* next, size_t* out) {
         n = n * 10u + (size_t)(*p - '0');
     }
     if (p == next || *p != '\0' || n == 0u || n > most) {
-        fprintf(stderr,
-                "codec: %s takes 1 to %u; a build with -DCF_MAX_DEPTH=<n> "
-                "reads deeper\n",
-                option, (unsigned)most);
+        fprintf(stderr, "codec: %s takes 1 to %u\n", option, (unsigned)most);
         return -1;
     }
     *out = n;

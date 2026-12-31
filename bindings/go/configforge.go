@@ -555,9 +555,26 @@ func (b *Builder) DocumentWriteDepth(maxDepth uint) *Builder {
 	return b
 }
 
+// MissingIsError makes it an error of Create that an optional source - by its
+// name or its path - is not there, or that no source gives a key. "" is every
+// optional source and every key left with no value.
+func (b *Builder) MissingIsError(what string) *Builder {
+	if h := b.live(); h != nil {
+		var w *C.char
+		if what != "" {
+			w = C.CString(what) // copied by the library
+			defer C.free(unsafe.Pointer(w))
+		}
+		if C.cf_builder_missing(h, w, C.CF_LOG_ERROR) == 0 {
+			b.err = &Error{Code: -1, Name: "memory", Message: "no room for the level"}
+		}
+	}
+	return b
+}
+
 func pastDepth(n uint) error {
 	return &Error{Code: -1, Name: "argument",
-		Message: fmt.Sprintf("a depth of %d is past the library's CF_MAX_DEPTH", n)}
+		Message: fmt.Sprintf("a depth of %d is past the most the library takes", n)}
 }
 
 // Close discards a Builder without resolving it. Calling it more than once

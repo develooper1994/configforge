@@ -51,7 +51,7 @@ typedef struct ub_scan {
     cfi_bin   b;
     int       depth; /* of `level`, -1 before the top */
     cf_u64    bare;  /* the items that took no byte */
-    ub_level* level; /* CF_MAX_DEPTH of them, the sink's */
+    ub_level* level; /* b.most of them, the sink's */
 } ub_scan;
 
 static size_t ub_at(const ub_scan* s) {
@@ -246,7 +246,7 @@ static cf_bool ub_open(ub_scan* s, size_t start, cf_bool array, const char* name
     l.start = start;
     l.array = array;
     l.ends  = (array != CF_FALSE) ? ']' : '}';
-    if ((s->depth + 1) >= CF_MAX_DEPTH) {
+    if ((s->depth + 1) >= s->b.most) {
         return cfi_bin_deep(&s->b, start);
     }
     opened = (array != CF_FALSE) ? out->begin_array(out->ctx, name, nlen)

@@ -50,7 +50,8 @@ CF_NODISCARD CF_API cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in,
                                         const cf_allocator* alloc, cf_error* err);
 
 /* cf_dom_read of a document of at most `max_depth` levels, itself the first;
-   0 is the build's CF_MAX_DEPTH, and a larger number does not raise it. A
+   0 is the build's CF_MAX_DEPTH, and a larger number raises it up to
+   CF_DEPTH_CEILING (D-331). A
    deeper one is refused with CF_REASON_DEPTH. (2.15, D-330)
    Guarantee: strong. As cf_dom_read. */
 CF_NODISCARD CF_API cf_dom* cf_dom_read_within(const cf_codec* c, const cf_blob* in,
@@ -123,8 +124,9 @@ CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c,
                                          cf_sink* out, cf_error* err);
 
 /* cf_dom_write of at most `max_depth` levels, the document the first: 0 is the
-   build's CF_MAX_DEPTH, which is the readers' too, and a larger number does not
-   raise it. A deeper tree is refused with CF_REASON_DEPTH. (2.15, D-330)
+   build's CF_MAX_DEPTH, which is the readers' too; a larger number raises it up
+   to CF_DEPTH_CEILING (D-331), and 0 writes a tree as deep as it was read. A
+   deeper tree is refused with CF_REASON_DEPTH. (2.15, D-330)
    Guarantee: basic. As cf_dom_write. */
 CF_NODISCARD CF_API cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c,
                                                 size_t max_depth, cf_sink* out,

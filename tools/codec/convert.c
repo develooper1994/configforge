@@ -263,6 +263,13 @@ static int cv_report(const cv_say* k, const cv_args* a, const cf_codec* from, in
     return 0;
 }
 
+/* The encoder is given room for the deepest the tree may be, which --max-depth
+   said, and for what --max-write-depth allows. */
+static void cv_depths(cv_tree* t, const cv_args* a) {
+    t->write_depth =
+        (a->by.write_depth > a->by.depth) ? a->by.write_depth : a->by.depth;
+}
+
 /* cv_convert with the texts that were named opened: those to stay tables are tables of
    the target. `*said`: the reason of a refusal is printed already. */
 static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
@@ -281,7 +288,8 @@ static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
         return 2;
     }
     if (a->em.rules == NULL && a->em.depth == NULL) {
-        rc = cv_read(ar, in, from, &t, err);
+        rc = cv_read_within(ar, in, from, &t, a->by.depth, err);
+        cv_depths(&t, a);
         if (rc == 0 && a->rows != NULL) {
             rc = cv_rows(&t, a->rows, from, to, err);
         }
@@ -290,7 +298,8 @@ static CF_NOINLINE int cv_opened(cv_args* a, cf_arena* ar, const cf_blob* in,
     rc    = em_ready(&a->em);
     *said = (rc != 0) ? CF_TRUE : CF_FALSE;
     if (rc == 0) {
-        rc = cv_read(ar, in, from, &t, err);
+        rc = cv_read_within(ar, in, from, &t, a->by.depth, err);
+        cv_depths(&t, a);
     }
     if (rc == 0 && a->rows != NULL) {
         rc = cv_rows(&t, a->rows, from, to, err);
@@ -489,7 +498,7 @@ static CF_NOINLINE int cv_to_sql(cv_args* a, cf_arena* ar) {
             return rc;
         }
     }
-    rc = cv_read(ar, &blob, from, &t, &err);
+    rc = cv_read_within(ar, &blob, from, &t, a->by.depth, &err);
     if (rc == 0 && table != NULL) {
         rc = sq_table_ok(table, strlen(table), dialect, &err);
         if (rc != 0) {

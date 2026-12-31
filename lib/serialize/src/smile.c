@@ -47,7 +47,8 @@ typedef struct sm_scan {
     int      depth; /* of `array`, -1 before the top */
     sm_table names;
     sm_table texts;
-    char     array[CF_MAX_DEPTH]; /* whether each open container is one */
+    char*    array; /* whether each open container is one */
+    char     own[CF_MAX_DEPTH];
 } sm_scan;
 
 static size_t sm_at(const sm_scan* s) {
@@ -267,7 +268,7 @@ static cf_bool sm_open(sm_scan* s, size_t start, cf_bool array, const char* name
     const cf_doc_sink* out = s->b.out;
     cf_bool            opened;
 
-    if ((s->depth + 1) >= CF_MAX_DEPTH) {
+    if ((s->depth + 1) >= s->b.most) {
         return cfi_bin_deep(&s->b, start);
     }
     opened = (array != CF_FALSE) ? out->begin_array(out->ctx, name, nlen)
@@ -519,6 +520,10 @@ static cf_bool sm_document(sm_scan* s) {
     s->depth = -1;
     (void)memset(&s->names, 0, sizeof s->names);
     (void)memset(&s->texts, 0, sizeof s->texts);
+    s->array = (char*)cfi_bin_room(&s->b, s->own, sizeof *s->array);
+    if (s->array == NULL) {
+        return CF_FALSE;
+    }
     if (!sm_header(s)) {
         return CF_FALSE;
     }

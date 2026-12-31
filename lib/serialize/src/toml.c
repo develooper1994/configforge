@@ -146,6 +146,9 @@ typedef struct toml_node {
     cf_u8    elem; /* an element of an array, named by its number */
 } toml_node;
 
+/* A string shorter than this needs no text storage of the sink. */
+#define TOML_LOCAL 256
+
 typedef struct toml_scan {
     cfi_text             t;
     const char*          file;
@@ -156,6 +159,7 @@ typedef struct toml_scan {
     const char**         last_append;   /* by depth, only in the ordered second pass */
     const char*          section_close; /* source end of the last replayed section */
     int                  depth;         /* nesting inside one value */
+    int                  most;          /* and what it may reach (D-331) */
     toml_open            open[TOML_MAX_DEPTH]; /* the header path currently open */
     int                  nopen;
     char*                names; /* names_buf, or a block the sink lent (D-176) */
@@ -167,7 +171,9 @@ typedef struct toml_scan {
     cf_bool              long_number; /* the number read is past its buffer */
     char*                tbuf; /* a long string with escapes: NULL, or a block lent */
     size_t               tcap;
-    char                 names_buf[CF_KEY_MAX];
+    char*                local; /* TOML_LOCAL bytes for a string being read, one for
+                                   the document: toml_value calls itself */
+    char names_buf[CF_KEY_MAX];
     /* The paths of the arrays closed so far, for a sink without workspace. */
     unsigned char closed_buf[CF_KEY_MAX + TOML_MAX_DEPTH + sizeof(toml_len)];
 
@@ -2029,7 +2035,7 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
     cf_u32  count = 0;
     cf_bool run   = CF_FALSE; /* whether toml_numbers is to be asked */
 
-    if (++s->depth > TOML_MAX_DEPTH) {
+    if (++s->depth > s->most) {
         return toml_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
     if (!toml_emit_begin(s, name, nlen, CF_TRUE, s->t.p)) {
@@ -2107,7 +2113,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
     cf_u32  body  = s->body;
     cf_u32  many  = s->many;
 
-    if (++s->depth > TOML_MAX_DEPTH) {
+    if (++s->depth > s->most) {
         return toml_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
     if (!toml_emit_begin(s, name, nlen, CF_FALSE, s->t.p)) {
@@ -2208,10 +2214,9 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         return toml_inline_table(s, name, nlen, node);
     case '"':
     case '\'': {
-        char          local[256];
-        char*         text = (s->tbuf != NULL) ? s->tbuf : local;
+        char*         text = (s->tbuf != NULL) ? s->tbuf : s->local;
         char* const   into = text;
-        const size_t  room = (s->tbuf != NULL) ? s->tcap : sizeof local;
+        const size_t  room = (s->tbuf != NULL) ? s->tcap : (size_t)TOML_LOCAL;
         const char*   lies;
         cf_text_track tr = s->t.tr;
         size_t        n;
@@ -2236,7 +2241,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             cf_value_text(&v, lies, n);
             return toml_emit_text(s, name, nlen, &v, &at, start);
         }
-        if (n >= sizeof local) {
+        if (n >= (size_t)TOML_LOCAL) {
             if (!cfi_doc_sink_has_text(s->out)) {
                 return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at.line, at.col,
                                        cfi_text_offset(&s->t, start), CF_REASON_STORAGE,
@@ -3072,12 +3077,14 @@ static cf_bool toml_plan(toml_scan* s, const cf_text_track* tr) {
 }
 
 /* The document, its text at s->t. */
-static cf_bool toml_document(toml_scan* s, const cf_doc_sink* out, cf_error* err,
-                             cfi_toml_position_fn position,
-                             cfi_toml_observer*   position_ctx) {
+static CF_NOINLINE cf_bool toml_document(toml_scan* s, const cf_doc_sink* out,
+                                         cf_error* err, cfi_toml_position_fn position,
+                                         cfi_toml_observer* position_ctx) {
+    char                local[TOML_LOCAL];
     const cf_text_track tr = s->t.tr;
     cf_bool             ok;
 
+    s->local        = local;
     s->out          = out;
     s->err          = err;
     s->position     = position;
@@ -3087,6 +3094,7 @@ static cf_bool toml_document(toml_scan* s, const cf_doc_sink* out, cf_error* err
     s->ncap         = sizeof s->names_buf;
     s->klimit       = cf_sink_key_limit(out);
     s->numbers      = cfi_sink_numbers(out);
+    s->most         = (int)cfi_doc_sink_depth(out);
     if (s->klimit > (size_t)65535u) {
         s->klimit = 65535u;
     }
@@ -3112,6 +3120,7 @@ static cf_bool toml_document(toml_scan* s, const cf_doc_sink* out, cf_error* err
     if (ok == CF_TRUE) {
         ok = toml_read(s, &tr);
     }
+    s->local = NULL;
     return ok;
 }
 

@@ -46,7 +46,7 @@ typedef struct bs_level {
 typedef struct bs_scan {
     cfi_bin   b;
     int       depth; /* of `level`, -1 before the top */
-    bs_level* level; /* CF_MAX_DEPTH of them, the sink's */
+    bs_level* level; /* b.most of them, the sink's */
 } bs_scan;
 
 static size_t bs_at(const bs_scan* s) {
@@ -250,7 +250,7 @@ static cf_bool bs_enter(bs_scan* s, size_t start, cf_bool array, const char* nam
         return cfi_bin_fail(&s->b, start, CF_REASON_SYNTAX,
                             "the element is longer than its document");
     }
-    if ((s->depth + 1) >= CF_MAX_DEPTH) {
+    if ((s->depth + 1) >= s->b.most) {
         return cfi_bin_deep(&s->b, start);
     }
     opened = array ? out->begin_array(out->ctx, name, nlen)

@@ -253,7 +253,7 @@ static cf_bool yaml_lead(yaml_enc* e, const char* name, size_t n) {
 }
 
 static cf_bool yaml_enc_open(yaml_enc* e, const char* name, size_t n, cf_bool seq) {
-    if (e->depth >= CF_MAX_DEPTH) {
+    if (e->depth >= e->most) {
         return CF_FALSE;
     }
     if (e->depth > 0) {
@@ -406,6 +406,9 @@ cf_bool cfi_yaml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     }
     memset(e, 0, sizeof *e);
     e->out            = out;
+    e->most           = CF_MAX_DEPTH;
+    e->is_seq         = e->own_seq;
+    e->empty          = e->own_empty;
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = yaml_enc_table;
     sink->begin_array = yaml_enc_array;
@@ -413,6 +416,19 @@ cf_bool cfi_yaml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     sink->end         = yaml_enc_end;
     sink->ctx         = e;
     return CF_TRUE;
+}
+
+size_t cfi_yaml_enc_room(size_t most) {
+    return 2u * (most + 1u);
+}
+
+void cfi_yaml_enc_deepen(void* state, void* room, size_t most) {
+    yaml_enc* const e = (yaml_enc*)state;
+
+    (void)memset(room, 0, cfi_yaml_enc_room(most));
+    e->is_seq = (unsigned char*)room;
+    e->empty  = &((unsigned char*)room)[most + 1u];
+    e->most   = (int)most;
 }
 
 #endif /* CF_WITH_YAML && CF_WITH_EMIT */
