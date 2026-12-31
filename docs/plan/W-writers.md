@@ -18,31 +18,6 @@ What holds for every card here:
   `scripts/check/mutation-long.txt`. docs/Formats.md, README's table and CHANGELOG say it.
 - Tests: the format's own unit test, `unit.test_fuzz`'s round trip, `codec.convert`.
 
-<a id="w-2"></a>
-## W-2 - A writer of KDL
-
-* **id**: W-2
-* **goal**: `convert --to kdl` writes a KDL 2 document.
-* **why**: KDL is read, by D-146, and not written.
-* **needs**: nothing
-* **size**: small
-* **version**: 2.16.0
-* **status**: open
-* **decided**:
-  * The projection D-146 reads, the other way: a key is a node, a value its one argument, a table its children, an array its arguments when it holds values only.
-  * An array of tables or of arrays is refused if D-146 has no form for it that is read back the same.
-  * A name that is no bare identifier and every text is quoted; `#true`, `#false`, `#null`.
-* **files**: `lib/serialize/src/kdl_emit.c`, new; `lib/serialize/src/kdl.c`; its unit test.
-* **steps**:
-  1. The test first: documents of every type, name and depth written and read again. See it fail: the codec has no writer.
-  2. The writer, and what it refuses.
-  3. The other reader over the same documents, and the round trip in `unit.test_fuzz`.
-  4. The documents.
-* **accept**: the documents read by `@bgotink/kdl`, which held the reader too, to the same values.
-* **stop if**: a value of the model has two readings in D-146.
-* **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: empty.
-
 <a id="w-3"></a>
 ## W-3 - Writers of HOCON and HCL
 

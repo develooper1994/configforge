@@ -467,3 +467,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | P-20 | Where we are weakest first, by code that every format shares | d0e8e504 | P-measured.md |
 | P-21-m | One large document on many cores: measured, not built | 7e1f8ea9 | P-measured.md |
 | W-1 | A writer of `.properties` | b6c9f231 | W-writers.md |
+| W-2 | A writer of KDL | ed6f7adc | W-writers.md |

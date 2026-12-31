@@ -7,7 +7,7 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-2.16.0: the writers of the formats that describe themselves, W-2, W-3, W-4, W-5;
+2.16.0: the writers of the formats that describe themselves, W-3, W-4, W-5;
 then speed again, and the release by `HANDOFF.md`.
 
 2.17.0: the writers that need a schema or make one, W-6, W-7, W-8, W-9.
