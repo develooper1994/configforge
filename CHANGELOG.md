@@ -8,6 +8,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `configforge codec repair` mends a broken JSON or YAML document where the fault has one meaning, says each change with its place, and refuses the rest (D-333)
+- `configforge query --emit-c <name>` writes a statement as a C function over the library's readers, for a program with no SQLite and no SQL in it (D-334)
+
+### Fixed
+
+- `configforge query` prints a real with the digits that make it: it printed 15, so 9007199254740992.0 came out as 9007199254740990.0
 
 ## 2.15.0 — 2026-12-31
 

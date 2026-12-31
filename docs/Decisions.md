@@ -353,6 +353,7 @@ gets reopened every six months.
 | [D-331](decisions/D-331.md) | A document's depth can be raised while the program runs, up to 1024 | replaces part of D-330 | Built |
 | [D-332](decisions/D-332.md) | What is not there has a level, and the program may answer for it | — | Built |
 | [D-333](decisions/D-333.md) | A broken document is mended only where the fault has one meaning | — | Built |
+| [D-334](decisions/D-334.md) | A query built into a program is a function over the reader's events | — | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

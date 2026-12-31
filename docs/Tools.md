@@ -1407,7 +1407,7 @@ only reads, but for [`UPDATE`](#update) of a document.
 ```text
 configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
                   [--format table|json|csv|<format>] [--name <key>]
-                  [--emit-sql standard]
+                  [--emit-sql standard] [--emit-c <name>]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
                   [--pushdown on|off] [--explain] [--stats]
 configforge query "UPDATE <name> SET <column> = <value>[, ...] [WHERE ...]"
@@ -1775,6 +1775,43 @@ SQLite (`query.replay`); another engine may refuse a comparison of text
 with a number, or order text by its own collation, and so does SQLite where
 a relation is bound to a column that declares one. A `SELECT` without
 `FROM` has no standard spelling and is not exported.
+
+### --emit-c
+
+`--emit-c <name>` runs no statement either. It prints a C file with one
+function that does what the statement does, by this library's readers: no
+SQLite in the program, and no SQL in it (D-334).
+
+```sh
+configforge query "SELECT name, port FROM s WHERE port > 8000" \
+  --source "s=app.yaml#services" --emit-c big_ports > big_ports.h
+```
+
+```c
+#define BIG_PORTS_IMPLEMENTATION /* in one file of the program */
+#include "big_ports.h"
+
+static cf_bool show(void* ctx, const cf_value* row) {
+    printf("%s\n", row[BIG_PORTS_0_NAME].u.t.p);
+    return CF_TRUE; /* CF_FALSE stops the reading */
+}
+
+ok = big_ports(&doc, show, NULL, &err); /* doc: a cf_blob, cf_blob_file() */
+```
+
+* It is C89, and C++ takes it too. It links `configforge` or
+  `configforge_serialize`.
+* The source is the records of one JSON, JSON5, JSON Lines, YAML, CBOR or
+  MessagePack document. The function reads any document of that format with
+  records at that path and columns of those types, and refuses another.
+* A result is a column. The condition may have comparisons, `IN`,
+  `BETWEEN`, `IS NULL`, `AND`, `OR` and `NOT`. Functions, `LIKE`, joins,
+  `GROUP BY`, `ORDER BY`, a row limit and a text compared with a number are
+  refused, and nothing is written.
+* A column that is NULL has the type `CF_TYPE_NULL`, whatever it is declared
+  as; a boolean is the integer 0 or 1.
+* Where a document is refused halfway, the rows given before are not to be
+  used.
 
 ### Running and limits
 

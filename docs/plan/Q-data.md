@@ -12,34 +12,6 @@ Q-16 (texts in `UPDATE`) and Q-18-m (`codec repair`) are in
 
 All of them are open for 2.16.0 (the maintainer, 2026-12-31: "add them all to the next version").
 
-<a id="q-14-m"></a>
-## Q-14-m - A query becomes C code that uses the library
-
-* **id**: Q-14-m
-* **goal**: `configforge query "<statement>" --emit-c <name>` writes a C file with one function that does what the statement does, by calls of this library, so that a program has the query built in, without SQLite and without SQL at run time.
-* **why**: the maintainer's, 2026-12-28: *"a very far idea, only parked for now: to produce C code that uses the library from the SQL-like language"*.
-* **needs**: nothing
-* **size**: large
-* **version**: 2.16.0
-* **status**: open
-* **decided**:
-  * No language of our own beyond that small subset (the maintainer, 2026-12-28: a language like SQL would become very complicated). A statement outside it is refused, and `query` runs it as today.
-  * SQLite helps where the program is made and is not put into it: it says whether the statement is right, and the tests hold the generated code to its rows. Put into the program it would want the statement as a text, which is what this is to be without, and about 1 MB. Its own program of a statement (`EXPLAIN`) is no promised interface, so the subset is read here.
-  * What it is for, beside speed: no SQL is read when the program runs, so none can be injected, and its text is not in the program. The names of the keys stay in it, for the document is searched by them; it makes reading the program harder and is no protection of a secret.
-  * A small first step if it opens: one source, `SELECT` of columns, `WHERE` with comparisons, `AND` and `OR`, `LIMIT`. A join, a group and an order want tables in memory, which is an engine; they are refused by name.
-  * `configforge gen` already writes C from a contract. The code goes through its writer and its rules for names, and is no second generator.
-* **files**: `tools/query/subset.c` for the statement as it is read today; `tools/query/emit_c.c`, new; `tests/query/emit_c.cmake`, new; the documents.
-* **steps**:
-  1. Three programs by hand for one document and `SELECT name, port FROM s WHERE port > 8000`: over SQLite as `query` does it, over the document tree, and over the events of the reader. Their time and size in the notes; the card stops here when nothing is gained.
-  2. The test: a statement, its C compiled and run, and its rows beside those of `query`. See it fail.
-  3. The writer for one source, columns, comparisons, `AND`, `OR` and `LIMIT`, by the names and the escaping of `configforge gen`; everything else refused by name.
-  4. Random statements of the subset on random documents: the rows are those of `query`.
-  5. The documents; ACCEPT.
-* **accept**: the generated function gives the rows of `query` on random documents, and is ahead of it in time by enough to be worth keeping.
-* **stop if**: the three programs written by hand show no gain that matters.
-* **docs**: `docs/Tools.md`.
-* **notes**: empty.
-
 <a id="q-17-m"></a>
 ## Q-17-m - `configforge jq`: a jq program over any format, with no JSON between
 

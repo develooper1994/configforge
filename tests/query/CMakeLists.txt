@@ -38,6 +38,26 @@ add_test(
     -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/pilot.cmake)
 
+# Q-14-m: a statement as a C function; what the tool wrote is compiled here.
+if(CF_WITH_YAML AND CF_WITH_REAL)
+  add_executable(query_emit_c_test emit_c_test.c)
+  target_link_libraries(query_emit_c_test PRIVATE configforge)
+  set_target_properties(
+    query_emit_c_test
+    PROPERTIES C_STANDARD 90
+               C_STANDARD_REQUIRED ON
+               C_EXTENSIONS OFF)
+  configforge_apply_warnings(query_emit_c_test)
+  add_test(
+    NAME query.emit_c
+    COMMAND
+      ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+      -DBUSY=$<TARGET_FILE:query_emit_c_test>
+      -DDATA=${CMAKE_CURRENT_SOURCE_DIR}/data
+      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/emit_c_work -P
+      ${CMAKE_CURRENT_SOURCE_DIR}/emit_c.cmake)
+endif()
+
 # Q-8: a document changed by UPDATE.
 add_test(
   NAME query.update

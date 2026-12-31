@@ -155,6 +155,20 @@ Now `git diff` of a file that was also formatted again shows the one value:
 +server.port	int	9000
 ```
 
+### A question your program asks every time
+
+Write it as SQL once, and let the tool write the C. The program has no SQLite
+in it and no SQL to inject into, and on a small file it is about 25 times
+faster than going through one:
+
+```sh
+configforge query "SELECT name, port FROM s WHERE port > 8000" \
+  --source "s=app.yaml#services" --emit-c big_ports > big_ports.h
+```
+
+`big_ports(&doc, each_row, ctx, &err)` calls `each_row` for every row
+([Tools.md](Tools.md#--emit-c)).
+
 ### Ask a log a question
 
 No import, no database:

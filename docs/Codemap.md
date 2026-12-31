@@ -6768,6 +6768,40 @@
 - relation 286-324
 - export_text 329-349
 - q_emit 351-376
+`tools/query/emit_c.c`
+- struct ec_out 29-43
+- ec_fail 45-50
+- ec_table 52-54
+- ec_slot 57-64
+- ec_literal 72-92
+- ec_integer 96-127
+- ec_comment 130-145
+- ec_type 151-153
+- ec_is_text 155-160
+- ec_is_real 162-167
+- ec_number 169-184
+- ec_one_kind 188-200
+- ec_turned 202-208
+- ec_compare 210-260
+- ec_joined 265-279
+- ec_not 281-286
+- ec_condition 288-353
+- ec_columns 360-386
+- ec_is_name 388-400
+- ec_in_order 404-415
+- ec_ask 417-480
+- ec_lines 487-497
+- ec_enum 500-514
+- ec_header 516-558
+- ec_helpers 561-598
+- ec_state 600-620
+- ec_steps 622-648
+- ec_values 650-700
+- ec_events 702-749
+- ec_ends 751-774
+- ec_function 776-814
+- ec_file 816-837
+- q_emit_c 839-869
 `tools/query/lite.c`
 - struct lite_state 14-33
 - plain_type 37-47
@@ -6797,44 +6831,44 @@
 - q_progress 89-91
 - result_free 97-112
 - dup_bytes 114-123
-- collect 126-214
-- shown 220-222
-- shown_len 224-229
-- print_blob 231-242
-- pad 244-250
-- print_table 253-292
-- q_print_text 294-313
-- json_number 316-326
-- print_json 329-355
-- csv_field 359-379
-- print_csv 381-402
-- help 408-441
-- usage 443-446
-- statement_of 450-487
-- enum q_format 489-494
-- struct q_options 497-515
-- struct q_catalog 519-524
-- adapter_of 527-537
-- kept 539-547
-- table_info_sql 549-564
-- columns_of 568-621
-- catalog_sources 624-652
-- open_views 659-695
-- standard_like 699-713
-- execute 716-752
-- fill_rest 755-790
-- run 792-924
-- budget 928-939
-- whole_source 942-970
-- option 973-1051
-- format_ready 1054-1069
-- uses_source 1072-1081
-- answer 1084-1118
-- whole_ready 1121-1146
-- whole_write 1149-1183
-- whole 1185-1211
-- whole_limits 1214-1222
-- tool_main 1224-1299
+- json_number 126-136
+- collect 139-236
+- shown 242-244
+- shown_len 246-251
+- print_blob 253-264
+- pad 266-272
+- print_table 275-314
+- q_print_text 316-335
+- print_json 338-364
+- csv_field 368-388
+- print_csv 390-411
+- help 417-450
+- usage 452-455
+- statement_of 459-496
+- enum q_format 498-503
+- struct q_options 506-525
+- struct q_catalog 529-534
+- adapter_of 537-547
+- kept 549-557
+- table_info_sql 559-574
+- columns_of 578-631
+- catalog_sources 634-662
+- open_views 669-705
+- standard_like 709-723
+- execute 726-762
+- fill_rest 765-800
+- run 802-935
+- budget 939-950
+- whole_source 953-981
+- option 984-1068
+- format_ready 1071-1086
+- uses_source 1089-1098
+- answer 1101-1135
+- whole_ready 1138-1163
+- whole_write 1166-1200
+- whole 1202-1228
+- whole_limits 1231-1239
+- tool_main 1241-1316
 `tools/query/node_view.c`
 - q_type_name 15-35
 - q_limits_init 37-46

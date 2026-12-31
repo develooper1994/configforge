@@ -461,3 +461,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-15 | Texts in `query`: seven functions | 05ff0dc2 | Q-data.md |
 | Q-16 | Texts in `UPDATE` | 21d6456a | Q-data.md |
 | Q-18-m | `codec repair`: a broken document mended | 14f37935 | Q-data.md |
+| Q-14-m | A query as C code: `--emit-c` | @@ | Q-data.md |
