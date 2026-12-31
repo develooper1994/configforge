@@ -268,6 +268,15 @@ const char* cfi_text_blank_run(cf_text_track* t, const char* p, const char* end)
     return p;
 }
 
+/* What most often ends white space, a value or a mark: no blank of any set, and
+   nothing that begins a comment. */
+CF_INLINE cf_bool space_ends(char c) {
+    return (((unsigned char)c > 0x20u) && ((unsigned char)c < 0x7Fu) && (c != '/') &&
+            (c != '#'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
                  const char* end, const char** bad) {
     const char* p = *pp;
@@ -279,15 +288,10 @@ int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp,
         p = space_words(t, p, end);
     }
 #endif
-    while (p < end) {
+    while ((p < end) && !space_ends(*p)) {
         size_t      n;
         const char* next;
 
-        /* Most often a value or a mark ends it: neither a blank nor a comment. */
-        if (((unsigned char)(*p - '!') < (unsigned char)(0x7Fu - 0x21u)) &&
-            (*p != '/') && (*p != '#')) {
-            break;
-        }
         if (*p == ' ') { /* a blank of every set: the indentation */
             ++p;
             continue;

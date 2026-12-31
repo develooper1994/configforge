@@ -3960,35 +3960,35 @@
 - js_members 1359-1430
 - js_counted 1433-1444
 - js_scalar_at 1448-1533
-- js_start 1535-1553
-- js_top 1556-1572
-- js_bottom 1575-1587
-- js_document 1590-1594
-- js_part_members 1598-1633
-- cfi_json_part 1635-1655
-- js_lines 1661-1713
-- jsonl_decode 1715-1725
-- js_decode 1728-1744
-- js_open_feed 1748-1763
-- js_decode_feed 1766-1774
-- jsonl_decode_stream 1777-1785
-- json_decode_stream 1789-1793
-- json5_decode_stream 1795-1799
-- json_decode 1808-1815
-- cfi_json_projection_probe 1818-1824
-- json5_decode 1827-1834
-- cfi_json_decode_insitu 1837-1848
-- js_lazy_scan 1857-1865
-- js_lazy_string 1869-1917
-- js_lazy_word 1920-1926
-- js_lazy_name 1929-1951
-- js_lazy_walk 1955-2023
-- cfi_json_lazy_index 2025-2031
-- cfi_json_lazy_name 2033-2048
-- js_lazy_same 2051-2057
-- cfi_json_lazy_named 2059-2113
-- js_lazy_read 2116-2158
-- cfi_json_lazy_value 2160-2177
+- js_start 1535-1554
+- js_top 1557-1573
+- js_bottom 1576-1588
+- js_document 1591-1595
+- js_part_members 1599-1634
+- cfi_json_part 1636-1656
+- js_lines 1662-1714
+- jsonl_decode 1716-1726
+- js_decode 1729-1745
+- js_open_feed 1749-1764
+- js_decode_feed 1767-1775
+- jsonl_decode_stream 1778-1786
+- json_decode_stream 1790-1794
+- json5_decode_stream 1796-1800
+- json_decode 1809-1816
+- cfi_json_projection_probe 1819-1825
+- json5_decode 1828-1835
+- cfi_json_decode_insitu 1838-1849
+- js_lazy_scan 1858-1866
+- js_lazy_string 1870-1918
+- js_lazy_word 1921-1927
+- js_lazy_name 1930-1952
+- js_lazy_walk 1956-2024
+- cfi_json_lazy_index 2026-2032
+- cfi_json_lazy_name 2034-2049
+- js_lazy_same 2052-2058
+- cfi_json_lazy_named 2060-2114
+- js_lazy_read 2117-2159
+- cfi_json_lazy_value 2161-2178
 `lib/serialize/src/json_edit.c`
 - struct je_member 33-40
 - struct je_walk 42-55
@@ -5335,7 +5335,8 @@
 - space_blocks 152-181
 - space_words 187-255
 - cfi_text_blank_run 258-269
-- cf_text_skip 271-346
+- space_ends 273-278
+- cf_text_skip 280-350
 `lib/text/src/track.c`
 - cf_text_track_init 7-10
 - cf_text_track_line 12-15
@@ -5567,14 +5568,14 @@
 - ck_holds 266-285
 - ck_job 290-317
 - struct ck_cut 326-332
-- ck_piece 334-345
-- ck_border 350-357
-- ck_borders 360-382
-- ck_pieces 386-427
-- ck_file 430-457
-- ck_jobs 460-478
-- ck_args 481-529
-- codec_check 531-582
+- ck_piece 336-347
+- ck_border 352-359
+- ck_borders 362-384
+- ck_pieces 388-429
+- ck_file 432-459
+- ck_jobs 462-480
+- ck_args 483-531
+- codec_check 533-584
 `tools/codec/dump.c`
 - struct dp_frame 32-37
 - struct dp_ctx 39-51

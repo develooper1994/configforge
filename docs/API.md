@@ -9010,7 +9010,7 @@ CF_API int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char**
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L271).
+Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L280).
 
 Past blanks, comments and line breaks, counting each break in t.
 On refusal, bad and pp point at the refused byte or the end of an

@@ -331,6 +331,8 @@ typedef struct ck_cut {
     unsigned char*  held; /* one a piece */
 } ck_cut;
 
+/* The signature is tool_job's. */
+/* cppcheck-suppress constParameterCallback */
 static void ck_piece(void* ctx, size_t i) {
     const ck_cut* const k   = (const ck_cut*)ctx;
     cf_arena* const     ar  = cf_arena_new(NULL, 0);

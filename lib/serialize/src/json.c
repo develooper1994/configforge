@@ -1532,7 +1532,8 @@ static JS_ALIGNED cf_bool js_scalar_at(js_scan* s, const char* name, size_t nlen
     return CF_TRUE;
 }
 
-CF_INLINE void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err, cf_bool json5) {
+CF_INLINE void js_start(js_scan* s, const cf_doc_sink* out, cf_error* err,
+                        cf_bool json5) {
     s->out     = out;
     s->err     = err;
     s->depth   = 0;
@@ -1588,7 +1589,7 @@ CF_INLINE cf_bool js_bottom(js_scan* s) {
 
 /* The document, its text at s->t. */
 CF_INLINE cf_bool js_document(js_scan* s, const cf_doc_sink* out, cf_error* err,
-                           cf_bool json5) {
+                              cf_bool json5) {
     js_start(s, out, err, json5);
     return (js_top(s) && js_object(s, NULL, 0) && js_bottom(s)) ? CF_TRUE : CF_FALSE;
 }
