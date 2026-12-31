@@ -33,7 +33,9 @@ static void point(char* err, size_t cap, const char* sql, size_t at, const char*
     }
     /* A long line is shown around the place. */
     from = (at - start > 60u) ? at - 60u : start;
-    for (to = from; sql[to] != '\0' && sql[to] != '\n' && to - from < 100u; ++to) {
+    for (to = from;
+         sql[to] != '\0' && sql[to] != '\n' && sql[to] != '\r' && to - from < 100u;
+         ++to) {
     }
     len = to - from;
     for (i = 0; i < len; ++i) {
