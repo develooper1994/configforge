@@ -27,7 +27,7 @@ What holds for every card here:
 * **needs**: nothing
 * **size**: small
 * **version**: 2.16.0
-* **status**: open
+* **status**: done (b6c9f231)
 * **decided**:
   * A table is a prefix: `server.port=8080`. A name with a `.` in it is refused, since it would be read as two.
   * A value is its text; the reader gives text, as INI, XML and CSV do, and the contract types it (D-24).
