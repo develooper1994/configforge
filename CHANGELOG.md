@@ -3,6 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.16.0 — unreleased
+
+### Added
+
+- `configforge codec repair` mends a broken JSON or YAML document where the fault has one meaning, says each change with its place, and refuses the rest (D-333)
+
 ## 2.15.0 — unreleased
 
 ### Added

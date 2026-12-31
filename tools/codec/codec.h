@@ -30,6 +30,10 @@ int codec_textconv(int argc, char** argv);
 /* A file recoded to UTF-8 once, or checked to be UTF-8 (recode.c, D-108). */
 int codec_recode(int argc, char** argv);
 
+/* A document its reader refuses, mended where the fault has one meaning (repair.c,
+   Q-18-m). */
+int codec_repair(int argc, char** argv);
+
 /* A document written in another format (convert.c): `convert` with
    same_format false, `format` with it true, the target then being the
    document's own format. */

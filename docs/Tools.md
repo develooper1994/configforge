@@ -343,6 +343,8 @@ configforge codec unset <file> <key> [--as <format>] [--out <file>]
                                the file without that key
 configforge codec uncomment <file> [--as <format>] [--out <file>]
                                the file without its comments
+configforge codec repair <file> [--as json|yaml] [--truncated] [--write | --out <file>]
+                               a document that does not read, mended where the fault has one meaning
 configforge combine <file> <file>... [--out <file>] [--to <format>] [--on-conflict error|first|last] [--missing error|warn|ignore] [--overwrite] [--dry-run]
                                documents merged into one by their values
 configforge split <file> --part </path>=<file> [--to <format>]... [--rest <file> [--to <format>]] [--as <format>] [--overwrite] [--dry-run]
@@ -811,6 +813,48 @@ touched: an array made longer or shorter, a table or array as the value, a key
 the document has twice, a value the format cannot hold (D-130). Exit 0 done; 1
 refused, or `get` of a key that is not there; 2 unusable input; 3 the check
 refused what the editor wrote (a bug; nothing is written).
+
+### Mending a broken document
+
+`configforge codec repair` takes a JSON or YAML document that its reader
+refuses, mends what has one meaning, and shows the result. Each change is a
+line on standard error with its place in the file as it was; the file changes
+only with `--write`.
+
+```text
+$ cat app.json
+{
+  "host": "localhost"
+  "debug": True
+}
+$ configforge codec repair app.json
+codec repair: app.json:2:22: a comma put between this value and the next line
+codec repair: app.json:3:12: 'True' made 'true'
+{
+  "host": "localhost",
+  "debug": true
+}
+```
+
+| Mended | Refused, with its place |
+| ------ | ----------------------- |
+| a comma missing between two lines | two values on one line with nothing between: `[12 34]` may be one number |
+| Python's `True`, `False` and `None` | any other word, `NaN` among them |
+| curly quotes around a text | curly quotes with another quote inside |
+| a fence of Markdown around the document | anything else before or after the document |
+| YAML: tabs that indent | tabs that are read in two ways, by how wide a tab is |
+| with `--truncated`: what was open where the document was cut off is closed | a cut inside a text or a number, or after a key |
+
+* The result is read by the strict reader before it is shown. A document that is
+  right comes back byte for byte.
+* A comma too many, comments, single quotes and keys without quotes are JSON5:
+  `configforge convert broken.json --as json5 --to json`. The command says so when
+  that is all.
+* `--truncated` closes the document; what is missing stays missing.
+* Exit codes: 0 nothing to mend, or written with `--write` or `--out`; 1 shown and not
+  written; 2 refused, and nothing is shown.
+* Only this command mends. No program that loads a configuration does: a setting
+  that was guessed is worse than a file that is refused.
 
 ### Converting a file to UTF-8
 

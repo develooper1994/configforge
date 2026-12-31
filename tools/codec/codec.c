@@ -139,6 +139,11 @@ static int usage(void) {
         "  configforge codec recode <file> --check\n",
         "                                 whether the file is UTF-8, and if not what\n",
         "                                 it may be\n",
+        "  configforge codec repair <file> [--as json|yaml] [--truncated]\n",
+        "                                 [--write | --out <file>]\n",
+        "                                 a document that does not read, mended "
+        "where\n",
+        "                                 the fault has one meaning\n",
         "  configforge codec train <file>... --out <file> [--size <bytes>]\n",
         "                                 a zstd dictionary from files of one kind\n",
         "  configforge codec --version\n",
@@ -211,6 +216,9 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "recode") == 0) {
         return codec_recode(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "repair") == 0) {
+        return codec_repair(argc - 2, argv + 2);
     }
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("ConfigForge codec %s\n", cf_serialize_version());

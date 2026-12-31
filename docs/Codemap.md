@@ -5438,13 +5438,13 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 39-47
-- usage 49-154
-- codec_command 156-220
-- tool_main 222-224
+- usage 49-159
+- codec_command 161-228
+- tool_main 230-232
 `tools/codec/codec.h`
-- struct codec_schema 82-91
-- enum codec_missing 100-104
-- enum codec_packing 142-146
+- struct codec_schema 86-95
+- enum codec_missing 104-108
+- enum codec_packing 146-150
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/combine.c`
@@ -5737,6 +5737,44 @@
 - rc_check 101-125
 - rc_recode 128-154
 - codec_recode 156-230
+`tools/codec/repair.c`
+- enum rp_state 28-34
+- struct rp_place 37-40
+- struct rp_scan 42-61
+- struct rp_args 63-69
+- rp_usage 71-76
+- rp_say 82-90
+- rp_here 92-98
+- rp_refuse 100-103
+- rp_changed 105-108
+- rp_is_word 114-119
+- rp_curly 122-130
+- rp_put 132-135
+- rp_took 138-144
+- rp_straight 147-160
+- rp_curled 163-190
+- rp_plain 193-229
+- rp_opened 231-233
+- rp_close 236-256
+- rp_mark 259-273
+- rp_comma 276-282
+- rp_may 286-308
+- rp_value 310-338
+- rp_cut_off 341-368
+- rp_json 372-411
+- rp_untab 418-435
+- rp_same 437-456
+- rp_level 459-480
+- rp_tabs 483-513
+- rp_first_tab 516-528
+- rp_yaml 532-570
+- rp_line 577-585
+- rp_fence 589-625
+- rp_reads 629-652
+- rp_hint 655-664
+- rp_mend 667-721
+- rp_parse 723-751
+- codec_repair 753-795
 `tools/codec/schema.c`
 - struct sc_kind 14-17
 - codec_schema_flag 26-32

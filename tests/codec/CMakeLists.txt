@@ -41,6 +41,7 @@ set(cf_codec_scripts
     missing
     packed
     recode
+    repair
     schema
     textconv
     train)
