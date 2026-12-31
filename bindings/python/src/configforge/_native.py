@@ -234,7 +234,6 @@ for _name, _res, _args in [
     ("cf_builder_open", c_int, (B, c_char_p)),
     ("cf_builder_unknown", None, (B, c_int)),
     ("cf_builder_document_limits", c_int, (B, c_size_t, c_size_t)),
-    ("cf_builder_document_write_depth", c_int, (B, c_size_t)),
     ("cf_config_free", None, (C,)),
     ("cf_config_ref", None, (C,)),
     ("cf_has", c_int, (C, c_char_p)),
@@ -243,7 +242,6 @@ for _name, _res, _args in [
     ("cf_try_int", c_int, (C, c_char_p, POINTER(c_int64))),
     ("cf_try_text", c_int, (C, c_char_p, POINTER(POINTER(c_char)), POINTER(c_size_t))),
     ("cf_explain", c_size_t, (C, c_char_p, c_char_p, c_size_t)),
-    ("cf_explain_revealed", c_size_t, (C, c_char_p, c_char_p, c_size_t)),
     ("cf_inspect", c_size_t, (C, c_char_p, c_size_t)),
     ("cf_diff_text", c_size_t, (C, C, c_char_p, c_size_t)),
     ("cf_schema", c_size_t, (C, c_char_p, c_char_p, c_size_t)),
@@ -319,6 +317,8 @@ _declare("cf_emit_file", c_int, C, c_char_p, c_char_p, c_int, c_int, c_void_p, E
 _declare("cf_edit_changes", c_int, c_void_p, c_size_t, optional=True)
 _declare("cf_builder_profiles", c_int, B, c_char_p, c_char_p, optional=True)
 _declare("cf_builder_decoder", c_int, B, c_char_p, DECODE_FN, c_void_p, c_uint, optional=True)
+_declare("cf_builder_document_write_depth", c_int, B, c_size_t, optional=True)
+_declare("cf_explain_revealed", c_size_t, C, c_char_p, c_char_p, c_size_t, optional=True)
 _declare("cf_builder_missing", c_int, B, c_char_p, c_int, optional=True)
 _declare("cf_builder_ask", c_int, B, ASK_FN, c_void_p, optional=True)
 _declare("cf_builder_search_up", c_int, B, c_char_p, c_int, c_char_p, POINTER(c_char_p),

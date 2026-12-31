@@ -192,6 +192,53 @@ static void sl_named(void) {
     cf_config_free(c);
 }
 
+/* A value refused for its type is quoted in the reason, unless the name is a
+   secret's: by what was declared, or by what was given. */
+static void sl_refused(void) {
+    static const char* const keys[] = {"db.password", "auth.token", "db.port"};
+    size_t                   i;
+
+    for (i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
+        const cf_bool shown = (i == 2u) ? CF_TRUE : CF_FALSE;
+        cf_error      err   = CF_ERROR_INIT;
+        cf_pair       pair;
+        cf_builder*   b = cf_build(NULL);
+        cf_config*    c;
+
+        pair.key   = keys[i];
+        pair.value = "MARK-REFUSED";
+        cf_builder_memory(b, "mem", CF_RANK_USER_FILE, &pair, 1);
+        cf_builder_int(b, keys[i], 7, 0, 100000, 0);
+        c = cf_builder_create(b, &err);
+        check(c == NULL, "no integer is refused");
+        check((strstr(err.message, "MARK-REFUSED") != NULL) == (shown != CF_FALSE),
+              keys[i]);
+        has(err.message, keys[i], "the key is named");
+        cf_config_free(c);
+        cf_error_clear(&err);
+
+        b = cf_build(NULL);
+        cf_builder_memory(b, "mem", CF_RANK_USER_FILE, &pair, 1);
+        cf_builder_int(b, keys[i], 7, 0, 100000, 0);
+        cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+        c = cf_builder_create(b, &err);
+        check(c != NULL, "the default is taken");
+        cf_explain(c, keys[i], sl_buf, sizeof sl_buf);
+        check((strstr(sl_buf, "MARK-REFUSED") != NULL) == (shown != CF_FALSE),
+              "explain's reason");
+        if (cf_has_feature("report")) {
+            cf_report_info info = CF_REPORT_INFO_INIT;
+
+            info.mode = CF_REPORT_BLIND;
+            cf_report(c, &info, sl_buf, sizeof sl_buf);
+            check((strstr(sl_buf, "MARK-REFUSED") != NULL) == (shown != CF_FALSE),
+                  "a blind report's reason");
+        }
+        cf_config_free(c);
+        cf_error_clear(&err);
+    }
+}
+
 int main(void) {
     sl_report();
     sl_named();
@@ -199,5 +246,6 @@ int main(void) {
     sl_diff();
     sl_reference();
     sl_open();
+    sl_refused();
     return cf_test_done();
 }

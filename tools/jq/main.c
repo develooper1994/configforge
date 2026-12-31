@@ -436,6 +436,7 @@ static int publish(FILE* stage) {
     char   chunk[1024];
     size_t count;
 
+    jq_time_end();
     if (fflush(stage) != 0 || fseek(stage, 0, SEEK_SET) != 0) {
         return 0;
     }

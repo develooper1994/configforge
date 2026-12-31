@@ -539,6 +539,17 @@ static void null_said(cf_candidate* c) {
     c->reason  = "null, which says nothing";
 }
 
+/* Whether a refusal may not quote what `c` holds: a secret by its definition, or by
+   its name as what was declared or as what was given (D-329). */
+static cf_bool value_secret(const cf_def* d, const cf_candidate* c) {
+    const size_t n = strlen(d->key);
+
+    return (cfi_named_secret(d, d->key, n, d->type) ||
+            cfi_named_secret(d, d->key, n, c->value.type))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* One candidate against its definition: converted, type-checked and
    validated. NULL when it passes; a template passes until it is one. */
 static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
@@ -564,7 +575,7 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         (void)memset(&converted, 0, sizeof converted);
         if (!cfi_read_defined_text(d, &c->value.u.t, &converted, &why)) {
             *kind = CF_REFUSAL_TYPE;
-            if ((d->flags & CF_SENSITIVE) != 0u) {
+            if (value_secret(d, c) != CF_FALSE) {
                 return sealed(*kind, reason, rcap);
             }
             {
@@ -582,7 +593,7 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         }
         if (underflowed(ks, &c->value.u.t, &converted) != CF_FALSE) {
             *kind = CF_REFUSAL_NUMBER;
-            if ((d->flags & CF_SENSITIVE) != 0u) {
+            if (value_secret(d, c) != CF_FALSE) {
                 return sealed(*kind, reason, rcap);
             }
             (void)cf_fmt(reason, rcap, "\"%s\" is a real too small for a double",
@@ -600,7 +611,7 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
         ++rep->converted;
     } else if (((c->flags & CF_CAND_NUMBER_TEXT) != 0u) && (d->type != CF_TYPE_TEXT)) {
         *kind = CF_REFUSAL_NUMBER;
-        if ((d->flags & CF_SENSITIVE) != 0u) {
+        if (value_secret(d, c) != CF_FALSE) {
             return sealed(*kind, reason, rcap);
         }
         (void)cf_fmt(reason, rcap, "%s is a number no %s holds", c->value.u.t.p,
@@ -615,7 +626,7 @@ static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
            Coercing here would undo the only reason to have a typed
            source at all. */
         *kind = CF_REFUSAL_TYPE;
-        if ((d->flags & CF_SENSITIVE) != 0u) {
+        if (value_secret(d, c) != CF_FALSE) {
             return sealed(*kind, reason, rcap);
         }
         (void)cf_fmt(reason, rcap, "source supplied %s where %s was declared",

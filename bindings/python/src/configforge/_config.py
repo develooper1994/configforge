@@ -713,9 +713,13 @@ class Builder:
         depth of the readers; a depth past the library's own is a ``ValueError``."""
         if min(max_depth, max_bytes, max_write_depth) < 0:
             raise ValueError("a limit is not negative")
+        if max_write_depth:
+            n.needs("document_limits(max_write_depth=...)",
+                    "cf_builder_document_write_depth")
         b = self._live()
+        own = getattr(n.lib, "cf_builder_document_write_depth", None)
         if not (n.lib.cf_builder_document_limits(b, max_depth, max_bytes)
-                and n.lib.cf_builder_document_write_depth(b, max_write_depth)):
+                and (own is None or own(b, max_write_depth))):
             raise ValueError("a depth past the most the library takes: "
                              f"{max(max_depth, max_write_depth)}")
         return self
@@ -1021,6 +1025,7 @@ class Config(collections.abc.Mapping):
     def explain_revealed(self, key: str) -> str:
         """``explain`` with every secret shown: who reads the text is the
         caller's to answer for."""
+        n.needs("explain_revealed", "cf_explain_revealed")
         k = n.text(key)
         return n.render(lambda buf, cap: n.lib.cf_explain_revealed(self._c, k, buf, cap))
 

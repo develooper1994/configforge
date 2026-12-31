@@ -646,7 +646,9 @@ static cf_bool field_refused(const cf_config* c, const cf_field* f, cf_error* er
     return cf_error_set(err, CF_E_CONVERT, f->key, place, "%s%s%s: %s",
                         (place != NULL) ? place : "", (place != NULL) ? ": " : "",
                         f->key,
-                        ((f->flags & (unsigned)CF_SENSITIVE) != 0u)
+                        (((f->flags & (unsigned)CF_SENSITIVE) != 0u) ||
+                         (((f->flags & (unsigned)CF_NOT_SECRET) == 0u) &&
+                          cfi_named_secret(NULL, f->key, strlen(f->key), CF_TYPE_INT)))
                             ? "the value does not fit its member"
                             : why);
 }

@@ -49,3 +49,7 @@ int jq_limits_start(void) {
     (void)alarm(JQ_TIME_LIMIT);
     return 1;
 }
+
+void jq_time_end(void) {
+    (void)alarm(0u);
+}
