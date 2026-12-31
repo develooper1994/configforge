@@ -19,6 +19,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - XML with many small nested elements is read 10 to 22% faster: the look ahead for lists steps over an end tag without a search (P-20)
 - Long runs of spaces, tabs and line feeds are passed 64 bytes at a time where the processor has AVX2: documents that are mostly white space are read 20 to 50% faster, in JSON, YAML, TOML, INI and XML alike (P-20)
 - Very small JSON documents are read 7 to 12% faster (P-20)
+- KDL is written: `convert --to kdl`, `cf_emit` and `cf_dom_write` (W-2)
 - `.properties` is written: `convert --to properties`, `cf_emit` and `cf_dom_write` (W-1). Its reader takes a value of any length; one longer than two paths was refused
 - docs/Formats.md and `codec formats --format markdown` say reading and writing in columns of their own
 - CBOR numbers are read 2.2 to 2.5 times as fast, a list of small ones 1.4 times, records 1.2 to 1.4 times; MessagePack records 1.2 to 1.6 times, its numbers up to 1.25 times (P-20)

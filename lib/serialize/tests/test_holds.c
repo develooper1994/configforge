@@ -28,8 +28,8 @@ static void check(int ok, const char* what) {
 }
 
 static const char* const g_writers[] = {
-    "ini",    "json",  "json5", "toml", "yaml", "cbor",  "msgpack",   "bson",
-    "ubjson", "smile", "xml",   "csv",  "tsv",  "jsonl", "properties"};
+    "ini",    "json",  "json5", "toml", "yaml", "cbor",  "msgpack",    "bson",
+    "ubjson", "smile", "xml",   "csv",  "tsv",  "jsonl", "properties", "kdl"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
@@ -103,6 +103,11 @@ static void test_caps(void) {
             /* The one list is of tables, and names its columns (D-312). */
             check((holds & (CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
                             CF_HOLDS_NESTED_ARRAYS)) == CF_HOLDS_TABLE_ARRAYS,
+                  what);
+        } else if (strcmp(g_writers[i], "kdl") == 0) {
+            /* An array is a node's arguments, which are values (D-146). */
+            check((holds & (CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
+                            CF_HOLDS_NESTED_ARRAYS)) == 0u,
                   what);
         } else if ((c->caps & CF_CODEC_ARRAYS) != 0u) {
             check(has_all(holds, CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |

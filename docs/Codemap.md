@@ -3368,50 +3368,50 @@
 - struct cbor_enc 15-20
 - typedef cbor_enc_fits 23
 `lib/serialize/src/codec.c`
-- cf_codec_count 102-108
-- cf_codec_at 110-112
-- cf_codec_select 114-130
-- kind_add 134-142
-- cf_codec_kind 144-182
-- name_is 186-193
-- cf_codec_by_name 195-207
-- path_ext 219-236
-- ext_matches 238-254
-- cf_codec_by_path 256-269
-- cf_codec_among 271-290
-- codec_has_self 301-306
-- cf_codec_can_read 308-314
-- cfi_codec_decode_raw 316-329
-- guard_opens 342-349
-- guard_table 351-355
-- guard_array 357-361
-- guard_scalar 365-370
-- guard_end 372-379
-- guard_text 382-386
-- guard_work 389-393
-- guard_number 396-401
-- cfi_depth_guard_sink 403-439
-- cfi_depth_guard_said 441-461
-- guard_sink 465-490
-- cf_codec_decode 492-516
-- cf_codec_decode_insitu 518-567
-- codec_has_stream 574-579
-- cf_codec_decode_stream 585-650
-- struct cf_format_info 660-668
-- cf_format_of_path 738-751
-- cf_format_at 753-760
-- cf_format_holds 762-778
-- cf_format_reads 780-793
-- cf_format_limits 795-809
-- cf_format_option 811-823
-- cf_sink_key_limit 829-836
-- cfi_sink_numbers 838-843
-- cf_sink_number 845-853
-- cf_sink_grow 855-880
-- struct deeper 890-894
-- deeper_of 896-947
-- cfi_encoder_room 950-967
-- cfi_encoder_deepen 969-991
+- cf_codec_count 103-109
+- cf_codec_at 111-113
+- cf_codec_select 115-131
+- kind_add 135-143
+- cf_codec_kind 145-183
+- name_is 187-194
+- cf_codec_by_name 196-208
+- path_ext 220-237
+- ext_matches 239-255
+- cf_codec_by_path 257-270
+- cf_codec_among 272-291
+- codec_has_self 302-307
+- cf_codec_can_read 309-315
+- cfi_codec_decode_raw 317-330
+- guard_opens 343-350
+- guard_table 352-356
+- guard_array 358-362
+- guard_scalar 366-371
+- guard_end 373-380
+- guard_text 383-387
+- guard_work 390-394
+- guard_number 397-402
+- cfi_depth_guard_sink 404-440
+- cfi_depth_guard_said 442-462
+- guard_sink 466-491
+- cf_codec_decode 493-517
+- cf_codec_decode_insitu 519-568
+- codec_has_stream 575-580
+- cf_codec_decode_stream 586-651
+- struct cf_format_info 661-669
+- cf_format_of_path 742-755
+- cf_format_at 757-764
+- cf_format_holds 766-782
+- cf_format_reads 784-797
+- cf_format_limits 799-813
+- cf_format_option 815-827
+- cf_sink_key_limit 833-840
+- cfi_sink_numbers 842-847
+- cf_sink_number 849-857
+- cf_sink_grow 859-884
+- struct deeper 894-898
+- deeper_of 900-954
+- cfi_encoder_room 957-974
+- cfi_encoder_deepen 976-998
 `lib/serialize/src/codecs_internal.h`
 - struct cfi_depth_guard 80-86
 `lib/serialize/src/compose.c`
@@ -4044,52 +4044,69 @@
 - struct jsl_enc 49-52
 - typedef jsl_enc_fits 54
 `lib/serialize/src/kdl.c`
-- struct kd_scan 48-55
-- struct kd_item 58-63
-- kd_newline 71-88
-- kd_blank 91-103
-- kd_is_forbidden 107-124
-- kd_word 127-146
-- kd_checked 149-164
-- kd_comment 169-190
-- kd_blanks 193-210
-- kd_line_comment 213-217
-- kd_within 221-250
-- kd_between 253-272
-- kd_escape 278-308
-- kd_escaped_space 312-323
-- kd_bad_escape 325-328
-- kd_line 331-400
-- kd_gather_lines 404-462
-- kd_indent 465-473
-- kd_lines 477-551
-- kd_quoted 554-570
-- kd_is_raw 573-580
-- kd_is_digit 582-584
-- kd_unexpected 587-599
-- kd_string 602-640
-- kd_digits 645-654
-- kd_radix 657-694
-- kd_number 697-761
-- kd_keyword 764-795
-- kd_type 799-825
-- kd_item_start 827-832
-- kd_is_number 835-842
-- kd_value 845-864
-- kd_is_quiet 868-870
-- kd_flag 872-874
-- kd_both 877-881
-- kd_table 884-893
-- kd_argument 896-932
-- kd_property 935-948
-- kd_entry 951-983
-- kd_quiet_block 986-1001
-- kd_rest 1005-1057
-- kd_close 1060-1070
-- kd_named 1074-1112
-- kd_node 1115-1155
-- kd_is_version_1 1158-1180
-- kd_decode 1182-1202
+- struct kd_scan 49-56
+- struct kd_item 59-64
+- kd_newline 72-89
+- kd_blank 92-104
+- kd_is_forbidden 108-125
+- kd_word 128-147
+- kd_checked 150-165
+- kd_comment 170-191
+- kd_blanks 194-211
+- kd_line_comment 214-218
+- kd_within 222-251
+- kd_between 254-273
+- kd_escape 279-309
+- kd_escaped_space 313-324
+- kd_bad_escape 326-329
+- kd_line 332-401
+- kd_gather_lines 405-463
+- kd_indent 466-474
+- kd_lines 478-552
+- kd_quoted 555-571
+- kd_is_raw 574-581
+- kd_is_digit 583-585
+- kd_unexpected 588-600
+- kd_string 603-641
+- kd_digits 646-655
+- kd_radix 658-695
+- kd_number 698-762
+- kd_keyword 765-796
+- kd_type 800-826
+- kd_item_start 828-833
+- kd_is_number 836-843
+- kd_value 846-865
+- kd_is_quiet 869-871
+- kd_flag 873-875
+- kd_both 878-882
+- kd_table 885-894
+- kd_argument 897-933
+- kd_property 936-949
+- kd_entry 952-984
+- kd_quiet_block 987-1002
+- kd_rest 1006-1058
+- kd_close 1061-1071
+- kd_named 1075-1113
+- kd_node 1116-1156
+- kd_is_version_1 1159-1181
+- kd_decode 1183-1203
+`lib/serialize/src/kdl_emit.c`
+- kdl_letter 35-63
+- kdl_is_escaped 67-73
+- kdl_hex 76-92
+- kdl_quoted 94-130
+- kdl_is_bare 134-148
+- kdl_node 151-168
+- kdl_enc_table 170-185
+- kdl_enc_array 187-196
+- kdl_argument 199-226
+- kdl_enc_scalar 228-242
+- kdl_enc_end 244-265
+- cfi_kdl_encoder 267-284
+- cfi_kdl_enc_deepen 287-292
+`lib/serialize/src/kdl_internal.h`
+- struct kdl_enc 17-25
+- typedef kdl_enc_fits 28
 `lib/serialize/src/lazy.c`
 - struct cf_lazy 31-37
 - lazy_no_room 39-42

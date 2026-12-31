@@ -134,7 +134,7 @@ The library has its own reader for each format below; there is nothing to instal
 
 | | Read and write | Read | With your schema, read |
 | --- | --- | --- | --- |
-| Text | JSON, JSON Lines, JSON5/JSONC, TOML, YAML, INI, `.properties`, XML, CSV, TSV | `.env`, HCL, HOCON, HTML, KDL, XML plist | |
+| Text | JSON, JSON Lines, JSON5/JSONC, TOML, YAML, INI, `.properties`, KDL, XML, CSV, TSV | `.env`, HCL, HOCON, HTML, XML plist | |
 | Binary | CBOR, MessagePack, BSON, UBJSON, Smile | Ion, bencode, Avro, binary plist, TLV (a layout in C) | Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto |
 
 TLV can also be edited in place. SQLite is a source and a store

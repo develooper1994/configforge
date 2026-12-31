@@ -18,6 +18,7 @@
 #include "ini_internal.h"
 #include "properties_internal.h"
 #include "json_internal.h"
+#include "kdl_internal.h"
 #include "msgpack_internal.h"
 #include "smile_internal.h"
 #include "toml_internal.h"
@@ -729,7 +730,10 @@ static const cf_format_info cf_formats[] = {
     {"avro", ".avro", "CF_WITH_AVRO", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
     {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"hocon", ".hocon", "CF_WITH_HOCON", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
-    {"kdl", ".kdl", "CF_WITH_KDL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"kdl", ".kdl", "CF_WITH_KDL",
+     HOLDS_SCALARS | CF_HOLDS_NULL | CF_HOLDS_ARRAYS | CF_HOLDS_ANY_NAME |
+         CF_HOLDS_EMPTY_NAME | CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
+     READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"html", ".html;.htm", "CF_WITH_HTML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
@@ -930,6 +934,9 @@ static const deeper* deeper_of(const cf_codec* c) {
 #endif
 #if CF_WITH_PROPERTIES
         {cfi_properties_encoder, NULL, NULL},
+#endif
+#if CF_WITH_KDL
+        {cfi_kdl_encoder, NULL, cfi_kdl_enc_deepen},
 #endif
 #if CF_WITH_CSV
         {cfi_csv_encoder, NULL, NULL},
