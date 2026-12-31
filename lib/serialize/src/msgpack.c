@@ -203,7 +203,8 @@ CF_INLINE cf_bool mp_near(mp_scan* s, size_t* at, cf_value* v) {
     } else {
         /* The sign of w bytes, over all eight: asked of no branch, for which are signed
            and which are under zero is what a processor cannot guess. */
-        const cf_u64 top = (cf_u64)(b >> 4 & 1u) << ((8u * w) - 1u);
+        const unsigned below = (b >> 4) & 1u;
+        const cf_u64   top   = (cf_u64)below << ((8u * w) - 1u);
 
         arg = (arg ^ top) - top;
     }
