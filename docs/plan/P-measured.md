@@ -49,8 +49,8 @@ rule of [Performance](../Performance.md). The other cards are in
 * **why**: the maintainer's, 2026-12-26: the features first, then speed; the weak points first; *"the more lines are shared, the more formats an optimization serves"*; ideas and code of rivals may be taken and fitted in.
 * **needs**: nothing
 * **size**: large
-* **version**: 2.15.0
-* **status**: parked: put off by the maintainer, 2026-12-27
+* **version**: 2.16.0
+* **status**: open
 * **decided**:
   * The list, of 2026-12-27, one reading of 1 MiB counted by callgrind (GCC; `--mode count`, which reads once: the `speed` mode chooses its rounds by the clock, so its counts do not compare). Instructions of ours for one of the rival's, where it does less: JSON `many-tiny` 1.8 (simdjson) and 1.3 (yyjson), `whitespace` 1.8 (simdjson), `strings-escape` 1.7 (simdjson) and 1.35 (yyjson), `mixed` 1.3 and `array-huge` 1.2 (yyjson); XML `nest-deep` 1.8, `mixed` 1.3 and `strings-escape` 1.1 (pugixml); JSON `numbers-edge` 1.13 and `records` 1.07. simdjson is its `ondemand` reader; by its `dom` one `many-tiny` is 1.46. Not behind, against what stood here: YAML `aliases` is an attack that we expand to its bound and refuse, and the others do not expand; tomlc17 refuses `nest-deep`.
   * A gain is judged by two measures side by side, the maintainer's, 2026-12-27: the work (instructions, simulated wrong guesses and misses) and the time (medians, rounds won in turn). It is one when they agree; where they do not, the reason is looked for first. Valgrind has no AVX-512: on a processor that has it the work counted is of the AVX2 path and the time is of the wider one. A writer is measured as a reader is, against the last release and with the same bench program: a change of the bench makes old numbers useless. An auditor who did not write the code goes over a group of gains before its release.
@@ -73,26 +73,27 @@ rule of [Performance](../Performance.md). The other cards are in
 ---
 
 <a id="p-21-m"></a>
-## P-21-m - One large document on many cores (parked)
+## P-21-m - One large document on many cores
 
 * **id**: P-21-m
 * **goal**: a document of hundreds of MiB is read by several cores, each of them by the vector scans there are, with the events in the order one core gives.
 * **why**: the maintainer's, 2026-12-26: many cores, and vectors on each, planned if it will help, and parked for now.
 * **needs**: P-20
 * **size**: large
-* **version**: 2.14.0
-* **status**: parked: when asked
-* **Resume plan** (preparation only until the maintainer opens the card):
-  * **Start when.** P-20 is done, and somebody has files of 64 MiB or more: below that one core is done before the threads are up.
-  * **Prepare in the repository.** Three measurements decide whether it is worth it. (1) The speed of memory beside one core's: `strings-plain` is near it already and gains nothing; `records` and `array-huge` are far from it. (2) The share of the time that is spent in the caller's events, which stay on one thread. (3) The cost of a split.
-  * **Record to close.** The table for 1, 2, 4 and 8 cores, and the size from which it is ahead.
+* **version**: 2.16.0
+* **status**: open
 * **decided**:
+  * Measured first (step 1): below 64 MiB one core is done before the threads are up.
   * Where it helps, in this order. Lines that stand alone (CSV and TSV without a line end in quotes, one JSON value a line): cut at a line end. CSV with quotes: each piece is scanned for both states, inside and outside quotes, and the right one is known when the piece before it ends. A list of records in JSON: a first pass by vectors finds the quotes and the depth, in pieces, and the list is cut at its commas. YAML, TOML and XML: not at all, since a line's meaning hangs on those before it.
   * Many files before one large one (the maintainer, 2026-12-27): files have borders that are certain, so a job is a file and nothing has to be guessed or read twice. `codec check --jobs <n>` is built so (Q-11, D-323): 3.8 times as fast on 4 cores. `gen check`'s files are the layers of one configuration and not independent.
   * The library starts no thread. The program lends them, by a callback that runs `n` jobs, so C89, small devices and the caller's own pool stay as they are; without it all is on one thread. Memory is taken from the caller before the jobs start.
   * The first error by place is the one reported, whichever thread met one first.
-* **files**: to be written when the card opens.
-* **steps**: to be written when the card opens.
+* **files**: `lib/serialize/src/json.c`, `lib/serialize/src/csv.c`; `bench/compare`; `docs/Performance.md`.
+* **steps**:
+  1. The three measurements, before any code of the library: the speed of memory beside one core's, the share of the time in the caller's events, and the cost of a split. The table for 1, 2 and 4 cores in the notes. The card stops here when it shows less than ACCEPT asks.
+  2. The callback that lends the threads, and JSON Lines cut at line ends, with the test that the events are those of one core.
+  3. CSV and TSV; then the list of records in JSON.
+  4. The documents; ACCEPT.
 * **accept**: twice the speed on 4 cores for `records` of 256 MiB, or the card is closed with its numbers.
 * **stop if**: the measurements above show less than that.
 * **docs**: `docs/Performance.md`.
