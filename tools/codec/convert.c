@@ -14,6 +14,8 @@
 #include "embed.h"
 #include "sql_out.h"
 
+#include "configforge/cf_dom.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -58,6 +60,11 @@ static cf_bool cv_more(cv_args* a, cf_arena* ar, size_t most, cf_bool key,
     }
     (*list)[(*count)++] = value;
     return CF_TRUE;
+}
+
+/* --to names a format that a schema describes: --schema is the target's. */
+static cf_bool cv_by_schema(const cv_args* a) {
+    return (a->to != NULL && codec_schema_kind(a->to)) ? CF_TRUE : CF_FALSE;
 }
 
 /* The input once, `--to` once and only for `convert`, `--as`, `--out` and
@@ -133,7 +140,7 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
         }
     }
     return a->in != NULL && (same || a->to != NULL) &&
-           codec_schema_whole(&a->by, a->as);
+           codec_schema_whole(&a->by, cv_by_schema(a) ? a->to : a->as);
 }
 
 /* The formats whose files can hold comments, which no reader keeps. */
@@ -190,6 +197,11 @@ static void cv_print(const cv_say* k, const cv_finding* f) {
 
 /* The target must write, and its state must fit. */
 int codec_writes(const cf_codec* c) {
+    if ((c->caps & CF_CODEC_WRITE) != 0u && c->encoder == NULL) {
+        fprintf(stderr, "codec: format '%s' is written by codec convert --to alone\n",
+                c->name);
+        return 2;
+    }
     if ((c->caps & CF_CODEC_WRITE) == 0u || c->encoder == NULL) {
         fprintf(stderr, "codec: format '%s' can be read but not written\n", c->name);
         return 2;
@@ -543,6 +555,96 @@ static CF_NOINLINE int cv_written_depth(const cv_say* k, const cv_args* a,
     return 1;
 }
 
+/* `t` written by `target`, packed by --compress, to --out. */
+static int cv_schema_write(const cv_args* a, const cf_dom* t, const cf_codec* target,
+                           cf_arena* ar, const char* method, cf_error* err) {
+    const size_t most = (a->by.write_depth != 0u) ? a->by.write_depth : a->by.depth;
+    cf_sink      out;
+    const char*  bytes = NULL;
+    size_t       n     = 0u;
+    int          rc;
+
+    cf_sink_init(&out, NULL, 0u);
+    if (!cf_dom_write_within(t, target, most, &out, err)) {
+        return 1;
+    }
+    n = out.len;
+    if (n != 0u) {
+        char* const buf = (char*)cf_arena_alloc(ar, n + 1u);
+
+        if (buf == NULL) {
+            (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "out of memory");
+            return 1;
+        }
+        cf_sink_init(&out, buf, n + 1u);
+        if (!cf_dom_write_within(t, target, most, &out, err)) {
+            return 1;
+        }
+        bytes = buf;
+    }
+    rc = codec_pack_method(a->compress, a->out, &method);
+    rc = (rc == 0) ? codec_pack(method, ar, &bytes, &n) : rc;
+    rc = (rc == 0) ? codec_write_bytes(a->out, (bytes != NULL) ? bytes : "", n) : rc;
+    return (rc == 0) ? 0 : 2;
+}
+
+/* A target with a schema, which says itself what each name's type is: nothing is left
+   out or spelt another way, and what the schema does not have is refused (D-339). The
+   input is read by the same schema only when it is of the same format. */
+static CF_NOINLINE int cv_to_schema(cv_args* a, cf_arena* ar) {
+    const cf_bool   both   = (a->as != NULL && strcmp(a->as, a->to) == 0);
+    const cf_codec* from   = NULL;
+    const cf_codec* target = NULL;
+    const char*     method = NULL;
+    codec_schema    own    = a->by; /* the codec of it is the target's */
+    cf_error        err    = CF_ERROR_INIT;
+    cf_detect       how;
+    cf_blob         blob;
+    cf_dom*         t;
+    int             rc;
+
+    if (a->by.path == NULL) {
+        fprintf(stderr, "codec convert: --to %s is by --schema and --message\n", a->to);
+        return 2;
+    }
+    if (!both && a->as != NULL && codec_schema_kind(a->as)) {
+        fprintf(stderr,
+                "codec convert: one schema is read at a time; convert %s to json "
+                "first\n",
+                a->as);
+        return 2;
+    }
+    if (a->compact || a->rows != NULL || a->em.rules != NULL || a->em.depth != NULL) {
+        fprintf(stderr, "codec convert: --compact, --rows and the options of embedded "
+                        "documents are not for a format with a schema\n");
+        return 2;
+    }
+    rc = codec_schema_open(&own, a->to, ar, &target);
+    if (rc == 0 && (target->caps & CF_CODEC_WRITE) == 0u) {
+        rc = codec_writes(target);
+    }
+    if (rc != 0) {
+        return rc;
+    }
+    if (!both) {
+        a->by.path = NULL;
+    }
+    rc =
+        codec_read(a->in, a->as, CODEC_UNPACK, ar, &blob, &from, &how, &method, &a->by);
+    if (rc != 0) {
+        return rc;
+    }
+    t  = cf_dom_read_within(from, &blob, a->by.depth, NULL, &err);
+    rc = (t != NULL) ? cv_schema_write(a, t, target, ar, method, &err) : 1;
+    cf_dom_free(t);
+    if (rc == 1) {
+        fputs("codec convert: ", stderr);
+        tool_line(stderr, err.message);
+        codec_report(&err);
+    }
+    return rc;
+}
+
 int codec_convert(int argc, char** argv, cf_bool same_format) {
     cv_args         a;
     cv_say          k;
@@ -596,6 +698,11 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
                         "--ref and --copy are for --to sql\n");
         cf_arena_free(ar);
         return 2;
+    }
+    if (!same_format && cv_by_schema(&a)) {
+        rc = cv_to_schema(&a, ar);
+        cf_arena_free(ar);
+        return rc;
     }
     k.target = NULL;
     if (!same_format) {

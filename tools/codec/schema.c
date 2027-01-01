@@ -157,6 +157,17 @@ cf_bool codec_schema_whole(const codec_schema* s, const char* as) {
     return (s->message != NULL && as != NULL) ? CF_TRUE : CF_FALSE;
 }
 
+cf_bool codec_schema_kind(const char* name) {
+    size_t i;
+
+    for (i = 0; i < sizeof sc_kinds / sizeof sc_kinds[0]; ++i) {
+        if (strcmp(name, sc_kinds[i].name) == 0) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
 int codec_schema_open(codec_schema* s, const char* as, cf_arena* ar,
                       const cf_codec** out) {
     static const cf_codec_schema none = CF_CODEC_SCHEMA_INIT;

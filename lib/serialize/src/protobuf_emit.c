@@ -27,7 +27,6 @@
 #include "schema_internal.h"
 
 #include <float.h>
-#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -419,6 +418,33 @@ static cf_bool pw_put(pw_out* w, unsigned wire, cf_u64 u) {
     return pw_fixed(w, u, (wire == PB_FIXED64) ? 8u : 4u);
 }
 
+/* What a source without types wrote, a YAML file or an INI file, as its field's type
+   has it; an enum's name stays one. */
+static void pw_typed(const pw_out* w, const pb_field* f, const cf_dom_node* node,
+                     cf_value* v) {
+    const cf_text t  = v->u.t;
+    cf_type       as = CF_TYPE_INT;
+
+    if (!cfi_dom_textual(node) || (f->kind == PB_STRING) || (f->kind == PB_BYTES)) {
+        return;
+    }
+    if (f->kind == PB_BOOL) {
+        as = CF_TYPE_BOOL;
+    } else if ((f->kind == PB_ENUM) &&
+               (pw_find(w, f->type, t.p, t.n) != w->t.types[f->type].n)) {
+        return;
+    } else {
+#if CF_WITH_REAL
+        if ((f->kind == PB_DOUBLE) || (f->kind == PB_FLOAT)) {
+            as = CF_TYPE_REAL;
+        }
+#endif
+    }
+    if (!cf_value_from_text(as, t.p, t.n, v)) {
+        cf_value_text(v, t.p, t.n); /* which is no value of that type */
+    }
+}
+
 /* A value, its tag before it where `tagged`; `*none` instead, where the field is one
    that is not written with its type's own value. */
 static cf_bool pw_scalar(pw_out* w, const pb_field* f, const cf_dom_node* node,
@@ -430,6 +456,9 @@ static cf_bool pw_scalar(pw_out* w, const pb_field* f, const cf_dom_node* node,
     if (!cf_dom_value(node, &v)) {
         return pw_fail(w, node, CF_REASON_STRUCTURE,
                        "a table or a list, and its type is a single value");
+    }
+    if (v.type == CF_TYPE_TEXT) {
+        pw_typed(w, f, node, &v);
     }
     if (f->kind == PB_STRING) {
         if (v.type != CF_TYPE_TEXT) {

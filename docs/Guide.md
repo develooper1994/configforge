@@ -1404,7 +1404,7 @@ a log.
 | Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read and written; a timestamp is its text (D-326); byte strings and S-expressions refused by name (D-142) |
 | Bencode | `CF_WITH_BENCODE` | BEP 3, read and written, the keys in order; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
 | Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
-| Protocol Buffers | `CF_WITH_PROTOBUF` | read only, by the program's descriptor set (`cf_schema_codec`); `bytes` refused by name (D-262) |
+| Protocol Buffers | `CF_WITH_PROTOBUF` | read and written by the program's descriptor set (`cf_schema_codec`); written from a document (`cf_dom_write`), not by `cf_emit` (D-339); `bytes` refused by name (D-262) |
 | Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read only, by its compiler's JSON (`cf_schema_codec`); `binary` refused by name (D-264) |
 | FlatBuffers | `CF_WITH_FLATBUFFERS` | read only, by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
 | Cap'n Proto | `CF_WITH_CAPNP` | read only, plain or packed, by its compiled schema (`cf_schema_codec`); a field that has the schema's default is not there (D-266) |
@@ -1599,6 +1599,25 @@ What the set declares with `extend` is such a field too, until you set
 configuration has a bracket: give the source `CF_FOLD_NAMES` and the key is
 `_acme.trace_`. A document that you read yourself, or convert, keeps the
 name.
+
+The same codec writes a message from a document of any format (D-339), with
+what a build without `CF_WITH_EMIT` or `CF_WITH_DOM` leaves out:
+
+```c
+cf_dom* doc = cf_dom_read(cf_codec_by_name("json"), &blob, NULL, &err);
+
+if (doc != NULL && cf_dom_write(doc, &settings, &out, &err)) {
+    /* out holds the message, as Google's protobuf writes it */
+}
+cf_dom_free(doc);
+```
+
+A name that the message does not have, a value of another type or past its
+range, a field given twice and a missing `required` one are refused, with the
+path: `settings: 'server.ports[2]': a number past 32 bits`. A null is a field
+that is not there. From a source without types, YAML or INI, a text takes the
+type that the schema says. `cf_emit`, which writes a configuration value by
+value, does not write this format.
 
 The set, the structure and the codec
 are yours and must outlive the configurations read with them. Without a

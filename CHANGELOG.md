@@ -3,6 +3,13 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.17.0 — unreleased
+
+### Added
+
+- Protocol Buffers messages are written by their schema, to the bytes that Google's protobuf writes: `configforge codec convert app.yaml --to protobuf --schema settings.pb --message acme.Settings`, and `cf_dom_write`. What the schema does not have is refused with its path (W-6, D-339)
+- `cf_codec.encode_tree`: a codec that writes a whole document, for a format whose lengths stand before what they measure (D-339)
+
 ## 2.16.0 — 2027-01-01
 
 ### Added

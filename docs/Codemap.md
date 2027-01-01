@@ -4527,45 +4527,46 @@
 - pb_step 2415-2454
 - cfi_protobuf_decode 2456-2496
 `lib/serialize/src/protobuf_emit.c`
-- enum pw_state 36-41
-- struct pw_open 44-52
-- struct pw_note 55-58
-- struct pw_out 60-76
-- pw_path 82-109
-- pw_fail 111-120
-- pw_lacks 123-133
-- pw_grow 137-155
-- pw_room 158-160
-- pw_bytes 162-171
-- pw_varint 173-195
-- pw_fixed 198-211
-- pw_tag 213-215
-- pw_hash 219-221
-- pw_named 223-226
-- pw_names 230-263
-- pw_find 266-283
-- pw_integer 288-323
-- pw_endless 327-338
-- pw_real 342-379
-- pw_number 382-412
-- pw_put 415-420
-- pw_scalar 424-458
-- pw_key 461-497
-- pw_add 501-512
-- pw_push 514-532
-- pw_list 535-552
-- pw_sorted 555-585
-- pw_whole 589-631
-- pw_message 634-676
-- pw_nested 679-686
-- pw_is_message 688-690
-- pw_packed 693-716
-- pw_field 719-739
-- pw_entry 742-750
-- pw_close 753-768
-- pw_step 771-810
-- pw_lend 812-814
-- cfi_protobuf_encode 816-850
+- enum pw_state 35-40
+- struct pw_open 43-51
+- struct pw_note 54-57
+- struct pw_out 59-75
+- pw_path 81-108
+- pw_fail 110-119
+- pw_lacks 122-132
+- pw_grow 136-154
+- pw_room 157-159
+- pw_bytes 161-170
+- pw_varint 172-194
+- pw_fixed 197-210
+- pw_tag 212-214
+- pw_hash 218-220
+- pw_named 222-225
+- pw_names 229-262
+- pw_find 265-282
+- pw_integer 287-322
+- pw_endless 326-337
+- pw_real 341-378
+- pw_number 381-411
+- pw_put 414-419
+- pw_typed 423-446
+- pw_scalar 450-487
+- pw_key 490-526
+- pw_add 530-541
+- pw_push 543-561
+- pw_list 564-581
+- pw_sorted 584-614
+- pw_whole 618-660
+- pw_message 663-705
+- pw_nested 708-715
+- pw_is_message 717-719
+- pw_packed 722-745
+- pw_field 748-768
+- pw_entry 771-779
+- pw_close 782-797
+- pw_step 800-839
+- pw_lend 841-843
+- cfi_protobuf_encode 845-879
 `lib/serialize/src/protobuf_internal.h`
 - enum pb_kind 30-50
 - struct pb_str 52-55
@@ -5702,7 +5703,7 @@
 `tools/codec/codec.h`
 - struct codec_schema 95-104
 - enum codec_missing 113-117
-- enum codec_packing 155-159
+- enum codec_packing 157-161
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/combine.c`
@@ -5714,27 +5715,30 @@
 - cb_merge 135-197
 - codec_combine 199-227
 `tools/codec/convert.c`
-- struct cv_say 24-27
-- struct cv_args 29-45
-- cv_more 48-61
-- cv_parse 66-137
-- cv_has_comments 140-151
-- cv_compact_ok 154-160
-- codec_notes 162-176
-- cv_print 179-189
-- codec_writes 192-202
-- codec_losses 204-229
-- cv_report 233-264
-- cv_depths 268-271
-- cv_opened 275-321
-- cv_sql_target 328-334
-- cv_by_nodes 336-338
-- cv_sql_ready 342-376
-- cv_stem 380-400
-- cv_sql_write 403-465
-- cv_to_sql 467-526
-- cv_written_depth 530-544
-- codec_convert 546-641
+- struct cv_say 26-29
+- struct cv_args 31-47
+- cv_more 50-63
+- cv_by_schema 66-68
+- cv_parse 73-144
+- cv_has_comments 147-158
+- cv_compact_ok 161-167
+- codec_notes 169-183
+- cv_print 186-196
+- codec_writes 199-214
+- codec_losses 216-241
+- cv_report 245-276
+- cv_depths 280-283
+- cv_opened 287-333
+- cv_sql_target 340-346
+- cv_by_nodes 348-350
+- cv_sql_ready 354-388
+- cv_stem 392-412
+- cv_sql_write 415-477
+- cv_to_sql 479-538
+- cv_written_depth 542-556
+- cv_schema_write 559-589
+- cv_to_schema 594-646
+- codec_convert 648-748
 `tools/codec/convert_core.c`
 - struct cv_check 46-58
 - struct cv_out 63-72
@@ -6052,7 +6056,8 @@
 - codec_within 96-116
 - codec_schema_option 118-147
 - codec_schema_whole 149-158
-- codec_schema_open 160-202
+- codec_schema_kind 160-169
+- codec_schema_open 171-213
 `tools/codec/split.c`
 - struct sp_part 19-23
 - struct sp_args 25-35

@@ -45,7 +45,7 @@ What holds for every card here:
   * 2027-01-01, before step 2: the tables can be shared. `pb_load` makes them of the schema alone, with room that a `cfi_bin` lends, and no byte of a message is asked.
   * upb writes a message from its end to its start: a length is known when its message has been written, so nothing is counted in a pass of its own. The document is a tree here, so the same can be done, and it takes the place of the two passes decided above.
   * An encoder gets events in the order of the document and cannot go backwards. So the codec's last member is not `encoder_self` but one that takes the tree (`encode_tree`), which `cf_dom_write` asks first. `cf_emit`, which has events only, refuses such a codec and names `cf_dom_write`.
-  * Steps 1 and 2 are done (D-339): `protobuf_emit.c`, and random messages of random schemas have the bytes of Google's protobuf. Left: `codec convert --to protobuf --schema`, whose tool still refuses a codec without an `encoder`, the round trip in `unit.test_fuzz`, and step 4.
+  * Done (D-339): `protobuf_emit.c`, `codec convert --to protobuf --schema`, `feed_written` of `unit.test_fuzz`. A text that a source without types wrote takes the type of its field.
 
 <a id="w-7"></a>
 ## W-7 - A writer of Thrift by its compiler's JSON
@@ -58,7 +58,7 @@ What holds for every card here:
 * **version**: 2.17.0
 * **status**: open
 * **decided**:
-  * `encoder_self` of W-6. A list's and a map's count comes first, which the tree knows.
+  * `encode_tree` of W-6. A list's and a map's count comes first, which the tree knows.
   * What D-264 refuses to read is refused to write.
 * **files**: `lib/serialize/src/thrift_emit.c`, new; `thrift.c`; the unit test.
 * **steps**:
@@ -106,7 +106,7 @@ What holds for every card here:
 * **version**: 2.17.0
 * **status**: open
 * **decided**:
-  * `encoder_self` of W-6. FlatBuffers is written from its end as `flatc` does, Cap'n Proto as one segment in the stream's framing, packed where the codec's kind is.
+  * `encode_tree` of W-6. FlatBuffers is written from its end as `flatc` does, Cap'n Proto as one segment in the stream's framing, packed where the codec's kind is.
   * What the readers refuse is refused to write.
 * **files**: `lib/serialize/src/flatbuffers_emit.c` and `capnp_emit.c`, new; `flatbuffers.c`, `capnp.c`; their unit tests.
 * **steps**:

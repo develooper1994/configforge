@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define CF_VERSION_MAJOR 2
-#define CF_VERSION_MINOR 16
+#define CF_VERSION_MINOR 17
 #define CF_VERSION_PATCH 0
 
 #define CF_VERSION_STRINGIFY_(x) #x

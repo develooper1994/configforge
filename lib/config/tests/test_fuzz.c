@@ -21,6 +21,7 @@
  * one byte past the end of a buffer, and ASan would not.
  */
 
+#include "configforge/cf_dom.h"
 #include <configforge/configforge.h>
 
 #include <stdio.h>
@@ -635,10 +636,53 @@ static void feed_schema(const blob* v) {
 }
 #endif
 
+#if CF_WITH_DOM && CF_WITH_EMIT
+/* What a codec with a schema has read it writes, and what it wrote it reads again and
+   writes to the same bytes. */
+static void feed_written(const cf_codec* c, const blob* v) {
+    static char to[2][4u * MAX_INPUT];
+    cf_error    err = CF_ERROR_INIT;
+    size_t      n   = 0u;
+    int         i;
+
+    for (i = 0; i < 2; ++i) {
+        cf_blob in;
+        cf_dom* tree;
+        cf_sink out;
+
+        memset(&in, 0, sizeof in);
+        in.p    = (i == 0) ? (const char*)v->b : to[0];
+        in.n    = (i == 0) ? v->n : n;
+        in.name = "<written>";
+        tree    = cf_dom_read(c, &in, NULL, &err);
+        if (tree == NULL) {
+            check(i == 0, err.message);
+            break;
+        }
+        cf_sink_init(&out, to[i], sizeof to[i]);
+        check(cf_dom_write(tree, c, &out, &err), err.message);
+        cf_dom_free(tree);
+        check(out.len < sizeof to[i], "a message is not written longer than it may be");
+        if (out.len >= sizeof to[i]) {
+            break;
+        }
+        check(i == 0 || (out.len == n && memcmp(to[0], to[1], n) == 0),
+              "written again, the same bytes");
+        n = out.len;
+    }
+    cf_error_clear(&err);
+}
+#else
+#define feed_written(c, v) ((void)0)
+#endif
+
 static void feed_protobuf(const blob* v) {
-    feed_through(fz_protobuf(0), v);
-    feed_through(fz_protobuf(1), v);
-    feed_through(fz_protobuf(2), v);
+    int i;
+
+    for (i = 0; i < 3; ++i) {
+        feed_through(fz_protobuf(i), v);
+        feed_written(fz_protobuf(i), v);
+    }
 }
 
 /* Thrift by thrift_vectors.h's schema: the two protocols, each with the fields that it
