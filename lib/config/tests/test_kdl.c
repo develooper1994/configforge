@@ -377,10 +377,14 @@ static void test_depth(void) {
 
 static void test_codec(void) {
     const cf_codec* codec = cf_codec_by_name("kdl");
+#if CF_WITH_EMIT
+    const unsigned writes = CF_CODEC_WRITE;
+#else
+    const unsigned writes = 0u;
+#endif
 
     check(codec != NULL, "the codec by its name");
-    check((codec != NULL) &&
-              (((codec->caps & CF_CODEC_WRITE) != 0u) == (CF_WITH_EMIT != 0)),
+    check((codec != NULL) && ((codec->caps & CF_CODEC_WRITE) == writes),
           "which writes where writers are built");
     check(cf_codec_by_path("niri/config.kdl") == codec, "and by its extension");
 }

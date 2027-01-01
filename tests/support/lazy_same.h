@@ -128,14 +128,22 @@ static cf_bool lazy_at_path(cf_lazy_ref r, const char* p, cf_lazy_ref* out) {
 
     while (is && *p != '\0') {
         if (p[0] == '[' && p[1] != '"') {
+            const char* const end = strchr(p, ']');
+
+            if (end == NULL) {
+                return CF_FALSE;
+            }
             is = cf_lazy_kind(r) == CF_DOM_ARRAY &&
                  cf_lazy_element(r, (size_t)atoi(p + 1), &r);
-            p  = strchr(p, ']') + 1;
+            p  = end + 1;
         } else {
             const char* name = (p[0] == '[') ? p + 2 : (p[0] == '.') ? p + 1 : p;
             const char* end =
                 (p[0] == '[') ? strstr(name, "\"]") : name + strcspn(name, ".[");
 
+            if (end == NULL) {
+                return CF_FALSE;
+            }
             is = cf_lazy_member(r, name, (size_t)(end - name), &r);
             p  = (p[0] == '[') ? end + 2 : end;
         }
