@@ -268,7 +268,7 @@ static cf_bool dt_apart_many(cfi_te* t, const cf_dom_node* node, unsigned n) {
     if (at == NULL) {
         return CF_FALSE;
     }
-    for (i = 0u; i < n; ++i) {
+    for (i = 0u; (i < n) && (in != NULL); ++i) {
         at[i]        = in;
         of[i].number = (cf_i64)(cf_text_hash(seed, in->name, in->nlen) & 0x7FFFFFFFu);
         of[i].at     = i;

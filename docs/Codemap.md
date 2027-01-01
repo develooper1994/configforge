@@ -3231,10 +3231,10 @@
 - literal_digits 527-548
 - literal_pass 551-588
 - cfi_sink_literal 590-593
-- cfi_sink_low_last 596-611
-- cfi_sink_head_last 613-628
-- cfi_sink_text_refs 630-643
-- cf_loc_text 653-682
+- cfi_sink_low_last 596-608
+- cfi_sink_head_last 610-621
+- cfi_sink_text_refs 623-636
+- cf_loc_text 646-675
 `lib/serialize/src/bplist.c`
 - struct bp_level 45-50
 - struct bp_scan 52-64
@@ -4820,29 +4820,29 @@
 - struct tw_out 39-46
 - tw_byte 50-58
 - tw_big 61-75
-- tw_varint 77-87
-- tw_integer 90-110
-- tw_count 113-120
-- tw_code 123-132
-- tw_list_names 138-151
-- tw_symbol 154-172
-- tw_ranged 174-191
-- tw_double 193-218
-- tw_hex 220-233
-- tw_uuid 236-267
-- tw_string 269-283
-- tw_yes 286-290
-- tw_scalar 293-347
-- tw_key 350-389
-- tw_push 393-409
-- tw_whole 413-434
-- tw_struct 436-449
-- tw_container 452-501
-- tw_value 503-518
-- tw_member 522-577
-- tw_element 580-594
-- tw_ready 597-606
-- cfi_thrift_encode 608-644
+- tw_varint 77-85
+- tw_integer 88-108
+- tw_count 111-118
+- tw_code 121-130
+- tw_list_names 136-149
+- tw_symbol 152-170
+- tw_ranged 172-189
+- tw_double 191-216
+- tw_hex 218-231
+- tw_uuid 234-265
+- tw_string 267-281
+- tw_yes 284-288
+- tw_scalar 291-345
+- tw_key 348-387
+- tw_push 391-407
+- tw_whole 411-432
+- tw_struct 434-447
+- tw_container 450-499
+- tw_value 501-516
+- tw_member 520-575
+- tw_element 578-592
+- tw_ready 595-604
+- cfi_thrift_encode 606-642
 `lib/serialize/src/thrift_internal.h`
 - enum th_kind 21-37
 - struct th_str 39-42

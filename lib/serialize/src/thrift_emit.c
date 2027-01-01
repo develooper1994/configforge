@@ -75,14 +75,12 @@ CF_INLINE cf_bool tw_big(tw_out* w, cf_u64 u, size_t n) {
 }
 
 CF_INLINE cf_bool tw_varint(tw_out* w, cf_u64 u) {
-    unsigned char        part[10];
-    const size_t         n  = cfi_te_varint(part, u);
-    unsigned char* const to = cfi_te_room(&w->d, n);
+    unsigned char* const to = cfi_te_room(&w->d, 10u); /* as long as one can be */
 
     if (to == NULL) {
         return CF_FALSE;
     }
-    (void)memcpy(to, part, n);
+    w->d.n -= 10u - cfi_te_varint(to, u);
     return CF_TRUE;
 }
 
