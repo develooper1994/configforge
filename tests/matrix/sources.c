@@ -12,6 +12,7 @@
 #define ENV 1
 #define SECRETS 2
 #define REGISTRY 3
+#define SEARCH 4
 
 static char* const g_env[]  = {(char*)"APP_PORT=9000", NULL};
 static char        g_prog[] = "app";
@@ -66,6 +67,20 @@ int main(void) {
                               CF_OPTIONAL);
     refused(b, "CF_WITH_REGISTRY");
     expect(!cf_has_feature("registry"), "the feature is not there");
+#endif
+#if WITHOUT == SEARCH
+    {
+        static const char* const files[] = {"app.json", NULL};
+
+        b = cf_build(NULL);
+        (void)cf_builder_app_files(b, "app", "json");
+        refused(b, "CF_WITH_SEARCH");
+        b = cf_build(NULL);
+        (void)cf_builder_search_up(b, "project", CF_RANK_USER_FILE, NULL, files, NULL,
+                                   CF_OPTIONAL);
+        refused(b, "CF_WITH_SEARCH");
+        expect(!cf_has_feature("search"), "the feature is not there");
+    }
 #endif
 
     /* What a program begins with leaves out what is not built, and loads. */

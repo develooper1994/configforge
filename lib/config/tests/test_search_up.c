@@ -21,6 +21,8 @@
 
 #include "cf_test.h"
 
+#if CF_WITH_SEARCH
+
 static void up(cf_app_platform platform, const char* path, const char* want) {
     char         got[128];
     const size_t n = cfi_path_up(platform, path, strlen(path));
@@ -285,7 +287,10 @@ static void case_trusted(void) {
 
 #endif /* CF_WITH_INI && !CF_PLATFORM_NONE */
 
+#endif /* CF_WITH_SEARCH */
+
 int main(void) {
+#if CF_WITH_SEARCH
     case_paths();
 #if CF_WITH_INI && !CF_PLATFORM_NONE
     case_found();
@@ -303,6 +308,9 @@ int main(void) {
     case_streamed();
 #endif
 #endif
+#endif
+#else
+    printf("skipped: a build without CF_WITH_SEARCH\n");
 #endif
     return cf_test_done();
 }

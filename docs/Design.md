@@ -2104,6 +2104,7 @@ CF_WITH_REAL       ON     the floating-point value type and its exact formatter
 CF_WITH_ENV        ON     the environment as a source, and its lexer
 CF_WITH_SECRETS    ON     a directory of secrets and systemd's credentials (with DIR)
 CF_WITH_REGISTRY   ON     the Windows Registry source
+CF_WITH_SEARCH   ON     a program's files in its platform's places, and up a project
 CF_WITH_DIR        ON     the drop-in directory source (conf.d)
 CF_WITH_DOTENV     ON     the .env source and its lexer
 CF_WITH_EMIT       ON     writing a configuration out: cf_emit and every encoder

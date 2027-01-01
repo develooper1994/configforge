@@ -615,6 +615,8 @@ cf_bool cf_builder_response_files(cf_builder* b) {
     return CF_TRUE;
 }
 
+#if CF_WITH_SEARCH
+
 /* A program's directory name: 1 to 64 of A-Z a-z 0-9 . _ - and not "." or
    "..". */
 static cf_bool app_name_ok(const char* name) {
@@ -729,6 +731,27 @@ cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* forma
     b->profile     = profile;
     return !b->failed;
 }
+
+#else /* !CF_WITH_SEARCH */
+
+cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* format,
+                              cf_app_platform platform, char* const* environment) {
+    cf_error e = CF_ERROR_INIT;
+
+    (void)format;
+    (void)platform;
+    (void)environment;
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, name,
+                       "cf_builder_app_files: this build was compiled without "
+                       "CF_WITH_SEARCH");
+    builder_fail(b, &e);
+    return CF_FALSE;
+}
+
+#endif /* CF_WITH_SEARCH */
 
 /* Whether `part` is one name or more, none empty, no more than a document nests. */
 static cf_bool builder_part_ok(const char* part) {

@@ -164,6 +164,9 @@
 #ifndef CF_WITH_REGISTRY
 #define CF_WITH_REGISTRY 1
 #endif
+#ifndef CF_WITH_SEARCH
+#define CF_WITH_SEARCH 1
+#endif
 #ifndef CF_WITH_DIR
 #define CF_WITH_DIR 1
 #endif

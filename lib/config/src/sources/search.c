@@ -19,6 +19,8 @@
 
 #include <string.h>
 
+#if CF_WITH_SEARCH
+
 #if CF_PLATFORM_WIN32
 #define SEARCH_PLATFORM CF_APP_WINDOWS
 #define SEARCH_SEP '\\'
@@ -244,3 +246,29 @@ cf_bool cfi_search_up(cf_arena* ar, const char* from, const char* const* files,
     }
     return CF_TRUE;
 }
+
+#else /* !CF_WITH_SEARCH */
+
+size_t cfi_path_up(cf_app_platform platform, const char* path, size_t n) {
+    (void)platform;
+    (void)path;
+    (void)n;
+    return 0;
+}
+
+cf_bool cfi_search_up(cf_arena* ar, const char* from, const char* const* files,
+                      const char* const* roots, unsigned flags, char* buf,
+                      const char** above, cf_error* err) {
+    (void)ar;
+    (void)from;
+    (void)files;
+    (void)roots;
+    (void)flags;
+    (void)buf;
+    *above = NULL;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                        "cf_builder_search_up: this build was compiled without "
+                        "CF_WITH_SEARCH");
+}
+
+#endif /* CF_WITH_SEARCH */

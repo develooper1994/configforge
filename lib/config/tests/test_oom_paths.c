@@ -362,7 +362,7 @@ static void test_builder_file(void) {
     }
     check(spill(lc.path, lc.text), "the file is written");
     (void)cf_oom_sweep("a file", try_builder_file, (void*)&lc);
-#if !CF_PLATFORM_NONE /* it has no directory to begin in */
+#if CF_WITH_SEARCH && !CF_PLATFORM_NONE /* it has no directory to begin in */
     (void)cf_oom_sweep("a file looked for", try_builder_search, (void*)&lc);
 #else
     (void)try_builder_search;

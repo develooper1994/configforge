@@ -37,6 +37,7 @@ int main(int argc, char** argv) {
                     {"env", CF_WITH_ENV},
                     {"secrets", CF_WITH_SECRETS},
                     {"registry", CF_WITH_REGISTRY},
+                    {"search", CF_WITH_SEARCH},
                     {"dir", CF_WITH_DIR},
                     {"dotenv", CF_WITH_DOTENV},
                     {"preferences", CF_WITH_PREFERENCES},

@@ -15,7 +15,7 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_INI && CF_WITH_DIR
+#if CF_WITH_INI && CF_WITH_DIR && CF_WITH_SEARCH
 
 #if CF_PLATFORM_WIN32
 #define PLAT CF_APP_WINDOWS
@@ -255,7 +255,7 @@ static void case_own_key(int argc, char** argv) {
 #endif
 
 int main(int argc, char** argv) {
-#if CF_WITH_INI && CF_WITH_DIR
+#if CF_WITH_INI && CF_WITH_DIR && CF_WITH_SEARCH
     /* cf_app_builder reads the actual wide command line on Windows. */
     if (argc == 2 && strcmp(argv[1], "--profile=prod") == 0) {
         case_prod(argc, argv);
@@ -273,7 +273,7 @@ int main(int argc, char** argv) {
 #else
     (void)argc;
     (void)argv;
-    printf("skipped: no INI or no directory source in this build\n");
+    printf("skipped: no INI, no directory source or no search in this build\n");
 #endif
     return cf_test_done();
 }
