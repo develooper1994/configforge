@@ -343,54 +343,93 @@ static const char* cp_text_at(const cp_msg* m, const cp_ref* r, cp_str* s) {
     return NULL;
 }
 
-/* A packed message, unpacked to `out` when it is not NULL: how many bytes it has then,
-   0 for one that ends inside a word. Each word is a byte that says which of its bytes
-   are not 0, and those; after one of no such bytes, how many more there are; after one
-   of eight, how many words follow as they are. */
-static cf_u64 cp_unpack(const unsigned char* p, size_t n, unsigned char* out) {
+/* How many of a word's bytes a packed one has: the bits of its tag. */
+CF_INLINE size_t cp_tagged(unsigned tag) {
+    const size_t bits  = (size_t)tag;
+    const size_t twos  = bits - ((bits >> 1) & 0x55u);
+    const size_t fours = (twos & 0x33u) + ((twos >> 2) & 0x33u);
+
+    return (fours + (fours >> 4)) & 0x0Fu;
+}
+
+/* How many bytes a packed message has unpacked, 0 for one that ends inside a word. Each
+   word is a byte that says which of its bytes are not 0, and those; after one of no
+   such bytes, how many more there are; after one of eight, how many words follow as
+   they are. */
+static cf_u64 cp_unpacked(const unsigned char* p, size_t n) {
     cf_u64 to = 0u;
     size_t at = 0u;
 
     while (at < n) {
         const unsigned tag = (unsigned)p[at];
-        unsigned       i;
         size_t         more;
 
         ++at;
-        for (i = 0u; i < 8u; ++i) {
-            const cf_bool is = (((tag >> i) & 1u) != 0u) ? CF_TRUE : CF_FALSE;
-
-            if ((is != CF_FALSE) && (at >= n)) {
+        if (cp_tagged(tag) > (n - at)) {
+            return 0u;
+        }
+        at += cp_tagged(tag);
+        to += 8u;
+        if ((tag == 0u) || (tag == 0xFFu)) {
+            if (at >= n) {
                 return 0u;
             }
-            if (out != NULL) {
-                out[(size_t)to + i] = (is != CF_FALSE) ? p[at] : (unsigned char)0;
-            }
-            at += (is != CF_FALSE) ? 1u : 0u;
-        }
-        to += 8u;
-        if ((tag != 0u) && (tag != 0xFFu)) {
-            continue;
-        }
-        if (at >= n) {
-            return 0u;
-        }
-        more = (size_t)p[at] * 8u;
-        ++at;
-        if ((tag != 0u) && (more > (n - at))) {
-            return 0u;
-        }
-        if ((out != NULL) && (more != 0u)) {
+            more = (size_t)p[at] * 8u;
+            ++at;
             if (tag != 0u) {
-                (void)memcpy(&out[(size_t)to], &p[at], more);
-            } else {
-                (void)memset(&out[(size_t)to], 0, more);
+                if (more > (n - at)) {
+                    return 0u;
+                }
+                at += more;
             }
+            to += (cf_u64)more;
         }
-        at += (tag != 0u) ? more : 0u;
-        to += (cf_u64)more;
     }
     return to;
+}
+
+/* The same message unpacked to `out`, which has cp_unpacked's bytes. */
+static void cp_unpack(const unsigned char* p, size_t n, unsigned char* out) {
+    size_t to = 0u;
+    size_t at = 0u;
+
+    while (at < n) {
+        const unsigned tag = (unsigned)p[at];
+        unsigned       i;
+
+        ++at;
+        if (tag == 0xFFu) {
+            const size_t more = (size_t)p[at + 8u] * 8u;
+
+            (void)memcpy(&out[to], &p[at], 8u);
+            (void)memcpy(&out[to + 8u], &p[at + 9u], more);
+            at += 9u + more;
+            to += 8u + more;
+        } else if (tag == 0u) {
+            const size_t more = 8u + ((size_t)p[at] * 8u);
+
+            (void)memset(&out[to], 0, more);
+            ++at;
+            to += more;
+        } else if ((n - at) >= 8u) {
+            /* No byte is asked about: each is taken, and kept by its bit. */
+            for (i = 0u; i < 8u; ++i) {
+                const unsigned is = (tag >> i) & 1u;
+
+                out[to + i] = (unsigned char)((unsigned)p[at] & (0u - is));
+                at += (size_t)is;
+            }
+            to += 8u;
+        } else {
+            for (i = 0u; i < 8u; ++i) {
+                const unsigned is = (tag >> i) & 1u;
+
+                out[to + i] = (is != 0u) ? p[at] : (unsigned char)0;
+                at += (size_t)is;
+            }
+            to += 8u;
+        }
+    }
 }
 
 /* ------------------------------------------------------------------ *
@@ -830,6 +869,7 @@ typedef struct cp_frame {
     cp_type       type; /* of an element */
     cf_u64        next; /* the field, or the element, that is next */
     cf_u64        n;    /* how many there are */
+    cfi_row_next  row;
 } cp_frame;
 
 typedef struct cp_scan {
@@ -1147,6 +1187,9 @@ static cf_bool cp_enter_list(cp_scan* s, size_t at, const cp_type* type,
     o->list    = l;
     o->type    = elem;
     o->n       = l.n;
+    if ((elem.base >= CP_INT8) && (elem.base <= CP_FLOAT64) && (s->m == &s->doc)) {
+        o->row = CFI_ROW_NEXT;
+    }
     return cp_tell(s);
 }
 
@@ -1256,6 +1299,33 @@ static cf_bool cp_member(cp_scan* s, const cp_struct* t, unsigned tag,
     return cp_pointer(s, &f->type, &r, at, &f->name);
 }
 
+/* The numbers of a list from the next one on, in one loop; cp_item reads the one that
+   it stops at. */
+static CF_NOINLINE cf_bool cp_row(cp_scan* s, cp_frame* o) {
+    const cp_base   base = o->type.base;
+    const cp_struct t    = cp_element(&o->list, o->next);
+    cfi_row         r;
+    cf_bool         ok;
+
+    r.p     = &s->m->p[t.at];
+    r.at    = t.at;
+    r.step  = (size_t)(o->list.step / 8u);
+    r.left  = o->n - o->next;
+    r.width = cp_width(base) / 8u;
+    r.big   = CF_FALSE;
+    r.of    = CFI_ROW_UNSIGNED;
+    if ((base == CP_FLOAT32) || (base == CP_FLOAT64)) {
+        r.of = CFI_ROW_REAL;
+    } else if ((base >= CP_INT8) && (base <= CP_INT64)) {
+        r.of = CFI_ROW_SIGNED;
+    } else {
+        /* as it is */
+    }
+    ok      = cfi_bin_row(&s->b, &r);
+    o->next = o->n - r.left;
+    return ok;
+}
+
 /* The next element of the list that is open. */
 static cf_bool cp_item(cp_scan* s, const cp_frame* o, cf_u64 i) {
     const cp_type type  = o->type;
@@ -1302,6 +1372,13 @@ static cf_bool cp_step(cp_scan* s) {
         return s->b.out->end(s->b.out->ctx) ? CF_TRUE : cfi_bin_unrecorded(&s->b);
     }
     if (o->is_list != CF_FALSE) {
+        if (o->row != CFI_ROW_NONE) {
+            if (o->row == CFI_ROW_NEXT) {
+                o->row = CFI_ROW_ALONE;
+                return cp_row(s, o);
+            }
+            o->row = CFI_ROW_NEXT;
+        }
         ++o->next;
         return cp_item(s, o, o->next - 1u);
     }
@@ -1363,7 +1440,7 @@ static cf_bool cp_bytes(cp_scan* s, const cf_blob* in, const unsigned char** p,
     if (s->schema->kind != CF_SCHEMA_CAPNP_PACKED) {
         return CF_TRUE;
     }
-    size = cp_unpack(*p, *n, NULL);
+    size = cp_unpacked(*p, *n);
     if (size == 0u) {
         return cfi_bin_fail(&s->b, *n, CF_REASON_TRUNCATED,
                             "the document ends inside a packed word");
@@ -1376,7 +1453,7 @@ static cf_bool cp_bytes(cp_scan* s, const cf_blob* in, const unsigned char** p,
     if (out == NULL) {
         return CF_FALSE;
     }
-    (void)cp_unpack(*p, *n, out);
+    cp_unpack(*p, *n, out);
     *p = out;
     *n = (size_t)size;
     return CF_TRUE;

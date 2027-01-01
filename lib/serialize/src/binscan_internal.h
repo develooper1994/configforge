@@ -174,6 +174,38 @@ CF_NODISCARD cf_bool cfi_bin_date(cfi_bin* s, size_t start, const char* t, size_
                                   const char* name, size_t nlen);
 #endif
 
+#if CF_WITH_THRIFT || CF_WITH_FLATBUFFERS || CF_WITH_CAPNP
+/* What the numbers of a list are that a schema gives one size. */
+typedef enum cfi_row_of {
+    CFI_ROW_SIGNED = 0,
+    CFI_ROW_UNSIGNED,
+    CFI_ROW_REAL
+} cfi_row_of;
+
+/* A list of numbers that one loop may read: no; the next step is that loop; or the
+   loop stopped, and the next number is read by itself. */
+typedef enum cfi_row_next {
+    CFI_ROW_NONE = 0,
+    CFI_ROW_NEXT,
+    CFI_ROW_ALONE
+} cfi_row_next;
+
+typedef struct cfi_row {
+    const unsigned char* p;     /* the first, and `left` of them are there */
+    size_t               at;    /* the place it is told by */
+    size_t               step;  /* from one to the next */
+    cf_u64               left;  /* counted down as they are given */
+    unsigned             width; /* 1, 2, 4 or 8 bytes; of a real 4 or 8 */
+    cf_bool              big;   /* the high byte first */
+    cfi_row_of           of;
+} cfi_row;
+
+/* The numbers of a list in one loop, which asks nothing of a value but its bits: up to
+   one past 63 bits or not finite, which the reader's own way has words for. CF_FALSE
+   when the sink refused one. */
+CF_NODISCARD cf_bool cfi_bin_row(cfi_bin* s, cfi_row* r);
+#endif
+
 /* The next byte, and the next `n`, at most 8, as a big-endian number: read past. */
 CF_NODISCARD cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c);
 CF_NODISCARD cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits);

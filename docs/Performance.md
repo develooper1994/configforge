@@ -1194,42 +1194,46 @@ asked for, and gives no events.
 
 ## Thrift, FlatBuffers and Cap'n Proto against their own libraries
 
-Measured 2027-01-01 for the first time, MiB of document a second, medians of 41, about
-1 MB each: 9000 records of eight fields, 130,000 integers, as many reals, 18,000 texts.
+Measured 2027-01-01, MiB of document a second, medians of 5 rounds of 41, about 1 MB
+each: 9000 records of eight fields, 130,000 integers, as many reals, 18,000 texts.
 Both sides give every value to the program; ours reads the schema at run time and has
 `CF_SINK_NO_PLACES`. The rivals are the distribution's: Thrift 0.19.0, FlatBuffers 2.0.8,
 Cap'n Proto 1.0.1. Not among the comparison's programs.
 
 | Format | The rival's way | Document | ours | rival | ours for one of theirs, GCC and Clang |
 | --- | --- | --- | ---: | ---: | ---: |
-| Thrift, binary | generated C++ | records | 310 | 600 | 0.52, 0.73 |
-| | | integers | 763 | 2172 | 0.35, 0.18 |
-| | | reals | 644 | 2942 | 0.22, 0.20 |
-| | | texts | 2256 | 996 | 2.27, 2.62 |
-| Thrift, compact | generated C++ | records | 340 | 295 | 1.15, 0.95 |
-| | | integers | 232 | 197 | 1.17, 1.12 |
-| | | reals | 514 | 2730 | 0.19, 0.20 |
-| | | texts | 1827 | 784 | 2.33, 2.17 |
-| FlatBuffers | by reflection, verified first | records | 311 | 602 | 0.52, 0.60 |
-| | | integers | 341 | 2247 | 0.15, 0.23 |
-| | | reals | 601 | 3030 | 0.20, 0.23 |
-| | | texts | 1577 | 20973 | 0.08, 0.09 |
-| Cap'n Proto | `DynamicStruct`, a schema at run time | records | 329 | 105 | 3.14, 3.55 |
-| | | integers | 484 | 484 | 1.00, 0.78 |
-| | | reals | 424 | 487 | 0.87, 0.71 |
-| | | texts | 1662 | 1505 | 1.10, 1.14 |
-| Cap'n Proto, packed | the same | records | 146 | 81 | 1.80, 1.72 |
-| | | integers | 53 | 144 | 0.37, 0.57 |
-| | | reals | 404 | 425 | 0.95, 1.07 |
-| | | texts | 375 | 577 | 0.65, 0.87 |
+| Thrift, binary | generated C++ | records | 482 | 583 | 0.83, 0.81 |
+|  | | integers | 1687 | 2805 | 0.60, 0.54 |
+|  | | reals | 1481 | 3014 | 0.49, 0.68 |
+|  | | texts | 2115 | 954 | 2.22, 2.20 |
+| Thrift, compact | generated C++ | records | 348 | 310 | 1.12, 1.12 |
+|  | | integers | 334 | 197 | 1.70, 1.72 |
+|  | | reals | 1838 | 2931 | 0.63, 0.64 |
+|  | | texts | 1842 | 817 | 2.25, 2.30 |
+| FlatBuffers | by reflection, verified first | records | 535 | 1239 | 0.43, 0.56 |
+|  | | integers | 1801 | 3218 | 0.56, 0.51 |
+|  | | reals | 2007 | 3392 | 0.59, 0.61 |
+|  | | texts | 1918 | 32649 | 0.06, 0.07 |
+| Cap'n Proto | `DynamicStruct`, a schema at run time | records | 474 | 143 | 3.31, 4.32 |
+|  | | integers | 1676 | 475 | 3.53, 3.49 |
+|  | | reals | 1961 | 473 | 4.15, 4.54 |
+|  | | texts | 1639 | 1537 | 1.07, 1.37 |
+| Cap'n Proto, packed | the same | records | 173 | 85 | 2.04, 2.95 |
+|  | | integers | 187 | 152 | 1.23, 1.48 |
+|  | | reals | 1606 | 454 | 3.54, 3.92 |
+|  | | texts | 500 | 612 | 0.82, 1.14 |
 
+- A list of numbers is read in one loop that all three share (`cfi_bin_row`), which asks
+  nothing of a value but its bits: by callgrind a third to a fifth of the work that an
+  element took as a field of any type, and 1.5 to 4.4 times the speed. Nothing else takes
+  over 1.5% more work.
+- A packed message is measured by the bits of its tags and then unpacked without a question
+  for each byte, as Cap'n Proto's own library does: a quarter less work on records, and 1.2
+  to 2.7 times the speed where the rest is the same.
 - FlatBuffers' generated code, which checks the buffer and then takes each value from where
-  it lies, is 7 to 80 times as fast as ours. That format is made to be read in place, and a
+  it lies, is 8 to 17 times as fast as ours. That format is made to be read in place, and a
   reader that gives every value away does not compete with it.
 - FlatBuffers' checks do not ask whether a text is UTF-8; ours do.
-- Ours is weakest in lists of numbers. By callgrind an element there goes through all that a
-  field of any type does (`th_value`, `fb_value`, `cp_scalar`), which Protocol Buffers' and
-  CBOR's lists no longer do; and a packed message is unpacked byte by byte, twice.
 
 ## Writing against other libraries
 

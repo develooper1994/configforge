@@ -190,6 +190,89 @@ cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
 }
 #endif
 
+#if CF_WITH_THRIFT || CF_WITH_FLATBUFFERS || CF_WITH_CAPNP
+/* One number of a row, as its bytes say it. */
+CF_INLINE cf_u64 row_bits(const unsigned char* p, unsigned width, cf_bool big) {
+    cf_u64   u = 0u;
+    unsigned i = width;
+
+    if (big != CF_FALSE) {
+#if CF_WORD_LITTLE
+        return (width == 8u) ? CF_WORD_SWAP(cfi_little_at(p))
+                             : cfi_big_at(p, (size_t)width);
+#else
+        return cfi_big_at(p, (size_t)width);
+#endif
+    }
+    if (width == 8u) {
+        return cfi_little_at(p);
+    }
+    while (i != 0u) {
+        --i;
+        u = (u << 8) | (cf_u64)p[i];
+    }
+    return u;
+}
+
+#if CF_WITH_REAL
+static cf_bool row_reals(cfi_bin* s, cfi_row* r) {
+    cf_bool  ok = CF_TRUE;
+    cf_value v;
+
+    while ((ok != CF_FALSE) && (r->left != 0u)) {
+        cf_u64 u = row_bits(r->p, r->width, r->big);
+
+        if (r->width == 4u) {
+            u = cf_f64_bits(cf_f64_from_f32_bits((cf_u32)u));
+        }
+        if (((u >> 52) & 0x7FFu) == 0x7FFu) {
+            break;
+        }
+        cfi_value_bits(&v, u);
+        ok = cfi_bin_give(s, r->at, NULL, 0u, &v, CF_FALSE);
+        --r->left;
+        if (r->left != 0u) {
+            r->p = &r->p[r->step];
+            r->at += r->step;
+        }
+    }
+    return ok;
+}
+#endif
+
+cf_bool cfi_bin_row(cfi_bin* s, cfi_row* r) {
+    const unsigned top  = (r->width * 8u) - 1u;
+    const cf_u64   sign = (r->of == CFI_ROW_SIGNED) ? ((cf_u64)1u << top) : (cf_u64)0u;
+    cf_bool        ok   = CF_TRUE;
+    cf_value       v;
+
+    if (r->of == CFI_ROW_REAL) {
+#if CF_WITH_REAL
+        return row_reals(s, r);
+#else
+        return CF_TRUE;
+#endif
+    }
+    while ((ok != CF_FALSE) && (r->left != 0u)) {
+        /* the sign bit turned and taken off again is the sign in all 64 */
+        const cf_u64 u = (row_bits(r->p, r->width, r->big) ^ sign) - sign;
+
+        if ((sign == 0u) && (u > (cf_u64)CF_I64_MAX)) {
+            break;
+        }
+        v.type = CF_TYPE_INT;
+        (void)memcpy(&v.u.i, &u, sizeof u);
+        ok = cfi_bin_give(s, r->at, NULL, 0u, &v, CF_FALSE);
+        --r->left;
+        if (r->left != 0u) {
+            r->p = &r->p[r->step];
+            r->at += r->step;
+        }
+    }
+    return ok;
+}
+#endif
+
 #if CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_ION || CF_WITH_PLIST
 cf_bool cfi_bin_datetime(cfi_bin* s, size_t start, cf_i64 seconds, cf_u32 nanosecond,
                          const char* name, size_t nlen) {
