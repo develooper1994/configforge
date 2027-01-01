@@ -138,8 +138,8 @@ CF_INLINE size_t cfi_varint_near(const unsigned char* p, cf_u64* u) {
 
 /* The same, in the loop that asks: for the values an array or a table has most of,
    whose reading is not much more than a call. */
-CF_INLINE cf_bool cfi_bin_give(cfi_bin* s, size_t start, const char* name, size_t nlen,
-                               const cf_value* v, cf_bool textual) {
+CF_IN_PLACE cf_bool cfi_bin_give(cfi_bin* s, size_t start, const char* name,
+                                 size_t nlen, const cf_value* v, cf_bool textual) {
     return (s->out->scalar(s->out->ctx, name, nlen, v, textual,
                            cfi_place_at(&s->place, s->name, start)) != CF_FALSE)
                ? CF_TRUE

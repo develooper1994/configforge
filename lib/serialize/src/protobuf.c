@@ -2096,12 +2096,40 @@ static cf_bool pb_give(pb_scan* s, const pb_have* h) {
     return CF_TRUE;
 }
 
+#if CF_WITH_REAL
+/* The same of doubles, up to one that is not finite: nothing of theirs is asked for a
+   value but that. */
+static cf_bool pb_doubles(pb_scan* s, pb_open* o) {
+    const unsigned char* p  = o->p;
+    cf_bool              ok = CF_TRUE;
+    cf_value             v;
+
+    while ((ok != CF_FALSE) && ((size_t)(o->end - p) >= 8u)) {
+        const cf_u64 u = cfi_little_at(p);
+
+        if (((u >> 52) & 0x7FFu) == 0x7FFu) {
+            break;
+        }
+        cfi_value_bits(&v, u);
+        ok = cfi_bin_give(&s->b, (size_t)(p - s->b.v.base), NULL, 0u, &v, CF_FALSE);
+        p  = &p[8];
+    }
+    o->p = p;
+    return ok;
+}
+#endif
+
 /* The numbers that are packed at the cursor of `o`, as far as they are plain ones with
    eight bytes in hand: pb_element reads what is left, and says what is wrong. */
 static cf_bool pb_packed(pb_scan* s, pb_open* o, pb_kind k) {
     const unsigned wire = pb_wire(k);
     cf_value       v;
 
+#if CF_WITH_REAL
+    if (k == PB_DOUBLE) {
+        return pb_doubles(s, o);
+    }
+#endif
     while ((size_t)(o->end - o->p) >= 8u) {
         const size_t at = (size_t)(o->p - s->b.v.base);
         cf_u64       u  = (cf_u64)*o->p;

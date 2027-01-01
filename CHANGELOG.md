@@ -21,6 +21,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Very small JSON documents are read 7 to 12% faster (P-20)
 - Property lists are written, XML and binary: `convert --to plist`, `--to bplist`, `cf_emit` and `cf_dom_write` (W-4)
 - Ion and Bencode are written: `convert --to ion`, `--to bencode`, `cf_emit` and `cf_dom_write` (W-5)
+- `CF_SINK_NO_PLACES`: a sink that reads no place says so, and a binary reader then leaves out the text that says where each value is: a Protocol Buffers list of doubles is read about twice as fast, MessagePack and CBOR numbers and records 6 to 38% faster (D-338)
 - HCL and HOCON are written: `convert --to hcl`, `--to hocon`, `cf_emit` and `cf_dom_write` (W-3)
 - KDL is written: `convert --to kdl`, `cf_emit` and `cf_dom_write` (W-2)
 - `.properties` is written: `convert --to properties`, `cf_emit` and `cf_dom_write` (W-1). Its reader takes a value of any length; one longer than two paths was refused

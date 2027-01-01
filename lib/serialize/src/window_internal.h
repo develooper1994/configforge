@@ -139,14 +139,19 @@ typedef struct cfi_place {
     cf_u64 low;   /* its last eight digits, a byte each, the last the lowest */
     cf_u64 fill;  /* what makes them the text's last eight bytes: '0', or before the
                      first digit the text's own byte */
-    cf_loc loc;   /* `where`, with no line */
-    char   where[CF_PATH_MAX + 32];
+    cf_loc  loc;  /* `where`, with no line */
+    char    where[CF_PATH_MAX + 32];
+    cf_bool none; /* the sink reads no place: `loc` is the name alone */
 } cfi_place;
 
-CF_INLINE void cfi_place_none(cfi_place* at) {
+CF_INLINE void cfi_place_none(cfi_place* at, const cf_doc_sink* out, const char* name) {
     at->n     = 0;
     at->off   = 0;
     at->until = 0;
+    at->none = ((cfi_sink_numbers(out) & CF_SINK_NO_PLACES) != 0u) ? CF_TRUE : CF_FALSE;
+    at->loc.file = name;
+    at->loc.line = 0u;
+    at->loc.col  = 0u;
 }
 
 /* The first place, one before the last, and one far behind it. */
@@ -185,7 +190,7 @@ CF_INLINE cf_u64 place_digits(cf_u64 v) {
    read, so the number that is there is counted on, its eight digits by one addition:
    with 0xF6 in each byte a digit past 9 carries into the next by itself, and a byte
    that did not carry has the 6 of it taken off again. */
-CF_INLINE const cf_loc* cfi_place_at(cfi_place* s, const char* name, size_t off) {
+CF_IN_PLACE const cf_loc* cfi_place_at(cfi_place* s, const char* name, size_t off) {
     const size_t more = off - s->off;
 
     if ((more < 100000000u) && (off < s->until)) {
@@ -197,8 +202,10 @@ CF_INLINE const cf_loc* cfi_place_at(cfi_place* s, const char* name, size_t off)
         s->low = (sum - ((sum >> 5) & PLACE_ALL(0x06u))) & PLACE_ALL(0x0Fu);
         s->off = off;
         place_store(&s->where[s->n - 8u], s->low | s->fill);
-    } else {
+    } else if (s->none == CF_FALSE) {
         cfi_place_anew(s, name, off);
+    } else {
+        /* asked here, where the step from one place to the next costs nothing for it */
     }
     return &s->loc;
 }

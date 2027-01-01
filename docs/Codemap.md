@@ -953,27 +953,27 @@
 - ad_text 737-764
 - ad_work 766-770
 - inc_codec 777-821
-- inc_decode 824-883
-- inc_note 885-910
-- inc_check 913-928
-- inc_absent 934-946
-- inc_charge 951-968
-- inc_one 970-1035
-- inc_depth_ok 1037-1053
-- inc_fits 1062-1084
-- inc_sift 1088-1104
-- inc_sort 1106-1119
-- typedef inc_name 1121
-- inc_list 1124-1140
-- inc_beside 1144-1154
-- inc_fitting 1157-1169
-- inc_star 1171-1246
-- inc_member 1249-1299
-- cfi_include_open 1305-1359
-- cfi_include_done 1361-1370
-- void 1379-1381
-- cf_file_source_options_init_sized 1383-1393
-- cf_extensions_parse 1395-1437
+- inc_decode 824-884
+- inc_note 886-911
+- inc_check 914-929
+- inc_absent 935-947
+- inc_charge 952-969
+- inc_one 971-1036
+- inc_depth_ok 1038-1054
+- inc_fits 1063-1085
+- inc_sift 1089-1105
+- inc_sort 1107-1120
+- typedef inc_name 1122
+- inc_list 1125-1141
+- inc_beside 1145-1155
+- inc_fitting 1158-1170
+- inc_star 1172-1247
+- inc_member 1250-1300
+- cfi_include_open 1306-1360
+- cfi_include_done 1362-1371
+- void 1380-1382
+- cf_file_source_options_init_sized 1384-1394
+- cf_extensions_parse 1396-1438
 `lib/config/src/bridge/part.c`
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
@@ -2975,33 +2975,34 @@
 - struct cf_feed_memory 70-74
 - struct cf_sink 129-133
 - #define CF_SINK_TEXT_LENT 190
-- #define CF_DEPTH_CEILING 196
-- #define CF_DEPTH_CEILING 198
-- struct cf_doc_sink 205-271
-- typedef cfi_toml_observer 278
-- typedef cfi_toml_position_fn 279
-- struct cf_codec 432-471
-- #define CF_ENCODER_STATE_MAX 477
-- struct cf_encoder_head 485-487
-- #define CFI_ENCODE_TEXT_WRITEBACK 490
-- #define CFI_ENCODE_LONG_KEYS 493
-- #define CFI_TEXTUAL_NUMBER 498
-- struct cfi_window 607-623
-- typedef cfi_compose_leaf_fn 675
-- struct cf_tlv_tag_more 806-810
-- #define CF_TLV_TAG_MORE_INIT 813
-- struct cf_tlv_tag 819-838
-- struct cf_tlv_layout 843-863
-- #define CF_TLV_LAYOUT_INIT 865
-- #define cf_tlv_codec 884
-- struct cf_codec_schema 926-937
-- #define CF_CODEC_SCHEMA_INIT 939
-- #define cf_schema_codec 956
-- struct cf_compose 960-969
-- #define CF_COMPOSE_INIT 971
-- #define cf_codec_compose 983
-- enum cf_detect_how 1002-1008
-- struct cf_detect 1013-1017
+- #define CF_SINK_NO_PLACES 195
+- #define CF_DEPTH_CEILING 201
+- #define CF_DEPTH_CEILING 203
+- struct cf_doc_sink 210-277
+- typedef cfi_toml_observer 284
+- typedef cfi_toml_position_fn 285
+- struct cf_codec 438-477
+- #define CF_ENCODER_STATE_MAX 483
+- struct cf_encoder_head 491-493
+- #define CFI_ENCODE_TEXT_WRITEBACK 496
+- #define CFI_ENCODE_LONG_KEYS 499
+- #define CFI_TEXTUAL_NUMBER 504
+- struct cfi_window 613-629
+- typedef cfi_compose_leaf_fn 681
+- struct cf_tlv_tag_more 812-816
+- #define CF_TLV_TAG_MORE_INIT 819
+- struct cf_tlv_tag 825-844
+- struct cf_tlv_layout 849-869
+- #define CF_TLV_LAYOUT_INIT 871
+- #define cf_tlv_codec 890
+- struct cf_codec_schema 932-943
+- #define CF_CODEC_SCHEMA_INIT 945
+- #define cf_schema_codec 962
+- struct cf_compose 966-975
+- #define CF_COMPOSE_INIT 977
+- #define cf_codec_compose 989
+- enum cf_detect_how 1008-1014
+- struct cf_detect 1019-1023
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -4501,12 +4502,13 @@
 - pb_latest 1974-2015
 - pb_number 2019-2062
 - pb_give 2065-2097
-- pb_packed 2101-2130
-- pb_element 2133-2183
-- pb_key 2186-2213
-- pb_entry 2217-2278
-- pb_step 2281-2320
-- cfi_protobuf_decode 2322-2362
+- pb_doubles 2102-2119
+- pb_packed 2124-2158
+- pb_element 2161-2211
+- pb_key 2214-2241
+- pb_entry 2245-2306
+- pb_step 2309-2348
+- cfi_protobuf_decode 2350-2390
 `lib/serialize/src/schema_codec.c`
 - cfi_schema_bad 22-30
 - cfi_schema_extends 32-37
@@ -5040,19 +5042,19 @@
 - cfi_view_utf8 76-88
 - cfi_big_at 99-114
 - cfi_little_at 117-132
-- struct cfi_place 135-144
-- cfi_place_none 146-150
-- place_store 159-170
-- place_digits 174-182
-- cfi_place_at 188-204
-- struct cfi_text 208-221
-- cfi_text_open 227-237
-- cfi_text_offset 243-245
-- cfi_text_col 247-251
-- cfi_text_failed 254-256
-- cfi_text_short 259-263
-- typedef cfi_text_ends 271
-- cfi_text_skip 285-290
+- struct cfi_place 135-145
+- cfi_place_none 147-155
+- place_store 164-175
+- place_digits 179-187
+- cfi_place_at 193-211
+- struct cfi_text 215-228
+- cfi_text_open 234-244
+- cfi_text_offset 250-252
+- cfi_text_col 254-258
+- cfi_text_failed 261-263
+- cfi_text_short 266-270
+- typedef cfi_text_ends 278
+- cfi_text_skip 292-297
 `lib/serialize/src/xml.c`
 - struct xml_name 93-96
 - struct xml_slot 102-106

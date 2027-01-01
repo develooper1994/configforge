@@ -20,7 +20,6 @@
 void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
                   const char* format, const char* unnamed, cf_error* err) {
     (void)memset(s, 0, offsetof(cfi_bin, place));
-    cfi_place_none(&s->place);
     s->v.base = (const unsigned char*)in->p;
     s->v.p    = s->v.base;
     s->v.end  = s->v.base;
@@ -32,6 +31,7 @@ void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
     s->out    = out;
     s->err    = err;
     s->most   = CF_MAX_DEPTH;
+    cfi_place_none(&s->place, out, s->name);
 }
 
 #if CF_WITH_STREAM
@@ -41,7 +41,6 @@ cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* 
         return CF_FALSE;
     }
     (void)memset(s, 0, offsetof(cfi_bin, place));
-    cfi_place_none(&s->place);
     s->v.base = (const unsigned char*)w->buf;
     s->v.p    = s->v.base;
     s->v.end  = s->v.base;
@@ -51,6 +50,7 @@ cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* 
     s->out    = out;
     s->err    = err;
     s->most   = CF_MAX_DEPTH;
+    cfi_place_none(&s->place, out, s->name);
     return CF_TRUE;
 }
 #endif

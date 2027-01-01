@@ -127,6 +127,10 @@ bool run(const cf_codec* codec, const char* format, const char* p, size_t n, boo
 #ifdef CF_SINK_TEXT_LENT
     sink.numbers = CF_SINK_TEXT_LENT;
 #endif
+#ifdef CF_SINK_NO_PLACES
+    // This program reads no place, and no other library here is asked for one.
+    sink.numbers |= CF_SINK_NO_PLACES;
+#endif
     if (work)
         sink.reserve_work = reserve_work;
     bool ok = cf_codec_decode(codec, &blob, &sink, &err) != 0;

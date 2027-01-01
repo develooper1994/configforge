@@ -1186,7 +1186,8 @@ of one reading under callgrind, which has no AVX-512.
 | JSON `numbers-edge` | simdjson | 0.83 and 0.90 | 1.13 | The least integer without a second reading cost lists 12 to 16% |
 | JSON `strings-escape` | simdjson | 0.88 and 1.16 | 1.39 | one compiler's |
 | MessagePack `strings-plain`, `strings-utf8`, `keys-prefix` | msgpack-c | 0.36, 0.14, 0.82 (GCC) | not counted | msgpack-c does not check that a text is UTF-8; we do. mpack is 8 to 33 times slower than ours there |
-| MessagePack `array-huge`, `numbers-edge` | mpack | 1.00 and 0.95; 0.77 and 0.85, after gains of 25 and 2%, 10 and 21% | not counted | Its loop calls nothing of its own between two numbers, and neither does ours now; the sign of a number is asked of no branch. What is left is the program's own call for each number, where mpack's caller asks for the next |
+| MessagePack `array-huge`, `numbers-edge` | mpack | 1.23 and 1.28; 1.23 and 1.09 since a sink can say that it reads no place (D-338); 0.81 and 0.79 (GCC) before | not counted | Its loop calls nothing of its own between two numbers, and neither does ours now; the sign of a number is asked of no branch. What is left is the program's own call for each number, where mpack's caller asks for the next |
+| Protocol Buffers, by a schema read at run time | upb | `reals` 1.10 and 0.88, `ints` 1.78 and 1.87, `records` 1.66 and 1.65, `small` 1.41 and 1.58, `strings` 1.11 and 1.06 | not counted | Both give every value to the program: upb decodes into its arena and the message is walked by reflection. upb's decoding alone is 2 times as fast as ours on records and 10 times on packed doubles, which it copies as they lie. Medians of three, 2027-01-01, with `CF_SINK_NO_PLACES`; not one of the comparison's programs |
 
 simdjson is ahead of us in `many-tiny` by reading on demand: it hands out what is
 asked for, and gives no events.

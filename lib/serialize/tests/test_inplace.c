@@ -253,9 +253,83 @@ static void test_mistakes(void) {
     }
 }
 
+/* What a place was, of each value. */
+typedef struct told {
+    const char* name;  /* the document's */
+    unsigned    plain; /* the places that are the name alone, */
+    unsigned    full;  /* and those that say a byte */
+    unsigned    lines;
+} told;
+
+static cf_bool told_open(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool told_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                           cf_bool textual, const cf_loc* at) {
+    told* const t = (told*)ctx;
+
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    t->plain += (strcmp(at->file, t->name) == 0) ? 1u : 0u;
+    t->full += (strstr(at->file, ", byte ") != NULL) ? 1u : 0u;
+    t->lines += at->line;
+    return CF_TRUE;
+}
+
+static cf_bool told_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+/* A sink that reads no place has the name alone from a binary reader, and a fault has
+   its byte all the same. */
+static void no_places(const char* format, const char* doc, size_t n) {
+    const cf_codec* c = cf_codec_by_name(format);
+    unsigned        how;
+
+    if (c == NULL) {
+        return;
+    }
+    for (how = 0u; how < 2u; ++how) {
+        cf_doc_sink sink;
+        cf_error    err = CF_ERROR_INIT;
+        cf_blob     blob;
+        told        t;
+
+        memset(&t, 0, sizeof t);
+        t.name = "a name";
+        memset(&sink, 0, sizeof sink);
+        sink.size        = sizeof sink;
+        sink.begin_table = told_open;
+        sink.begin_array = told_open;
+        sink.scalar      = told_scalar;
+        sink.end         = told_end;
+        sink.ctx         = &t;
+        sink.numbers     = (how != 0u) ? CF_SINK_NO_PLACES : 0u;
+        cf_blob_mem(&blob, doc, n, t.name);
+        check(cf_codec_decode(c, &blob, &sink, &err), format);
+        check(t.lines == 0u && t.plain == ((how != 0u) ? 3u : 0u) &&
+                  t.full == ((how != 0u) ? 0u : 3u),
+              format);
+        cf_blob_mem(&blob, doc, n - 1u, t.name);
+        check(!cf_codec_decode(c, &blob, &sink, &err), format);
+        check(strstr(err.message, "byte ") != NULL, err.message);
+        cf_error_clear(&err);
+    }
+}
+
 int main(void) {
     test_mistakes();
     test_lengths();
     test_shrinks();
+    /* {"a":[1,2],"b":"x"} */
+    no_places("cbor", "\xA2\x61\x61\x82\x01\x02\x61\x62\x61\x78", 10u);
+    no_places("msgpack", "\x82\xA1\x61\x92\x01\x02\xA1\x62\xA1\x78", 10u);
     return cf_test_done();
 }
