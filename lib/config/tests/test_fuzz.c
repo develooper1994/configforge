@@ -316,13 +316,16 @@ static void feed_through(const cf_codec* codec, const blob* v) {
 /* What a codec that writes a whole document has read it writes, and what it wrote it
    reads again and writes to the same bytes. Avro may refuse what it read: the top's
    names are checked only when they are written, and a schema made anew can be a larger
-   one. And what the offsets of a FlatBuffers buffer share is written each time. */
+   one. And what the offsets of a FlatBuffers buffer share is written each time. A Cap'n
+   Proto list says a thousand structs of no bytes in a word, and each is written in the
+   size that the schema has. */
 static void feed_written(const cf_codec* c, const blob* v) {
     static char to[2][4u * MAX_INPUT];
-    cf_error    err = CF_ERROR_INIT;
-    size_t      n   = 0u;
-    cf_bool     own = (c != NULL && (strcmp(c->name, "avro") == 0 ||
-                                     strcmp(c->name, "fz-flatbuffers") == 0));
+    cf_error    err   = CF_ERROR_INIT;
+    size_t      n     = 0u;
+    cf_bool     own   = (c != NULL && (strcmp(c->name, "avro") == 0 ||
+                                       strcmp(c->name, "fz-flatbuffers") == 0));
+    cf_bool     grows = (c != NULL && strcmp(c->name, "fz-capnp") == 0);
     int         i;
 
     for (i = 0; c != NULL && i < 2; ++i) {
@@ -346,7 +349,7 @@ static void feed_written(const cf_codec* c, const blob* v) {
         check(made || (own && i == 0 &&
                        (err.reason == CF_REASON_KEY || err.reason == CF_REASON_BUDGET)),
               err.message);
-        check(own || out.len < sizeof to[i],
+        check(own || grows || out.len < sizeof to[i],
               "a message is not written longer than it may be");
         if (!made || out.len >= sizeof to[i]) {
             break;
