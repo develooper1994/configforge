@@ -67,6 +67,16 @@ static cf_bool cv_by_schema(const cv_args* a) {
     return (a->to != NULL && codec_schema_kind(a->to)) ? CF_TRUE : CF_FALSE;
 }
 
+/* --to names a format that is written from the whole document alone, as Avro, which
+   makes its schema of it. */
+static cf_bool cv_by_tree(const cv_args* a) {
+    const cf_codec* const c = (a->to != NULL) ? cf_codec_by_name(a->to) : NULL;
+
+    return (c != NULL && (c->caps & CF_CODEC_WRITE) != 0u && c->encoder == NULL)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The input once, `--to` once and only for `convert`, `--as`, `--out` and
    `--compress` once, `--strict` and `--compact` as flags; anything else is the usage.
  */
@@ -590,9 +600,11 @@ static int cv_schema_write(const cv_args* a, const cf_dom* t, const cf_codec* ta
 
 /* A target with a schema, which says itself what each name's type is: nothing is left
    out or spelt another way, and what the schema does not have is refused (D-339). The
-   input is read by the same schema only when it is of the same format. */
+   input is read by the same schema only when it is of the same format. Avro makes its
+   own (D-340), so there --schema is the input's. */
 static CF_NOINLINE int cv_to_schema(cv_args* a, cf_arena* ar) {
-    const cf_bool   both   = (a->as != NULL && strcmp(a->as, a->to) == 0);
+    const cf_bool   given  = cv_by_schema(a);
+    const cf_bool   both   = (!given || (a->as != NULL && strcmp(a->as, a->to) == 0));
     const cf_codec* from   = NULL;
     const cf_codec* target = NULL;
     const char*     method = NULL;
@@ -603,7 +615,7 @@ static CF_NOINLINE int cv_to_schema(cv_args* a, cf_arena* ar) {
     cf_dom*         t;
     int             rc;
 
-    if (a->by.path == NULL) {
+    if (given && a->by.path == NULL) {
         fprintf(stderr, "codec convert: --to %s is by --schema and --message\n", a->to);
         return 2;
     }
@@ -615,11 +627,14 @@ static CF_NOINLINE int cv_to_schema(cv_args* a, cf_arena* ar) {
         return 2;
     }
     if (a->compact || a->rows != NULL || a->em.rules != NULL || a->em.depth != NULL) {
-        fprintf(stderr, "codec convert: --compact, --rows and the options of embedded "
-                        "documents are not for a format with a schema\n");
+        fprintf(stderr,
+                "codec convert: --compact, --rows and the options of embedded "
+                "documents are not for --to %s\n",
+                a->to);
         return 2;
     }
-    rc = codec_schema_open(&own, a->to, ar, &target);
+    rc = given ? codec_schema_open(&own, a->to, ar, &target)
+               : codec_named(a->to, &target);
     if (rc == 0 && (target->caps & CF_CODEC_WRITE) == 0u) {
         rc = codec_writes(target);
     }
@@ -699,7 +714,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         cf_arena_free(ar);
         return 2;
     }
-    if (!same_format && cv_by_schema(&a)) {
+    if (!same_format && (cv_by_schema(&a) || cv_by_tree(&a))) {
         rc = cv_to_schema(&a, ar);
         cf_arena_free(ar);
         return rc;

@@ -195,7 +195,8 @@ cf_bool build_target_known(const char* target) {
 
     if (strcmp(target, "image") == 0 || strcmp(target, "report") == 0 ||
         strcmp(target, "c") == 0 || strcmp(target, "c-baked") == 0 ||
-        (codec != NULL && (codec->caps & CF_CODEC_WRITE) != 0)) {
+        (codec != NULL && codec->encoder != NULL &&
+         (codec->caps & CF_CODEC_WRITE) != 0)) {
         return CF_TRUE;
     }
     fprintf(stderr,
@@ -204,7 +205,7 @@ cf_bool build_target_known(const char* target) {
             target);
     for (i = 0; i < cf_codec_count(); ++i) {
         codec = cf_codec_at(i);
-        if ((codec->caps & CF_CODEC_WRITE) != 0) {
+        if (codec->encoder != NULL && (codec->caps & CF_CODEC_WRITE) != 0) {
             fprintf(stderr, " %s", codec->name);
         }
     }

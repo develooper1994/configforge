@@ -359,6 +359,7 @@ gets reopened every six months.
 | [D-337](decisions/D-337.md) | A few values are picked in one pass, with no index and no reading past the last | — | Built |
 | [D-338](decisions/D-338.md) | A program that reads no place says so, and a binary reader leaves it out | adds to D-149 | Built |
 | [D-339](decisions/D-339.md) | A format with a schema is written from a whole document, by `encode_tree` | adds to D-92, D-262 | Built |
+| [D-340](decisions/D-340.md) | Avro is written with a schema made of the document | adds to D-148, D-339 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

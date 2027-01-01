@@ -169,10 +169,14 @@ static size_t xe_size(const xml_enc* e) {
    the tables and gives their values one level more (cfi_depth_guard_sink), so what was
    read with a number is written with it. */
 static unsigned xe_leaf(const xml_enc* e) {
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
     return ((e->most > (unsigned)CF_MAX_DEPTH) &&
             (e->most < (unsigned)CF_DEPTH_CEILING))
                ? (e->most + 1u)
                : e->most;
+#else
+    return e->most;
+#endif
 }
 
 /* What stands before a prefix that is kept: the frame, two bytes, and the length. */

@@ -111,6 +111,7 @@ unit.test_fuzz serialize properties_edit.c
 unit.test_fuzz serialize properties_emit.c
 unit.test_fuzz serialize protobuf_emit.c
 unit.test_fuzz serialize thrift_emit.c
+unit.test_fuzz serialize avro_emit.c
 unit.test_fuzz serialize tree_emit.c
 unit.test_fuzz serialize protobuf.c
 unit.test_fuzz serialize schema_codec.c

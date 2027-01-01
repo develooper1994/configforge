@@ -795,6 +795,7 @@ static int try_read(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
 
 #define DOM_SWEEP_LEVELS 60u
 
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH || CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
 /* YAML through libyaml or libfyaml keeps the build's levels (docs/Limits.md). */
 static cf_bool reads_deeper(const cf_codec* c) {
 #if (defined(CF_YAML_LIBYAML) && CF_YAML_LIBYAML) ||                                   \
@@ -805,6 +806,7 @@ static cf_bool reads_deeper(const cf_codec* c) {
     return CF_TRUE;
 #endif
 }
+#endif
 
 #if CF_DEPTH_CEILING > DOM_SWEEP_LEVELS + 1u
 static size_t deep_json(char* to, size_t levels, cf_bool arrays);

@@ -312,6 +312,54 @@ static void feed_through(const cf_codec* codec, const blob* v) {
     feed_streamed(codec, v, &whole);
 }
 
+#if CF_WITH_DOM && CF_WITH_EMIT
+/* What a codec that writes a whole document has read it writes, and what it wrote it
+   reads again and writes to the same bytes. Avro may refuse what it read: the top's
+   names are checked only when they are written, and a schema made anew can be a larger
+   one. */
+static void feed_written(const cf_codec* c, const blob* v) {
+    static char to[2][4u * MAX_INPUT];
+    cf_error    err = CF_ERROR_INIT;
+    size_t      n   = 0u;
+    cf_bool     own = (c != NULL && strcmp(c->name, "avro") == 0);
+    int         i;
+
+    for (i = 0; c != NULL && i < 2; ++i) {
+        cf_blob in;
+        cf_dom* tree;
+        cf_sink out;
+        cf_bool made;
+
+        memset(&in, 0, sizeof in);
+        in.p    = (i == 0) ? (const char*)v->b : to[0];
+        in.n    = (i == 0) ? v->n : n;
+        in.name = "<written>";
+        tree    = cf_dom_read(c, &in, NULL, &err);
+        if (tree == NULL) {
+            check(i == 0, err.message);
+            break;
+        }
+        cf_sink_init(&out, to[i], sizeof to[i]);
+        made = cf_dom_write(tree, c, &out, &err);
+        cf_dom_free(tree);
+        check(made || (own && i == 0 &&
+                       (err.reason == CF_REASON_KEY || err.reason == CF_REASON_BUDGET)),
+              err.message);
+        check(own || out.len < sizeof to[i],
+              "a message is not written longer than it may be");
+        if (!made || out.len >= sizeof to[i]) {
+            break;
+        }
+        check(i == 0 || (out.len == n && memcmp(to[0], to[1], n) == 0),
+              "written again, the same bytes");
+        n = out.len;
+    }
+    cf_error_clear(&err);
+}
+#else
+#define feed_written(c, v) ((void)0)
+#endif
+
 static void feed_codec(const char* format, const blob* v) {
     feed_through(cf_codec_by_name(format), v);
 }
@@ -634,46 +682,6 @@ static const cf_codec* fz_protobuf(int which) {
 static void feed_schema(const blob* v) {
     (void)v;
 }
-#endif
-
-#if CF_WITH_DOM && CF_WITH_EMIT
-/* What a codec with a schema has read it writes, and what it wrote it reads again and
-   writes to the same bytes. */
-static void feed_written(const cf_codec* c, const blob* v) {
-    static char to[2][4u * MAX_INPUT];
-    cf_error    err = CF_ERROR_INIT;
-    size_t      n   = 0u;
-    int         i;
-
-    for (i = 0; c != NULL && i < 2; ++i) {
-        cf_blob in;
-        cf_dom* tree;
-        cf_sink out;
-
-        memset(&in, 0, sizeof in);
-        in.p    = (i == 0) ? (const char*)v->b : to[0];
-        in.n    = (i == 0) ? v->n : n;
-        in.name = "<written>";
-        tree    = cf_dom_read(c, &in, NULL, &err);
-        if (tree == NULL) {
-            check(i == 0, err.message);
-            break;
-        }
-        cf_sink_init(&out, to[i], sizeof to[i]);
-        check(cf_dom_write(tree, c, &out, &err), err.message);
-        cf_dom_free(tree);
-        check(out.len < sizeof to[i], "a message is not written longer than it may be");
-        if (out.len >= sizeof to[i]) {
-            break;
-        }
-        check(i == 0 || (out.len == n && memcmp(to[0], to[1], n) == 0),
-              "written again, the same bytes");
-        n = out.len;
-    }
-    cf_error_clear(&err);
-}
-#else
-#define feed_written(c, v) ((void)0)
 #endif
 
 static void feed_protobuf(const blob* v) {
@@ -1580,6 +1588,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("ion", &v);
         feed_codec("bencode", &v);
         feed_codec("avro", &v);
+        feed_written(cf_codec_by_name("avro"), &v);
         feed_codec("hcl", &v);
         feed_codec("hocon", &v);
         feed_codec("kdl", &v);
@@ -1621,6 +1630,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("ion", &v);
         feed_codec("bencode", &v);
         feed_codec("avro", &v);
+        feed_written(cf_codec_by_name("avro"), &v);
         feed_codec("hcl", &v);
         feed_codec("hocon", &v);
         feed_codec("kdl", &v);

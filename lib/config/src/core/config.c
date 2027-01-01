@@ -1154,6 +1154,11 @@ static cf_bool builder_overrides_ok(cf_builder* b, const char* path, const char*
                            "'%s' cannot be an overrides file: '%s' can be read but not "
                            "written",
                            path, codec->name);
+    } else if (((codec->caps & CF_CODEC_SCHEMA) == 0) && (codec->encoder == NULL)) {
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                           "'%s' cannot be an overrides file: '%s' is written from a "
+                           "whole document alone",
+                           path, codec->name);
     } else if ((codec->caps & CF_CODEC_SCHEMA) != 0) {
         (void)cf_error_set(
             &e, CF_E_CAPABILITY, NULL, path,

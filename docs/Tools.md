@@ -504,6 +504,9 @@ configforge codec convert app.capnp --to json --schema settings.bin --message Se
 `convert` writes Protocol Buffers and Thrift too (D-339). `--schema` and `--message` are
 then the target's, and the input is any other format, or the same one:
 
+`convert app.yaml --to avro` needs no schema: it is made of the document (D-340). There
+`--schema` is the input's.
+
 ```sh
 configforge codec convert app.yaml --to protobuf --schema settings.pb --message acme.Settings --out app.binpb
 ```

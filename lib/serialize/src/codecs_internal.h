@@ -6,6 +6,8 @@
 #define CONFIGFORGE_CODECS_INTERNAL_H
 
 #include "configforge/cf_build_options.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 
 #if CF_WITH_INI
@@ -57,6 +59,12 @@ extern const cf_codec cf_codec_bencode;
 #endif
 #if CF_WITH_AVRO
 extern const cf_codec cf_codec_avro;
+#if CF_WITH_EMIT && CF_WITH_DOM
+struct cf_dom;
+/* Its encode_tree, in avro_emit.c (W-8). */
+CF_NODISCARD cf_bool cfi_avro_encode(const cf_codec* self, const struct cf_dom* tree,
+                                     size_t max_depth, cf_sink* out, cf_error* err);
+#endif
 #endif
 #if CF_WITH_HCL
 extern const cf_codec cf_codec_hcl;

@@ -1478,7 +1478,7 @@ static cf_bool overrides_apply(const cf_source* s, const cf_keyspace* policy,
     }
     codec = overrides_codec(s, path);
     if (codec == NULL || (codec->caps & CF_CODEC_WRITE) == 0 ||
-        (codec->caps & CF_CODEC_SCHEMA) != 0) {
+        codec->encoder == NULL || (codec->caps & CF_CODEC_SCHEMA) != 0) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, s->name,
                             "'%s' cannot be an overrides file", path);
     }

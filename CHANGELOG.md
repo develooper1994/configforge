@@ -9,7 +9,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - Protocol Buffers messages are written by their schema, to the bytes that Google's protobuf writes: `configforge codec convert app.yaml --to protobuf --schema settings.pb --message acme.Settings`, and `cf_dom_write`. What the schema does not have is refused with its path (W-6, D-339)
 - Thrift structs are written by their schema in both protocols: `convert --to thrift-compact`, `--to thrift-binary`, and `cf_dom_write` (W-7)
+- Avro is written: `convert app.yaml --to avro`, and `cf_dom_write`. The file's schema is made of the document, and a schema may have 1,024 types, four times as many as before (W-8, D-340)
 - `cf_codec.encode_tree`: a codec that writes a whole document, for a format whose lengths stand before what they measure (D-339)
+
+### Fixed
+
+- A build with `CF_FIXED_LIMITS` and XML compiles again with the warnings as errors
 
 ## 2.16.0 — 2027-01-01
 

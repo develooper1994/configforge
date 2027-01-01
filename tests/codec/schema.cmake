@@ -4,6 +4,7 @@
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DDATA=<data>
 #   -DPROTOBUF=ON|OFF  -DTHRIFT=ON|OFF  -DFLATBUFFERS=ON|OFF  -DCAPNP=ON|OFF
+#   -DAVRO=ON|OFF
 #   -DJSON=ON|OFF  -DEMIT=ON|OFF  -DZLIB=ON|OFF  -DINFLATE=ON|OFF
 #   -DCOMPRESS=ON|OFF  -DEDIT=ON|OFF
 
@@ -170,6 +171,27 @@ if(THRIFT AND EMIT AND JSON)
         ${kind})
     try(1 "^$" "'i32': its type is a whole number" convert bad.json --to ${kind} ${by})
   endforeach()
+endif()
+
+# Avro makes its schema of the document (W-8, D-340): --schema is the input's.
+if(AVRO AND EMIT AND JSON)
+  file(WRITE ${WORK}/w.json "{\"port\":80,\"hosts\":[{\"n\":\"a\"},{\"n\":null}]}")
+  try(0 "^$" "^$" convert w.json --to avro --out w.avro)
+  try(0 "^{\"port\":80,\"hosts\":\\[{\"n\":\"a\"},{\"n\":null}\\]}\n?$" "^$" convert w.avro --to
+      json --compact)
+  try(2 "^$" "--compact, --rows and" convert w.json --to avro --compact)
+  try(2 "^$" "is written by codec convert --to alone" patch w.avro --set /port=7)
+  file(WRITE ${WORK}/bad.json "{\"a-b\": 1}")
+  try(1 "^$" "'a-b': the top of an Avro file is a record" convert bad.json --to avro --out
+      no.avro)
+  if(EXISTS ${WORK}/no.avro)
+    message(FATAL_ERROR "convert --to avro: a refused document left a file")
+  endif()
+  if(PROTOBUF)
+    try(0 "^$" "^$" convert protobuf.doc.bin --as protobuf --schema protobuf.schema.bin
+        --message t.All --to avro --out p.avro)
+    try(0 "\ti32\tint\t" "^$" dump p.avro)
+  endif()
 endif()
 
 # A compressed document is unpacked first; the schema is taken as it is.

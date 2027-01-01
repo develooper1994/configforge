@@ -49,7 +49,8 @@ CF_NODISCARD cf_bool cfi_capnp_decode(const cf_codec* self, const cf_blob* in,
 #endif
 
 #define CFI_WITH_SCHEMA                                                                \
-    (CF_WITH_PROTOBUF || CF_WITH_THRIFT || CF_WITH_FLATBUFFERS || CF_WITH_CAPNP)
+    (CF_WITH_PROTOBUF || CF_WITH_THRIFT || CF_WITH_FLATBUFFERS || CF_WITH_CAPNP ||     \
+     (CF_WITH_AVRO && CF_WITH_EMIT && CF_WITH_DOM)) /* whose writer makes a schema */
 
 #if CFI_WITH_SCHEMA
 /* The refusal of a schema, at `p` in it: the program's, when its codec is made. */

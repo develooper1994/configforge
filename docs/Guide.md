@@ -1403,7 +1403,7 @@ a log.
 | Smile | `CF_WITH_SMILE` | the same model; shared names and texts are read; big integers, big decimals and byte strings refused by name (D-142) |
 | Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read and written; a timestamp is its text (D-326); byte strings and S-expressions refused by name (D-142) |
 | Bencode | `CF_WITH_BENCODE` | BEP 3, read and written, the keys in order; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
-| Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
+| Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed; the file carries its schema, which `cf_dom_write` and `convert --to avro` make of the document (D-340); `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
 | Protocol Buffers | `CF_WITH_PROTOBUF` | read and written by the program's descriptor set (`cf_schema_codec`); written from a document (`cf_dom_write`), not by `cf_emit` (D-339); `bytes` refused by name (D-262) |
 | Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read and written by its compiler's JSON (`cf_schema_codec`); written from a document (`cf_dom_write`) (D-339); `binary` refused by name (D-264) |
 | FlatBuffers | `CF_WITH_FLATBUFFERS` | read only, by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
