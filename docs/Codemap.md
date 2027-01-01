@@ -987,14 +987,15 @@
 - cfi_source_preferences_error 244-252
 `lib/config/src/bridge/registry.c`
 - struct registry_state 48-53
-- struct registry_walk 58-65
-- registry_key 68-93
-- registry_value 95-165
-- registry_load 167-198
-- registry_destroy 200-202
-- cf_source_registry_state_size 212-214
-- cf_source_registry 216-235
-- cf_source_registry_error 237-245
+- struct registry_walk 60-67
+- registry_key 70-95
+- registry_value 97-167
+- registry_load 169-200
+- registry_load 204-213
+- registry_destroy 217-219
+- cf_source_registry_state_size 229-231
+- cf_source_registry 233-252
+- cf_source_registry_error 254-262
 `lib/config/src/bridge/schema.c`
 - struct cf_schema_unit 57-60
 - schema_name_eq 64-71
@@ -1090,18 +1091,18 @@
 - cf_defset_schema 2657-2670
 - cf_defset_schema_file 2672-2674
 `lib/config/src/bridge/secrets.c`
-- struct secrets_state 55-66
-- typedef secrets_name 70
-- secrets_credentials_dir 75-98
-- secrets_load 100-211
-- secrets_load 215-226
-- secrets_destroy 230-232
-- secrets_path 234-237
-- cf_source_secrets_state_size 256-258
-- secrets_init 260-282
-- cf_source_secrets 284-292
-- cfi_source_credentials 294-300
-- cf_source_secrets_error 302-313
+- struct secrets_state 56-67
+- typedef secrets_name 71
+- secrets_credentials_dir 76-99
+- secrets_load 101-212
+- secrets_load 216-232
+- secrets_destroy 236-238
+- secrets_path 240-243
+- cf_source_secrets_state_size 262-264
+- secrets_init 266-288
+- cf_source_secrets 290-298
+- cfi_source_credentials 300-306
+- cf_source_secrets_error 308-319
 `lib/config/src/bridge/store.c`
 - struct store_state 39-45
 - store_value 58-99
@@ -1988,11 +1989,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 214-220
-- cf_feature_count 228-230
-- cf_feature_at 232-238
-- cf_build_limit 240-257
-- cf_has_feature 259-272
+- compiled_count 220-226
+- cf_feature_count 234-236
+- cf_feature_at 238-244
+- cf_build_limit 246-263
+- cf_has_feature 265-278
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-107
@@ -2794,31 +2795,33 @@
 - #define CF_WITH_YAML 150
 - #define CF_WITH_SQLITE 153
 - #define CF_WITH_ENV 159
-- #define CF_WITH_DIR 162
-- #define CF_WITH_DOTENV 165
-- #define CF_WITH_PREFERENCES 168
-- #define CF_WITH_EMIT 171
-- #define CF_WITH_DOCEDIT 174
-- #define CF_WITH_DOM 177
-- #define CF_WITH_WRITEBACK 180
-- #define CF_WITH_DOCEDIT 183
-- #define CF_WITH_SCHEMA 189
-- #define CF_WITH_INCLUDE 195
-- #define CF_WITH_LIVE 198
-- #define CF_WITH_MEMBERS 201
-- #define CF_WITH_STREAM 204
-- #define CF_WITH_IMAGE 207
-- #define CF_WITH_INSITU 210
-- #define CF_WITH_LAZY 213
-- #define CF_WITH_IMAGE_SHARE 218
-- #define CF_WITH_REPORT 221
-- #define CF_KEY_MAX 249
-- #define CF_MESSAGE_MAX 252
-- #define CF_PATH_MAX 255
-- #define CF_MAX_DEPTH 258
-- #define CF_STREAM_WINDOW 261
-- #define CF_FIXED_LIMITS 264
-- #define CF_BUILD_PROFILE 267
+- #define CF_WITH_SECRETS 162
+- #define CF_WITH_REGISTRY 165
+- #define CF_WITH_DIR 168
+- #define CF_WITH_DOTENV 171
+- #define CF_WITH_PREFERENCES 174
+- #define CF_WITH_EMIT 177
+- #define CF_WITH_DOCEDIT 180
+- #define CF_WITH_DOM 183
+- #define CF_WITH_WRITEBACK 186
+- #define CF_WITH_DOCEDIT 189
+- #define CF_WITH_SCHEMA 195
+- #define CF_WITH_INCLUDE 201
+- #define CF_WITH_LIVE 204
+- #define CF_WITH_MEMBERS 207
+- #define CF_WITH_STREAM 210
+- #define CF_WITH_IMAGE 213
+- #define CF_WITH_INSITU 216
+- #define CF_WITH_LAZY 219
+- #define CF_WITH_IMAGE_SHARE 224
+- #define CF_WITH_REPORT 227
+- #define CF_KEY_MAX 255
+- #define CF_MESSAGE_MAX 258
+- #define CF_PATH_MAX 261
+- #define CF_MAX_DEPTH 264
+- #define CF_STREAM_WINDOW 267
+- #define CF_FIXED_LIMITS 270
+- #define CF_BUILD_PROFILE 273
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30

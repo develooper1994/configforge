@@ -8701,7 +8701,7 @@ what Kubernetes' own ..data entries are.
 CF_API size_t cf_source_secrets_state_size(void);
 ```
 
-Implementation: [`cf_source_secrets_state_size` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L256).
+Implementation: [`cf_source_secrets_state_size` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L262).
 
 Guarantee: nothrow. A constant.
 
@@ -8709,7 +8709,7 @@ Guarantee: nothrow. A constant.
 CF_NODISCARD CF_API cf_bool cf_source_secrets(cf_source* s, const char* name, int rank, const char* path, const char* prefix, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_secrets` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L284).
+Implementation: [`cf_source_secrets` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L290).
 
 Guarantee: strong. A NULL `s`, `path` or `state`, or a `state` smaller than the
 state size, fails with `s` and `state` as they were.
@@ -8718,7 +8718,7 @@ state size, fails with `s` and `state` as they were.
 CF_API const cf_error* cf_source_secrets_error(const cf_source* s);
 ```
 
-Implementation: [`cf_source_secrets_error` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L302).
+Implementation: [`cf_source_secrets_error` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L308).
 
 Guarantee: nothrow. NULL for a NULL source, for a source of another kind and for
 one whose last load did not fail.
@@ -8738,7 +8738,7 @@ other platform the source fails, optional or not, and says why.
 CF_API size_t cf_source_registry_state_size(void);
 ```
 
-Implementation: [`cf_source_registry_state_size` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L212).
+Implementation: [`cf_source_registry_state_size` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L229).
 
 Guarantee: nothrow. A constant.
 
@@ -8746,7 +8746,7 @@ Guarantee: nothrow. A constant.
 CF_NODISCARD CF_API cf_bool cf_source_registry(cf_source* s, const char* name, int rank, const char* root, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_registry` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L216).
+Implementation: [`cf_source_registry` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L233).
 
 Guarantee: strong. A NULL `s`, `root` or `state`, or a `state` smaller than the
 state size, fails with `s` and `state` as they were.
@@ -8755,7 +8755,7 @@ state size, fails with `s` and `state` as they were.
 CF_API const cf_error* cf_source_registry_error(const cf_source* s);
 ```
 
-Implementation: [`cf_source_registry_error` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L237).
+Implementation: [`cf_source_registry_error` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L254).
 
 Guarantee: nothrow. NULL for a NULL source, for a source of another kind and for
 one whose last load did not fail.
@@ -9344,7 +9344,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L228), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L232), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L259).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L234), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L238), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L265).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -9359,7 +9359,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L240).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L246).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

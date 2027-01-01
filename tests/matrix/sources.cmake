@@ -1,5 +1,5 @@
 # Each source is a part that a build can leave out (D-343): the library is
-# built without it, and sources.c asks for it and begins a program.
+# built without -DSOURCE, and sources.c asks for it and begins a program.
 cmake_minimum_required(VERSION 3.10)
 
 function(without source)
@@ -54,4 +54,4 @@ function(without source)
   endif()
 endfunction()
 
-without(ENV)
+without(${SOURCE})

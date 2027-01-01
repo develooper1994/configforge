@@ -52,6 +52,8 @@ typedef struct registry_state {
     cf_bool     failed;
 } registry_state;
 
+#if CF_WITH_REGISTRY
+
 /* The walk's buffers live here, in the arena, and not on the stack of
    a callback the platform calls once per value: three of them are more
    than the minimal build's 1 KB frame. */
@@ -196,6 +198,21 @@ static cf_bool registry_load(const cf_source* s, cf_keyspace* ks) {
     st->failed = (rc != 0) ? CF_TRUE : CF_FALSE;
     return st->failed ? CF_FALSE : CF_TRUE;
 }
+
+#else /* !CF_WITH_REGISTRY */
+
+static cf_bool registry_load(const cf_source* s, cf_keyspace* ks) {
+    registry_state* st = (registry_state*)s->ext;
+
+    (void)ks;
+    st->failed = CF_TRUE;
+    return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->root,
+                        "'%s' is a Registry key, and this build was compiled without "
+                        "CF_WITH_REGISTRY",
+                        st->root);
+}
+
+#endif /* CF_WITH_REGISTRY */
 
 static void registry_destroy(cf_source* s) {
     (void)s;

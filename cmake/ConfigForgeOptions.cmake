@@ -213,6 +213,8 @@ option(CF_WITH_SQLITE "SQLite store source (requires sqlite3)" OFF)
 option(CF_WITH_PREFERENCES "macOS user defaults source (links CoreFoundation)"
        OFF)
 option(CF_WITH_ENV "the environment as a source" ON)
+option(CF_WITH_SECRETS "a directory of secrets and systemd's credentials" ON)
+option(CF_WITH_REGISTRY "the Windows Registry source" ON)
 option(CF_WITH_DIR "the drop-in directory source" ON)
 option(CF_WITH_DOTENV "the .env source" ON)
 option(CF_WITH_EMIT "cf_emit and every encoder" ON)
@@ -395,6 +397,8 @@ set(CF_FEATURES
     SQLITE
     REAL
     ENV
+    SECRETS
+    REGISTRY
     DIR
     DOTENV
     EMIT

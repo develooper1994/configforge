@@ -10,6 +10,8 @@
 #include <string.h>
 
 #define ENV 1
+#define SECRETS 2
+#define REGISTRY 3
 
 static char* const g_env[]  = {(char*)"APP_PORT=9000", NULL};
 static char        g_prog[] = "app";
@@ -46,6 +48,24 @@ int main(void) {
     (void)cf_builder_env(b, "env", CF_RANK_ENV, "APP_", g_env);
     refused(b, "CF_WITH_ENV");
     expect(!cf_has_feature("env"), "the feature is not there");
+#endif
+
+#if WITHOUT == SECRETS
+    b = cf_build(NULL);
+    (void)cf_builder_secrets(b, "secrets", CF_RANK_ENV, "/run/secrets", "APP_",
+                             CF_OPTIONAL);
+    refused(b, "CF_WITH_SECRETS");
+    b = cf_build(NULL);
+    (void)cf_builder_credentials(b, NULL, CF_RANK_ENV, "APP_", CF_OPTIONAL);
+    refused(b, "CF_WITH_SECRETS");
+    expect(!cf_has_feature("secrets"), "the feature is not there");
+#endif
+#if WITHOUT == REGISTRY
+    b = cf_build(NULL);
+    (void)cf_builder_registry(b, "registry", CF_RANK_SYS_FILE, "HKCU\\Software\\App",
+                              CF_OPTIONAL);
+    refused(b, "CF_WITH_REGISTRY");
+    expect(!cf_has_feature("registry"), "the feature is not there");
 #endif
 
     /* What a program begins with leaves out what is not built, and loads. */

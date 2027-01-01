@@ -2102,6 +2102,8 @@ CF_WITH_LZ4        OFF    links liblz4; needs CF_WITH_COMPRESS
 CF_WITH_PATTERN    OFF    the schema's pattern, by an engine of our own
 CF_WITH_REAL       ON     the floating-point value type and its exact formatter
 CF_WITH_ENV        ON     the environment as a source, and its lexer
+CF_WITH_SECRETS    ON     a directory of secrets and systemd's credentials (with DIR)
+CF_WITH_REGISTRY   ON     the Windows Registry source
 CF_WITH_DIR        ON     the drop-in directory source (conf.d)
 CF_WITH_DOTENV     ON     the .env source and its lexer
 CF_WITH_EMIT       ON     writing a configuration out: cf_emit and every encoder

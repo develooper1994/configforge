@@ -21,12 +21,12 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
   * `bridge/file.c`, the largest, is looked at last: what else stands on it is measured before it gets an option, and it stays as it is if `DIR`, include and live cannot do without it.
 * **files**: `cmake/ConfigForgeOptions.cmake`, `cmake/ConfigForgeProfile.cmake`, `cmake/profiles/*.cmake`, `lib/config/CMakeLists.txt` and the sources above, `tests/matrix/`, the tools and the bindings that call them.
 * **steps**:
-  1. A matrix test, `matrix.sources`, that turns each one off alone, builds, runs the unit tests and sees the refusal name its option. See it fail.
+  1. A matrix test, `matrix.without_<source>`, that turns one off alone, builds, runs a program against the installed library and sees the refusal name its option. See it fail.
   2. One option at a time, smallest first: `ENV`, `REGISTRY`, `SECRETS`, `SEARCH`, `CLI`; a commit each.
   3. `CF_SOURCES`, by the table and the code of `CF_FORMATS`.
   4. `file.c`: measure, decide, write the decision.
   5. The profiles, the sizes tables, `docs/Build.md`, `docs/Guide.md`, the decision D-343.
-* **accept**: `matrix.sources` and `matrix.families` pass; the default build's symbols and size are as before; `embedded-*` are smaller.
+* **accept**: `matrix.without_*` and `matrix.families` pass; the default build's symbols and size are as before; `embedded-*` are smaller.
 * **stop if**: an option needs a second copy of code to stay off.
 * **docs**: `CHANGELOG.md`, `docs/Build.md`, `docs/Guide.md`, `docs/Decisions.md`.
 * **notes**: objects of a MinSizeRel build on x86-64: command line and commands 7.1 KB, search 5.6, secrets 2.4, registry 2.1, environment 1.1; `file.c` 16.2.

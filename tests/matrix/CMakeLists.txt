@@ -37,12 +37,14 @@ add_test(
     "${CMAKE_CURRENT_SOURCE_DIR}/families.cmake")
 
 # And each source by itself (D-343).
-add_test(
-  NAME matrix.sources
-  COMMAND
-    ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
-    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sources" -P
-    "${CMAKE_CURRENT_SOURCE_DIR}/sources.cmake")
+foreach(source ENV SECRETS REGISTRY)
+  string(TOLOWER ${source} name)
+  add_test(NAME matrix.without_${name}
+           COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+                   "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sources"
+                   -DSOURCE=${source} -P
+                   "${CMAKE_CURRENT_SOURCE_DIR}/sources.cmake")
+endforeach()
 
 # And each program (D-344).
 add_test(
