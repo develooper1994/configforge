@@ -1408,7 +1408,7 @@ a log.
 | Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read only, by its compiler's JSON (`cf_schema_codec`); `binary` refused by name (D-264) |
 | FlatBuffers | `CF_WITH_FLATBUFFERS` | read only, by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
 | Cap'n Proto | `CF_WITH_CAPNP` | read only, plain or packed, by its compiled schema (`cf_schema_codec`); a field that has the schema's default is not there (D-266) |
-| Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read only; a `.plist` file may be either; dates and data refused by name (D-143) |
+| Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read and written; a `.plist` file may be either; dates and data refused by name (D-143) |
 | HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read and written; code is refused by name (D-144) |
 | HOCON | `CF_WITH_HOCON` | the JVM's `application.conf` (`.hocon`; a `.conf` by naming the format), one document of it, read and written; substitutions, includes and `+=` are refused by name (D-145) |
 | KDL | `CF_WITH_KDL` | version 2, read and written: a node is a key, and its argument, its arguments as an array, or its properties and children as a table are the value; what is none of these is refused by name (D-146) |

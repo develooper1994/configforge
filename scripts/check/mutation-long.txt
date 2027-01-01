@@ -69,6 +69,7 @@ unit.test_fuzz serialize bencode.c
 unit.test_fuzz serialize binscan.c
 unit.test_fuzz serialize blob.c
 unit.test_fuzz serialize bplist.c
+unit.test_fuzz serialize bplist_emit.c
 unit.test_fuzz serialize braces_emit.c
 unit.test_fuzz serialize bson.c
 unit.test_fuzz serialize bson_emit.c
@@ -102,6 +103,7 @@ unit.test_fuzz serialize lazy_pick.c
 unit.test_fuzz serialize msgpack.c
 unit.test_fuzz serialize msgpack_emit.c
 unit.test_fuzz serialize plist_xml.c
+unit.test_fuzz serialize plist_xml_emit.c
 unit.test_fuzz serialize properties.c
 unit.test_fuzz serialize properties_edit.c
 unit.test_fuzz serialize properties_emit.c

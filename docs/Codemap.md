@@ -3166,22 +3166,44 @@
 - cfi_sink_text_refs 585-598
 - cf_loc_text 608-637
 `lib/serialize/src/bplist.c`
-- struct bp_level 44-49
-- struct bp_scan 51-63
-- bp_big 66-74
-- bp_trailer_fail 76-82
-- bp_open 85-144
-- bp_goto 148-171
-- bp_count 174-189
-- bp_spend 192-199
-- bp_text 202-244
-- bp_begin 247-283
-- bp_int 286-310
-- bp_foreign 313-326
-- bp_date 330-373
-- bp_value 376-427
-- bp_item 430-456
-- bp_decode 458-496
+- struct bp_level 45-50
+- struct bp_scan 52-64
+- bp_big 67-75
+- bp_trailer_fail 77-83
+- bp_open 86-145
+- bp_goto 149-172
+- bp_count 175-190
+- bp_spend 193-200
+- bp_text 203-245
+- bp_begin 248-284
+- bp_int 287-311
+- bp_foreign 314-327
+- bp_date 331-374
+- bp_value 377-428
+- bp_item 431-457
+- bp_decode 459-497
+`lib/serialize/src/bplist_emit.c`
+- bp_power 47-49
+- bp_set 52-60
+- bp_get 62-70
+- bp_put 72-77
+- bp_integer 79-84
+- bp_head 87-94
+- bp_put_text 97-137
+- bp_member 140-156
+- bp_enc_open 158-175
+- bp_enc_table 177-179
+- bp_enc_array 181-183
+- bp_enc_scalar 185-221
+- struct bp_doc 225-230
+- bp_measure 233-260
+- bp_first 263-276
+- bp_refer 280-296
+- bp_finish 299-341
+- bp_enc_end 343-358
+- cfi_bplist_encoder 360-379
+- cfi_bplist_enc_room 381-383
+- cfi_bplist_enc_deepen 385-391
 `lib/serialize/src/braces_emit.c`
 - brace_hex 36-42
 - hcl_quoted 46-85
@@ -3390,50 +3412,50 @@
 - struct cbor_enc 15-20
 - typedef cbor_enc_fits 23
 `lib/serialize/src/codec.c`
-- cf_codec_count 104-110
-- cf_codec_at 112-114
-- cf_codec_select 116-132
-- kind_add 136-144
-- cf_codec_kind 146-184
-- name_is 188-195
-- cf_codec_by_name 197-209
-- path_ext 221-238
-- ext_matches 240-256
-- cf_codec_by_path 258-271
-- cf_codec_among 273-292
-- codec_has_self 303-308
-- cf_codec_can_read 310-316
-- cfi_codec_decode_raw 318-331
-- guard_opens 344-351
-- guard_table 353-357
-- guard_array 359-363
-- guard_scalar 367-372
-- guard_end 374-381
-- guard_text 384-388
-- guard_work 391-395
-- guard_number 398-403
-- cfi_depth_guard_sink 405-441
-- cfi_depth_guard_said 443-463
-- guard_sink 467-492
-- cf_codec_decode 494-518
-- cf_codec_decode_insitu 520-569
-- codec_has_stream 576-581
-- cf_codec_decode_stream 587-652
-- struct cf_format_info 662-670
-- cf_format_of_path 745-758
-- cf_format_at 760-767
-- cf_format_holds 769-785
-- cf_format_reads 787-800
-- cf_format_limits 802-816
-- cf_format_option 818-830
-- cf_sink_key_limit 836-843
-- cfi_sink_numbers 845-850
-- cf_sink_number 852-860
-- cf_sink_grow 862-887
-- struct deeper 897-901
-- deeper_of 903-963
-- cfi_encoder_room 966-983
-- cfi_encoder_deepen 985-1007
+- cf_codec_count 105-111
+- cf_codec_at 113-115
+- cf_codec_select 117-133
+- kind_add 137-145
+- cf_codec_kind 147-185
+- name_is 189-196
+- cf_codec_by_name 198-210
+- path_ext 222-239
+- ext_matches 241-257
+- cf_codec_by_path 259-272
+- cf_codec_among 274-293
+- codec_has_self 304-309
+- cf_codec_can_read 311-317
+- cfi_codec_decode_raw 319-332
+- guard_opens 345-352
+- guard_table 354-358
+- guard_array 360-364
+- guard_scalar 368-373
+- guard_end 375-382
+- guard_text 385-389
+- guard_work 392-396
+- guard_number 399-404
+- cfi_depth_guard_sink 406-442
+- cfi_depth_guard_said 444-464
+- guard_sink 468-493
+- cf_codec_decode 495-519
+- cf_codec_decode_insitu 521-570
+- codec_has_stream 577-582
+- cf_codec_decode_stream 588-653
+- struct cf_format_info 663-671
+- cf_format_of_path 750-763
+- cf_format_at 765-772
+- cf_format_holds 774-790
+- cf_format_reads 792-805
+- cf_format_limits 807-821
+- cf_format_option 823-835
+- cf_sink_key_limit 841-848
+- cfi_sink_numbers 850-855
+- cf_sink_number 857-865
+- cf_sink_grow 867-892
+- struct deeper 902-906
+- deeper_of 908-972
+- cfi_encoder_room 975-992
+- cfi_encoder_deepen 994-1016
 `lib/serialize/src/codecs_internal.h`
 - struct cfi_depth_guard 80-86
 `lib/serialize/src/compose.c`
@@ -4238,44 +4260,63 @@
 - typedef mp_enc_fits 33
 `lib/serialize/src/number_internal.h`
 - cfi_value_nonfinite 20-24
+`lib/serialize/src/plist_internal.h`
+- struct px_enc 17-25
+- struct bp_enc 27-37
+- typedef px_enc_fits 40
+- typedef bp_enc_fits 41
 `lib/serialize/src/plist_xml.c`
-- enum px_name 37-50
-- struct px_tag 57-65
-- struct px_scan 67-75
-- px_fail_tag 79-86
-- px_is_space 88-91
-- px_says 94-105
-- px_spaces 107-111
-- px_past 114-126
-- px_comment 129-139
-- px_declares 142-147
-- px_instruction 150-156
-- px_declaration 159-192
-- px_doctype 196-225
-- px_misc 230-261
-- px_name_byte 263-272
-- px_name_len 274-282
-- px_attribute 285-319
-- px_tag_read 322-372
-- px_is_char 375-380
-- px_number_char 383-408
-- px_reference 411-433
-- px_before 440-444
-- px_stands 447-452
-- px_plain 456-481
-- px_piece 484-526
-- px_text 530-582
-- px_integer 585-641
-- px_not_finite 645-660
-- px_real 662-680
-- px_scalar 683-730
-- px_open 733-752
-- px_close 754-759
-- px_value 762-793
-- px_inner 796-810
-- px_item 813-843
-- px_document 846-918
-- px_decode 920-940
+- enum px_name 38-51
+- struct px_tag 58-66
+- struct px_scan 68-76
+- px_fail_tag 80-87
+- px_is_space 89-92
+- px_says 95-106
+- px_spaces 108-112
+- px_past 115-127
+- px_comment 130-140
+- px_declares 143-148
+- px_instruction 151-157
+- px_declaration 160-193
+- px_doctype 197-226
+- px_misc 231-262
+- px_name_byte 264-273
+- px_name_len 275-283
+- px_attribute 286-320
+- px_tag_read 323-373
+- px_is_char 376-381
+- px_number_char 384-409
+- px_reference 412-434
+- px_before 441-445
+- px_stands 448-453
+- px_plain 457-482
+- px_piece 485-527
+- px_text 531-583
+- px_integer 586-642
+- px_not_finite 646-661
+- px_real 663-681
+- px_scalar 684-731
+- px_open 734-753
+- px_close 755-760
+- px_value 763-794
+- px_inner 797-811
+- px_item 814-844
+- px_document 847-919
+- px_decode 921-941
+`lib/serialize/src/plist_xml_emit.c`
+- px_writable 31-46
+- px_put_text 50-90
+- px_tabs 92-98
+- px_lead 101-117
+- px_enc_open 119-135
+- px_enc_table 137-139
+- px_enc_array 141-143
+- px_put_number 146-166
+- px_enc_scalar 168-185
+- px_enc_end 187-205
+- cfi_plist_encoder 207-226
+- cfi_plist_enc_room 228-230
+- cfi_plist_enc_deepen 232-238
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`

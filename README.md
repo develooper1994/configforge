@@ -134,8 +134,8 @@ The library has its own reader for each format below; there is nothing to instal
 
 | | Read and write | Read | With your schema, read |
 | --- | --- | --- | --- |
-| Text | JSON, JSON Lines, JSON5/JSONC, TOML, YAML, INI, `.properties`, KDL, HCL, HOCON, XML, CSV, TSV | `.env`, HTML, XML plist | |
-| Binary | CBOR, MessagePack, BSON, UBJSON, Smile | Ion, bencode, Avro, binary plist, TLV (a layout in C) | Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto |
+| Text | JSON, JSON Lines, JSON5/JSONC, TOML, YAML, INI, `.properties`, KDL, HCL, HOCON, XML, XML plist, CSV, TSV | `.env`, HTML | |
+| Binary | CBOR, MessagePack, BSON, UBJSON, Smile, binary plist | Ion, bencode, Avro, TLV (a layout in C) | Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto |
 
 TLV can also be edited in place. SQLite is a source and a store
 (`CF_WITH_SQLITE`), and `convert --to sql` writes a SQLite or PostgreSQL script.

@@ -19,6 +19,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - XML with many small nested elements is read 10 to 22% faster: the look ahead for lists steps over an end tag without a search (P-20)
 - Long runs of spaces, tabs and line feeds are passed 64 bytes at a time where the processor has AVX2: documents that are mostly white space are read 20 to 50% faster, in JSON, YAML, TOML, INI and XML alike (P-20)
 - Very small JSON documents are read 7 to 12% faster (P-20)
+- Property lists are written, XML and binary: `convert --to plist`, `--to bplist`, `cf_emit` and `cf_dom_write` (W-4)
 - HCL and HOCON are written: `convert --to hcl`, `--to hocon`, `cf_emit` and `cf_dom_write` (W-3)
 - KDL is written: `convert --to kdl`, `cf_emit` and `cf_dom_write` (W-2)
 - `.properties` is written: `convert --to properties`, `cf_emit` and `cf_dom_write` (W-1). Its reader takes a value of any length; one longer than two paths was refused

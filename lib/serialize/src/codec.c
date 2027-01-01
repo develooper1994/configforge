@@ -21,6 +21,7 @@
 #include "json_internal.h"
 #include "kdl_internal.h"
 #include "msgpack_internal.h"
+#include "plist_internal.h"
 #include "smile_internal.h"
 #include "toml_internal.h"
 #include "ubjson_internal.h"
@@ -738,8 +739,12 @@ static const cf_format_info cf_formats[] = {
          CF_HOLDS_EMPTY_NAME | CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
      READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"html", ".html;.htm", "CF_WITH_HTML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
-    {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
-    {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"plist", ".plist", "CF_WITH_PLIST",
+     HOLDS_SCALARS | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
+         CF_HOLDS_EMPTY_NAME | CF_HOLDS_LINE_BREAK | CF_REFUSES_NULL,
+     READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"bplist", ".bplist", "CF_WITH_PLIST", CF_HOLDS_ALL, READS_WHOLE, NO_LIMIT,
+     DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};
 
 const char* cf_format_of_path(const char* path) {
@@ -943,6 +948,10 @@ static const deeper* deeper_of(const cf_codec* c) {
 #endif
 #if CF_WITH_HOCON
         {cfi_hocon_encoder, cfi_brace_enc_room, cfi_brace_enc_deepen},
+#endif
+#if CF_WITH_PLIST
+        {cfi_plist_encoder, cfi_plist_enc_room, cfi_plist_enc_deepen},
+        {cfi_bplist_encoder, cfi_bplist_enc_room, cfi_bplist_enc_deepen},
 #endif
 #if CF_WITH_KDL
         {cfi_kdl_encoder, NULL, cfi_kdl_enc_deepen},

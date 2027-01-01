@@ -28,9 +28,9 @@ static void check(int ok, const char* what) {
 }
 
 static const char* const g_writers[] = {
-    "ini",     "json",  "json5",      "toml",  "yaml", "cbor",
-    "msgpack", "bson",  "ubjson",     "smile", "xml",  "csv",
-    "tsv",     "jsonl", "properties", "kdl",   "hcl",  "hocon"};
+    "ini",        "json",   "json5", "toml",  "yaml",  "cbor",  "msgpack",
+    "bson",       "ubjson", "smile", "xml",   "csv",   "tsv",   "jsonl",
+    "properties", "kdl",    "hcl",   "hocon", "plist", "bplist"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
