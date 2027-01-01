@@ -1192,6 +1192,39 @@ of one reading under callgrind, which has no AVX-512.
 simdjson is ahead of us in `many-tiny` by reading on demand: it hands out what is
 asked for, and gives no events.
 
+## Writing against other libraries
+
+Measured 2027-01-01, `cfb_compare --mode write`: JSON without blanks, MiB of output
+a second, medians of 7 rounds in turn, 1 MB documents, one cloud VM of 4 cores. The
+document is read before the clock starts. Ours is a list of events given to the
+encoder, in a buffer whose size is known; the others print the tree they hold into a
+buffer that they grow. Only JSON's rivals have a writer in the comparison, so no other
+format's is here yet.
+
+| Document | ours | yyjson | RapidJSON | cJSON | ours for one of yyjson's, GCC and Clang |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `strings-plain` | 9545 | 4905 | 1014 | 333 | 1.95, 3.01 |
+| `strings-utf8` | 9891 | 3735 | 1073 | 961 | 2.65, 2.09 |
+| `strings-escape` | 406 | 347 | 329 | 139 | 1.17, 1.13 |
+| `records` | 2314 | 2211 | 864 | 373 | 1.05, 0.98 |
+| `whitespace` | 896 | 1010 | 582 | 172 | 0.89, 0.85 |
+| `table-wide` | 1120 | 1324 | 608 | 195 | 0.85, 0.93 |
+| `reals` | 200 | 233 | 133 | 15 | 0.86, 0.83 |
+| `mixed` | 610 | 839 | 361 | 122 | 0.73, 0.73 |
+| `keys-prefix` | 7701 | 11571 | 881 | 753 | 0.67, 0.67 |
+| `array-huge` | 169 | 305 | 238 | 43 | 0.55, 0.53 |
+| `numbers-int` | 393 | 695 | 351 | 74 | 0.57, 0.47 |
+| `nest-deep` | 254 | 523 | 244 | 64 | 0.49, 0.48 |
+| `numbers-edge` | 459 | 977 | 394 | 26 | 0.47, 0.43 |
+| `reals17` | 338 | 753 | 226 | 35 | 0.45, 0.36 |
+
+Texts without an escape are written two to three times as fast as yyjson writes them,
+and RapidJSON and cJSON are behind in every row but `array-huge`, where RapidJSON is
+ahead. Numbers and the marks between small values are at half of yyjson's speed. By
+callgrind a real goes through four functions before the one that makes its digits, which
+with its digits' own is 54 to 66% of the work; in a list of small values the mark before
+each and those calls are all of it.
+
 ## One document on many cores
 
 Measured 2026-12-31 (P-21-m): JSON Lines, a record of some 160 bytes, cut at line ends,
