@@ -48,6 +48,7 @@ if(CF_WITH_YAML AND CF_WITH_REAL)
                C_STANDARD_REQUIRED ON
                C_EXTENSIONS OFF)
   configforge_apply_warnings(query_emit_c_test)
+  configforge_apply_analysis(query_emit_c_test)
   add_test(
     NAME query.emit_c
     COMMAND

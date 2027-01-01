@@ -10,8 +10,13 @@
 #include "configforge/cf_lazy.h"
 
 #include "configforge/cf_alloc.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_dom.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_port.h"
+#include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
+#include "configforge/cf_value.h"
 
 #include "../../text/src/vector_internal.h"
 #include "lazy_internal.h"

@@ -20,6 +20,7 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
 #include "schema_internal.h"
+#include "window_internal.h"
 
 #include <stddef.h>
 #include <string.h>

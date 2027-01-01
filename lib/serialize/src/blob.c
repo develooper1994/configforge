@@ -2,6 +2,7 @@
  * blob.c - whole-document input and measure-or-write output. C89.
  */
 
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
