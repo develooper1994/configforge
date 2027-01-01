@@ -3386,7 +3386,7 @@
 - cfi_capnp_load 1263-1296
 - cp_bytes 1299-1327
 - cp_starts 1331-1351
-- cfi_capnp_decode 1353-1404
+- cfi_capnp_decode 1353-1405
 `lib/serialize/src/capnp_emit.c`
 - struct cw_place 37-41
 - struct cw_wait 44-50

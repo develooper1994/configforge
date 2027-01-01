@@ -15,7 +15,9 @@ bench.yml from `main`, `page.py` and `hard.py`.
 2.16.0 is dated and on its way: `claude/batch-19` to `dev`, then `dev` to `main`. Every card
 of it is done, and its code was reviewed by its author alone.
 
-2.17.0 is the writers that need a schema: W-6 to W-9 (docs/plan/W-writers.md).
+2.17.0: the writers that need a schema are done (W-6 to W-9). Left: one full CI of
+`claude/batch-19` and the sizes tables from its log; speed, reading first and then
+writing against rivals; the review and the release (#415).
 
 What is below this section is older.
 
