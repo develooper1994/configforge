@@ -5,6 +5,7 @@
  * a hostile message may cost.
  */
 
+#include <configforge/cf_dom.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
@@ -141,6 +142,58 @@ static void test_vectors(void) {
         cf_error_clear(&err);
     }
 }
+
+#if CF_WITH_DOM && CF_WITH_EMIT
+/* A message read into a tree and written by its codec: how many bytes, in `to`; 0 with
+   the error. */
+static size_t written(const cf_codec* c, const void* p, size_t n, char* to, size_t cap,
+                      cf_error* err) {
+    cf_blob in;
+    cf_sink out;
+    cf_dom* tree;
+    cf_bool ok = CF_FALSE;
+
+    memset(&in, 0, sizeof in);
+    in.p    = (const char*)p;
+    in.n    = n;
+    in.name = "<message>";
+    cf_sink_init(&out, to, cap);
+    tree = cf_dom_read(c, &in, NULL, err);
+    if (tree != NULL) {
+        ok = cf_dom_write(tree, c, &out, err);
+    }
+    cf_dom_free(tree);
+    return (ok && !cf_sink_overflowed(&out)) ? out.len : 0u;
+}
+
+/* What Google's protobuf wrote is written again to the same bytes. */
+static void test_written(void) {
+    size_t i;
+
+    for (i = 0; i < sizeof pv_vectors / sizeof pv_vectors[0]; ++i) {
+        const pv_vector* v   = &pv_vectors[i];
+        cf_error         err = CF_ERROR_INIT;
+        static char      first[2048];
+        static char      again[2048];
+        size_t           n;
+
+#if !CF_WITH_REAL
+        if (i < 2) {
+            continue; /* which have reals */
+        }
+#endif
+        n = written(&g_all, v->p, v->n, first, sizeof first, &err);
+        check(n != 0u, err.message);
+        if (v->p != pv_merged) { /* two messages, one behind the other */
+            check(n == v->n && memcmp(first, v->p, n) == 0, "the reference's bytes");
+        }
+        check(written(&g_all, first, n, again, sizeof again, &err) == n &&
+                  memcmp(first, again, n) == 0,
+              "and written once more, the same");
+        cf_error_clear(&err);
+    }
+}
+#endif
 
 #define READS(c, bytes, lines) reads(c, bytes, sizeof(bytes) - 1u, lines)
 #define REFUSED(c, bytes, words) refused(c, bytes, sizeof(bytes) - 1u, words)
@@ -775,6 +828,9 @@ int main(void) {
 #if CF_WITH_PROTOBUF
     codecs();
     test_vectors();
+#if CF_WITH_DOM && CF_WITH_EMIT
+    test_written();
+#endif
     test_freedoms();
     test_refusals();
     test_costs();
