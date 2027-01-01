@@ -5,6 +5,10 @@
  * scripts/check/conformance.py.
  */
 
+#include <configforge/cf_build_options.h>
+#if CF_WITH_DOM
+#include <configforge/cf_dom.h>
+#endif
 #include <configforge/cf_numeric.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
@@ -421,7 +425,7 @@ static void test_cuts(void) {
  * ------------------------------------------------------------------ */
 
 static void test_types(unsigned types, const char* words) {
-    static char schema[16000];
+    static char schema[40000];
     size_t      n = 0;
     unsigned    i;
 
@@ -439,7 +443,7 @@ static void test_types(unsigned types, const char* words) {
         cf_error   err = CF_ERROR_INIT;
         cf_config* c   = read_doc(&err);
 
-        check(cf_type_of(c, "f255") == CF_TYPE_NULL, "256 types");
+        check(cf_type_of(c, "f1023") == CF_TYPE_NULL, "1024 types");
         cf_config_free(c);
         cf_error_clear(&err);
     }
@@ -448,8 +452,8 @@ static void test_types(unsigned types, const char* words) {
 static void test_limits(void) {
     static char deep[8 * CF_MAX_DEPTH + 8];
 
-    test_types(256u, NULL);
-    test_types(257u, "a schema with more than 256 types");
+    test_types(1024u, NULL);
+    test_types(1025u, "a schema with more than 1024 types");
     /* A record that is always inside itself takes no byte and has no end. */
     REFUSED(ONE("\"R\""), "", "nests deeper than");
     /* And 2^40 values of no byte are not walked. */
@@ -462,7 +466,244 @@ static void test_limits(void) {
     REFUSED(deep, "", "doc, the schema:1:");
 }
 
+/* ------------------------------------------------------------------ *
+ * Written (W-8)
+ * ------------------------------------------------------------------ */
+
+#if CF_WITH_EMIT && CF_WITH_DOM
+
+static char g_made[1u << 17];
+
+/* The JSON `from` as an Avro file in g_made; its size, or 0 with the error. */
+static size_t made(const char* from, size_t n, cf_error* err) {
+    cf_blob in;
+    cf_dom* tree;
+    cf_sink out;
+    cf_bool ok;
+
+    cf_blob_mem(&in, from, n, "made");
+    tree = cf_dom_read(cf_codec_by_name("json"), &in, NULL, err);
+    check(tree != NULL, from);
+    cf_sink_init(&out, g_made, sizeof g_made);
+    ok = (tree != NULL) && cf_dom_write(tree, cf_codec_by_name("avro"), &out, err);
+    cf_dom_free(tree);
+    return ok ? out.len : 0u;
+}
+
+/* The JSON without the white space between its words. */
+static void compact(char* s) {
+    cf_bool in = CF_FALSE;
+    size_t  n  = 0u;
+    size_t  i;
+
+    for (i = 0u; s[i] != '\0'; ++i) {
+        if (s[i] == '"') {
+            in = !in;
+        }
+        if (in || strchr(" \n", s[i]) == NULL) {
+            s[n] = s[i];
+            ++n;
+        }
+    }
+    s[n] = '\0';
+}
+
+/* The JSON is the same after it was an Avro file. */
+static void same_n(const char* json, size_t n) {
+    static char back[1u << 17];
+    cf_error    err  = CF_ERROR_INIT;
+    size_t      size = made(json, n, &err);
+    cf_dom*     tree = NULL;
+    cf_blob     in;
+    cf_sink     out;
+
+    check(size != 0u, err.message);
+    check(size < sizeof g_made, "there is room for it");
+    cf_blob_mem(&in, g_made, size, "back");
+    if (size != 0u) {
+        tree = cf_dom_read(cf_codec_by_name("avro"), &in, NULL, &err);
+        check(tree != NULL, err.message);
+    }
+    cf_sink_init(&out, back, sizeof back);
+    check(tree != NULL && cf_dom_write(tree, cf_codec_by_name("json"), &out, &err),
+          "and JSON again");
+    back[(out.len < sizeof back) ? out.len : 0u] = '\0';
+    compact(back);
+    check(strlen(back) == n && memcmp(back, json, n) == 0, back);
+    cf_dom_free(tree);
+    cf_error_clear(&err);
+}
+
+static void same(const char* json) {
+    same_n(json, strlen(json));
+}
+
+static void not_made(const char* json, const char* words) {
+    cf_error err = CF_ERROR_INIT;
+
+    check(made(json, strlen(json), &err) == 0u, json);
+    has(err.message, words, words);
+    cf_error_clear(&err);
+}
+
+static void has_schema(const char* json, const char* schema) {
+    cf_error     err  = CF_ERROR_INIT;
+    const size_t size = made(json, strlen(json), &err);
+    const size_t n    = strlen(schema);
+    size_t       i    = 0u;
+
+    check(size != 0u, err.message);
+    while ((i + n) < size && memcmp(&g_made[i], schema, n) != 0) {
+        ++i;
+    }
+    check((i + n) < size, schema);
+    cf_error_clear(&err);
+}
+
+static void test_written(void) {
+    same("{}");
+    same("{\"a\":null,\"b\":true,\"c\":false,\"d\":\"\",\"e\":\"text\"}");
+    same("{\"a\":0,\"b\":-1,\"c\":63,\"d\":64,\"e\":-64,\"f\":-65,"
+         "\"g\":9223372036854775807,\"h\":-9223372036854775808}");
+#if CF_WITH_REAL
+    same("{\"a\":1.5,\"b\":[1,2.5,3],\"c\":-0.25}");
+#endif
+    same("{\"t\":{},\"l\":[],\"u\":{\"v\":{\"w\":[[],[[1]]]}}}");
+    /* A list of one type, of several, of nulls, and of records without a field. */
+    same("{\"a\":[1,2,3],\"b\":[1,\"x\",null,true,{\"k\":1},[2]]}");
+    same("{\"a\":[null,null,null],\"b\":[{},{}],\"c\":[{\"n\":null},{\"n\":null}]}");
+    /* Records of other names, and of the same in another order. */
+    same("{\"a\":[{\"x\":1},{\"y\":2},{\"x\":\"s\"},{\"x\":1,\"y\":2},{\"y\":2,\"x\":1}"
+         "]}");
+    same("{\"a\":[{\"ab\":1,\"c\":2},{\"a\":1,\"bc\":2}]}");
+    /* Names that Avro has none of are keys of a map. */
+    same("{\"a\":{\"x-y\":1,\"\":2,\"1\":\"t\"},\"b\":[{\"x-y\":1},{\"z\":2}]}");
+    has_schema("{\"port\":1,\"on\":[true]}",
+               "{\"type\":\"record\",\"name\":\"r0\",\"fields\":[{\"name\":\"port\","
+               "\"type\":\"long\"},{\"name\":\"on\",\"type\":{\"type\":\"array\","
+               "\"items\":\"boolean\"}}]}");
+    has_schema("{\"a\":{\"x.y\":1}}", "{\"type\":\"map\",\"values\":\"long\"}");
+    has_schema("{\"a\":[1,null]}", "\"items\":[\"long\",\"null\"]");
+    has_schema("{\"a\":[null]}", "\"items\":[\"null\"]");
+    not_made("{\"a\":{\"x-y\":1,\"z\":2,\"x-y\":3}}", "'a.x-y': it is given twice");
+    not_made("{\"a\":1,\"a\":2}", "'a': it is given twice");
+    not_made("{\"a-b\":1}", "the top of an Avro file is a record, whose fields' names");
+    not_made("{\"\":1}", "the top of an Avro file is a record, whose fields' names");
+    not_made("{\"1a\":1}", "the top of an Avro file is a record, whose fields' names");
+}
+
+/* A document is always the same file, and none is written by half. */
+static void test_written_file(void) {
+    static const char json[] = "{\"a\":[1,{\"b\":null}],\"c\":\"d\"}";
+    static char       first[512];
+    cf_error          err  = CF_ERROR_INIT;
+    const size_t      n    = made(json, sizeof json - 1u, &err);
+    const cf_codec*   avro = cf_codec_by_name("avro");
+
+    check(n != 0u && n < sizeof first, "it is written");
+    if (n < sizeof first) {
+        memcpy(first, g_made, n);
+        memset(g_made, 0, n);
+        check(made(json, sizeof json - 1u, &err) == n && memcmp(first, g_made, n) == 0,
+              "twice the same bytes");
+    }
+    check(avro->encoder == NULL && avro->encode_tree != NULL &&
+              (avro->caps & CF_CODEC_WRITE) != 0u,
+          "from a whole document alone");
+    cf_error_clear(&err);
+}
+
+/* More shapes than a union has records, more fields than a record, and more types than
+   a schema. */
+static void test_written_wide(void) {
+    static char           json[1u << 16];
+    size_t                n = 0u;
+    unsigned              i;
+    unsigned              k;
+    cf_error              err      = CF_ERROR_INIT;
+    static const unsigned shapes[] = {15u, 16u, 17u, 40u};
+
+    for (k = 0u; k < 4u; ++k) {
+        n = (size_t)sprintf(json, "{\"a\":[");
+        for (i = 0u; i < (2u * shapes[k]); ++i) {
+            n += (size_t)sprintf(&json[n], "%s{\"f%u\":%u}", (i == 0u) ? "" : ",",
+                                 i % shapes[k], i);
+        }
+        n += (size_t)sprintf(&json[n], "]}");
+        same_n(json, n);
+    }
+    n = (size_t)sprintf(json, "{\"a\":{");
+    for (i = 0u; i < 2000u; ++i) {
+        n += (size_t)sprintf(&json[n], "%s\"f%u\":%u", (i == 0u) ? "" : ",", i, i);
+    }
+    n += (size_t)sprintf(&json[n], "}}");
+    same_n(json, n);
+    /* The same map with one of its names once more. */
+    n -= 2u;
+    n += (size_t)sprintf(&json[n], ",\"f1234\":0}}");
+    check(made(json, n, &err) == 0u, "a name twice among many");
+    has(err.message, "'a.f1234': it is given twice", "and it says which");
+    cf_error_clear(&err);
+    for (k = 1023u; k < 1025u; ++k) { /* fields, and the record itself is a type too */
+        n = (size_t)sprintf(json, "{");
+        for (i = 0u; i < k; ++i) {
+            n += (size_t)sprintf(&json[n], "%s\"f%u\":%u", (i == 0u) ? "" : ",", i, i);
+        }
+        n += (size_t)sprintf(&json[n], "}");
+        if (k == 1023u) {
+            same_n(json, n);
+        } else {
+            check(made(json, n, &err) == 0u, "a type too many");
+            has(err.message, "a schema of more than 1024 types", "and it says so");
+            check(err.reason == CF_REASON_BUDGET, "as a limit");
+        }
+    }
+    cf_error_clear(&err);
+}
+
+/* A build of fixed limits reads the schema's JSON, four levels for each of the
+   document's, no deeper than a document. */
+#if CF_DEPTH_CEILING > CF_MAX_DEPTH
+#define DEEP CF_MAX_DEPTH
+#else
+#define DEEP (CF_MAX_DEPTH / 4)
+#endif
+
+/* As deep as a document may be, in lists, in records and in both. */
+static void test_written_deep(void) {
+    static char    json[32 * CF_MAX_DEPTH + 64];
+    const unsigned most = (unsigned)DEEP - 1u;
+    unsigned       kind;
+    unsigned       i;
+    size_t         n;
+
+    for (kind = 0u; kind < 3u; ++kind) {
+        n = (size_t)sprintf(json, "{\"a\":");
+        for (i = 1u; i < most; ++i) {
+            n += (size_t)sprintf(
+                &json[n], "%s",
+                (kind == 0u || (kind == 2u && (i % 2u) != 0u)) ? "[" : "{\"b\":");
+        }
+        json[n] = '7';
+        ++n;
+        for (i = most - 1u; i != 0u; --i) {
+            json[n] = (kind == 0u || (kind == 2u && (i % 2u) != 0u)) ? ']' : '}';
+            ++n;
+        }
+        n += (size_t)sprintf(&json[n], "}");
+        same_n(json, n);
+    }
+}
+
+#endif
+
 int main(void) {
+#if CF_WITH_EMIT && CF_WITH_DOM
+    test_written();
+    test_written_file();
+    test_written_wide();
+    test_written_deep();
+#endif
     test_scalars();
     test_reals();
     test_containers();

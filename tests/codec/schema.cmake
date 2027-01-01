@@ -4,6 +4,7 @@
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DDATA=<data>
 #   -DPROTOBUF=ON|OFF  -DTHRIFT=ON|OFF  -DFLATBUFFERS=ON|OFF  -DCAPNP=ON|OFF
+#   -DAVRO=ON|OFF
 #   -DJSON=ON|OFF  -DEMIT=ON|OFF  -DZLIB=ON|OFF  -DINFLATE=ON|OFF
 #   -DCOMPRESS=ON|OFF  -DEDIT=ON|OFF
 
@@ -123,6 +124,98 @@ if(PROTOBUF)
   endif()
   if(EDIT)
     try(0 "^g\n$" "^$" get ${d} one.host ${by} --extensions)
+  endif()
+endif()
+
+# A target with a schema (W-6, D-339): the schema is its, and a source without types
+# has the types of it.
+if(PROTOBUF AND EMIT AND JSON)
+  set(by --to protobuf --schema protobuf.schema.bin --message t.All)
+  set(in --as protobuf --schema protobuf.schema.bin --message t.All)
+  file(WRITE ${WORK}/w.json
+       "{\"s\": \"a\", \"i32\": -5, \"level\": \"DEBUG\", \"list\": [1, 2], \"b\": true}")
+  try(0 "^$" "^$" convert w.json ${by} --out w.binpb)
+  try(0 "\ti32\tint\t-5\n.*\tlist.1\tint\t2\n" "^$" dump w.binpb ${in})
+  try(0 "^$" "^$" convert protobuf.doc.bin ${by} --as protobuf --out again.binpb)
+  try(0 "^$" "^$" convert again.binpb ${by} --as protobuf --out once.binpb)
+  file(SHA256 ${WORK}/again.binpb first)
+  file(SHA256 ${WORK}/once.binpb second)
+  if(NOT first STREQUAL second)
+    message(FATAL_ERROR "convert --to protobuf: written again, other bytes")
+  endif()
+  try(2 "^$" "--to protobuf is by --schema and --message" convert w.json --to protobuf)
+  try(2 "^$" "one schema is read at a time" convert w.json ${by} --as capnp)
+  try(2 "^$" "--compact, --rows and" convert w.json ${by} --compact)
+  file(WRITE ${WORK}/w.json "{\"one\": {\"n\": \"x\"}}")
+  try(1 "^$" "'one.n': its type is a whole number" convert w.json ${by} --out no.binpb)
+  if(EXISTS ${WORK}/no.binpb)
+    message(FATAL_ERROR "convert --to protobuf: a refused document left a file")
+  endif()
+  if(YAML)
+    file(WRITE ${WORK}/w.yaml "i32: -5\nb: true\ns: 12\nlevel: DEBUG\nlist: [1, 2]\n")
+    try(0 "^$" "^$" convert w.yaml ${by} --out y.binpb)
+    try(0 "\ti32\tint\t-5\n" "^$" dump y.binpb ${in})
+    try(0 "\ts\ttext\t\"12\"\n" "^$" dump y.binpb ${in})
+  endif()
+endif()
+
+# And Thrift, in both of its protocols (W-7).
+if(THRIFT AND EMIT AND JSON)
+  file(WRITE ${WORK}/w.json
+       "{\"s\": \"a\", \"i32\": -5, \"level\": \"WARN\", \"flags\": [true], \"b\": false}")
+  file(WRITE ${WORK}/bad.json "{\"i32\": \"x\"}")
+  foreach(kind thrift-binary thrift-compact)
+    set(by --schema thrift.schema.bin --message All)
+    try(0 "^$" "^$" convert w.json --to ${kind} ${by} --out w.thrift)
+    try(0 "\ti32\tint\t-5\n.*\tflags.0\tbool\ttrue\n" "^$" dump w.thrift ${by} --as
+        ${kind})
+    try(1 "^$" "'i32': its type is a whole number" convert bad.json --to ${kind} ${by})
+  endforeach()
+endif()
+
+# FlatBuffers (W-9).
+if(FLATBUFFERS AND EMIT AND JSON)
+  set(by --schema flatbuffers.schema.bin --message app.All)
+  file(WRITE ${WORK}/w.json "{\"s\": \"a\", \"i32\": -5, \"level\": \"Warn\", \"flags\": [true]}")
+  try(0 "^$" "^$" convert w.json --to flatbuffers ${by} --out w.fb)
+  try(0 "\ti32\tint\t-5\n.*\tflags.0\tbool\ttrue\n" "^$" dump w.fb ${by} --as
+      flatbuffers)
+  file(WRITE ${WORK}/bad.json "{\"i32\": \"x\"}")
+  try(1 "^$" "'i32': its type is a whole number" convert bad.json --to flatbuffers ${by})
+endif()
+
+# Cap'n Proto, as it is and packed (W-9).
+if(CAPNP AND EMIT AND JSON)
+  file(WRITE ${WORK}/w.json
+       "{\"s\": \"a\", \"i32\": -5, \"level\": \"info\", \"flags\": [true], \"on\": false}")
+  file(WRITE ${WORK}/bad.json "{\"i32\": \"x\"}")
+  foreach(kind capnp capnp-packed)
+    set(by --schema capnp.schema.bin --message All)
+    try(0 "^$" "^$" convert w.json --to ${kind} ${by} --out w.capnp)
+    try(0 "\ti32\tint\t-5\n.*\tflags.0\tbool\ttrue\n" "^$" dump w.capnp ${by} --as
+        ${kind})
+    try(1 "^$" "'i32': its type is a whole number" convert bad.json --to ${kind} ${by})
+  endforeach()
+endif()
+
+# Avro makes its schema of the document (W-8, D-340): --schema is the input's.
+if(AVRO AND EMIT AND JSON)
+  file(WRITE ${WORK}/w.json "{\"port\":80,\"hosts\":[{\"n\":\"a\"},{\"n\":null}]}")
+  try(0 "^$" "^$" convert w.json --to avro --out w.avro)
+  try(0 "^{\"port\":80,\"hosts\":\\[{\"n\":\"a\"},{\"n\":null}\\]}\n?$" "^$" convert w.avro --to
+      json --compact)
+  try(2 "^$" "--compact, --rows and" convert w.json --to avro --compact)
+  try(2 "^$" "is written by codec convert --to alone" patch w.avro --set /port=7)
+  file(WRITE ${WORK}/bad.json "{\"a-b\": 1}")
+  try(1 "^$" "'a-b': the top of an Avro file is a record" convert bad.json --to avro --out
+      no.avro)
+  if(EXISTS ${WORK}/no.avro)
+    message(FATAL_ERROR "convert --to avro: a refused document left a file")
+  endif()
+  if(PROTOBUF)
+    try(0 "^$" "^$" convert protobuf.doc.bin --as protobuf --schema protobuf.schema.bin
+        --message t.All --to avro --out p.avro)
+    try(0 "\ti32\tint\t" "^$" dump p.avro)
   endif()
 endif()
 

@@ -169,10 +169,107 @@ static cf_bool is_space(char c) {
                                                                      : CF_FALSE;
 }
 
+/* Whether a second line has something in it: a JSON document on one line is no list
+   of lines. */
+static cf_bool has_two_lines(const char* p, size_t n) {
+    size_t  i     = 0u;
+    cf_bool found = CF_FALSE;
+
+    while ((i < n) && is_space(p[i])) {
+        ++i;
+    }
+    while ((i < n) && (p[i] != '\n')) {
+        ++i;
+    }
+    for (; (i < n) && !found; ++i) {
+        found = is_space(p[i]) ? CF_FALSE : CF_TRUE;
+    }
+    return found;
+}
+
+/* A letter of a column's name: one of ASCII, the underscore, a byte of a longer
+   character; and, not first, a digit, a hyphen and a full stop. */
+static cf_bool is_column(char c, cf_bool first) {
+    const unsigned char u     = (unsigned char)c;
+    const unsigned char lower = (unsigned char)(u | 0x20u);
+
+    if (((lower >= (unsigned char)'a') && (lower <= (unsigned char)'z')) ||
+        (c == '_') || (u >= 0x80u)) {
+        return CF_TRUE;
+    }
+    return (!first && (((c >= '0') && (c <= '9')) || (c == '-') || (c == '.')))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The table that the first line can be the names of: "csv", "tsv", or NULL. Nearly any
+   text has a comma, so the names have to be names, two at least and with no blank
+   beside them, and a record has to follow. */
+static const char* look_table(const char* p, size_t n) {
+    size_t  i     = 0u;
+    size_t  names = 0u;
+    char    sep   = '\0';
+    cf_bool named = CF_TRUE;
+    cf_bool more  = CF_TRUE;
+
+    if ((n >= 3u) && ((unsigned char)p[0] == 0xEFu) && ((unsigned char)p[1] == 0xBBu) &&
+        ((unsigned char)p[2] == 0xBFu)) {
+        i = 3u;
+    }
+    if (!has_two_lines(&p[i], n - i)) {
+        return NULL;
+    }
+    while (named && more) {
+        const cf_bool quoted = ((i < n) && (p[i] == '"')) ? CF_TRUE : CF_FALSE;
+        size_t        from;
+
+        i += quoted ? 1u : 0u;
+        from = i;
+        while ((i < n) && is_column(p[i], (i == from) ? CF_TRUE : CF_FALSE)) {
+            ++i;
+        }
+        named = (i > from) ? CF_TRUE : CF_FALSE;
+        if (quoted != CF_FALSE) {
+            named = (named && (i < n) && (p[i] == '"')) ? CF_TRUE : CF_FALSE;
+            ++i;
+        }
+        ++names;
+        if ((i < n) && ((p[i] == ',') || (p[i] == '\t')) &&
+            ((sep == '\0') || (sep == p[i]))) {
+            sep = p[i];
+            ++i;
+        } else {
+            more = CF_FALSE;
+        }
+    }
+    if ((i < n) && (p[i] == '\r')) {
+        ++i;
+    }
+    if (!named || (names < 2u) || (i >= n) || (p[i] != '\n')) {
+        return NULL;
+    }
+    return (sep == '\t') ? "tsv" : "csv";
+}
+
 /* Which of look_orders the first bytes suggest. */
 static int look_at(const char* p, size_t n) {
     size_t i = 0;
 
+    /* A BSON document says its own length first and ends in a zero. Text whose first
+       four bytes do is 150 MB long. Asked before CBOR, for any byte may be first. */
+    if ((n > 5u) && (p[n - 1u] == '\0') && (n <= 0x7FFFFFFFu) &&
+        (((cf_u32)(unsigned char)p[0] | ((cf_u32)(unsigned char)p[1] << 8) |
+          ((cf_u32)(unsigned char)p[2] << 16) | ((cf_u32)(unsigned char)p[3] << 24)) ==
+         (cf_u32)n)) {
+        return 9;
+    }
+    /* A MessagePack map: 80 to 8F are UTF-8 continuation bytes, and DE and DF lead two
+       bytes of it where the next is one too, which is 32,768 members and more here. */
+    if ((n >= 2u) &&
+        ((((unsigned char)p[0] & 0xF0u) == 0x80u) ||
+         ((((unsigned char)p[0] & 0xFEu) == 0xDEu) && ((unsigned char)p[1] < 0x80u)))) {
+        return 10;
+    }
     /* A CBOR map's first byte, A0 to BB or BF, is a UTF-8 continuation
        byte, and D9 is never followed by D9, so no text begins so (D-91);
        asked before the byte order mark and the blanks, which are text's. */
@@ -225,7 +322,14 @@ static int look_at(const char* p, size_t n) {
         return 3;
     }
     if (p[i] == '{') {
-        return 0;
+        /* The type of a name's length, or a count, where JSON has a name. */
+        return (((i + 1u) < n) && (p[i + 1u] != '\0') &&
+                (strchr("iUIlL#$", (int)p[i + 1u]) != NULL))
+                   ? 11
+                   : 0;
+    }
+    if ((p[i] == 'd') && ((i + 1u) < n) && (p[i + 1u] >= '0') && (p[i + 1u] <= '9')) {
+        return 12; /* a dictionary whose first name has a length */
     }
     if (p[i] == '<') {
         return 1;
@@ -333,6 +437,10 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
         unsigned long h1;
         unsigned long h2;
 
+        if ((i >= nown) && (strcmp(order[i]->name, "jsonl") == 0) &&
+            !has_two_lines(in->p, in->n)) {
+            continue;
+        }
         if (!trial_read(order[i], in, ar, &h1, &h2)) {
             continue;
         }
@@ -350,6 +458,17 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
             return NULL;
         } else {
             /* every other case needs nothing */
+        }
+    }
+    if (loose == NULL) {
+        /* A table, which is the last to be asked: what anything else reads is that. */
+        const char*     table = look_table(in->p, in->n);
+        const cf_codec* c     = (table != NULL) ? cf_codec_by_name(table) : NULL;
+        unsigned long   h1;
+        unsigned long   h2;
+
+        if (cf_codec_can_read(c) && trial_read(c, in, ar, &h1, &h2)) {
+            loose = c;
         }
     }
     if (loose != NULL) {

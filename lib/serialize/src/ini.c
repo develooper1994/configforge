@@ -686,7 +686,8 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                sizeof(ini_enc),
                                NULL,
                                NULL,
-                               INI_STREAM};
+                               INI_STREAM,
+                               NULL};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -699,7 +700,8 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                0,
                                NULL,
                                NULL,
-                               INI_STREAM};
+                               INI_STREAM,
+                               NULL};
 
 #endif /* CF_WITH_EMIT */
 

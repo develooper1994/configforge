@@ -593,6 +593,33 @@ cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n) {
 }
 
 #if CF_WITH_EMIT
+void cfi_sink_low_last(cf_sink* s, cf_u64 v, size_t n) {
+    cf_u64 left = v;
+    size_t i;
+
+    if (s->buf == NULL) {
+        s->len += n; /* a measuring sink */
+        return;
+    }
+    for (i = 0; i < n; ++i) {
+        cfi_sink_putc(s, (char)(unsigned char)(left & 0xFFu));
+        left = left >> 8;
+    }
+}
+
+void cfi_sink_head_last(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
+    size_t i;
+
+    if (s->buf == NULL) {
+        s->len += n + 1u;
+        return;
+    }
+    cfi_sink_putc(s, (char)(unsigned char)first);
+    for (i = n; i != 0u; --i) {
+        cfi_sink_putc(s, (char)(unsigned char)((arg >> (8u * (i - 1u))) & 0xFFu));
+    }
+}
+
 void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra) {
     size_t from = 0;
 

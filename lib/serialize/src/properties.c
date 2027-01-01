@@ -377,7 +377,8 @@ const cf_codec cf_codec_properties = {sizeof(cf_codec),
                                       sizeof(prop_enc),
                                       NULL,
                                       NULL,
-                                      PROP_STREAM};
+                                      PROP_STREAM,
+                                      NULL};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -390,7 +391,8 @@ const cf_codec cf_codec_properties = {sizeof(cf_codec),
                                       0,
                                       NULL,
                                       NULL,
-                                      PROP_STREAM};
+                                      PROP_STREAM,
+                                      NULL};
 
 #endif /* CF_WITH_EMIT */
 

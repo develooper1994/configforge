@@ -131,6 +131,33 @@ CF_INLINE cf_u64 cfi_little_at(const unsigned char* p) {
 #endif
 }
 
+/* The `n` bytes at p, the first the lowest: up to eight, and 1, 2, 4 and 8 of them by
+   one load each. */
+CF_INLINE cf_u64 cfi_little_of(const unsigned char* p, unsigned n) {
+    cf_u64 v = 0u;
+
+#if CF_WORD_LITTLE
+    if (n == 8u) {
+        v = cfi_little_at(p);
+    } else if (n == 4u) {
+        cf_u32 half;
+
+        (void)memcpy(&half, p, sizeof half);
+        v = (cf_u64)half;
+    } else
+#endif
+        if (n == 2u) {
+        v = (cf_u64)p[0] | ((cf_u64)p[1] << 8);
+    } else {
+        unsigned i;
+
+        for (i = n; i != 0u; --i) {
+            v = (v << 8) | (cf_u64)p[i - 1u];
+        }
+    }
+    return v;
+}
+
 /* "<name>, byte <n>": the place that a binary reader explains a value by. */
 typedef struct cfi_place {
     size_t n;     /* how long `where` is, 0 before the first */

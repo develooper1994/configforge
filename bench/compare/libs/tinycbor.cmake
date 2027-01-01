@@ -14,6 +14,8 @@ cfb_library(
   tinycbor
   SOURCES
   "${LIB_DIR}/src/cborparser.c"
+  "${LIB_DIR}/src/cborencoder.c"
+  "${LIB_DIR}/src/cborencoder_float.c"
   "${LIB_DIR}/src/cborvalidation.c"
   "${LIB_DIR}/src/cborerrorstrings.c"
   "${LIB_DIR}/src/cborparser_float.c"

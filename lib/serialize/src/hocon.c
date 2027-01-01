@@ -730,6 +730,7 @@ const cf_codec cf_codec_hocon = {sizeof(cf_codec),
                                  sizeof(brace_enc),
                                  NULL,
                                  NULL,
+                                 NULL,
                                  NULL};
 #else
 const cf_codec cf_codec_hocon = {sizeof(cf_codec),
@@ -739,6 +740,7 @@ const cf_codec cf_codec_hocon = {sizeof(cf_codec),
                                  ho_decode,
                                  NULL,
                                  0,
+                                 NULL,
                                  NULL,
                                  NULL,
                                  NULL};

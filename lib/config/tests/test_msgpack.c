@@ -431,7 +431,7 @@ static void test_write_shortest(void) {
                 {-32769, "d2 ff ff 7f ff"},
                 {CF_I64_MIN, "d3 80 00 00 00 00 00 00 00"}};
     char     want[64];
-    char     what[64];
+    char     what[96];
     cf_value v;
     size_t   i;
 
@@ -450,6 +450,33 @@ static void test_write_shortest(void) {
     cf_value_real(&v, 1.1);
     write_one(&v, "df 00 00 00 01 a1 78 cb 3f f1 99 99 99 99 99 9a",
               "and one it does not, float 64");
+    {
+        static const struct {
+            double      d;
+            const char* bytes;
+        } edges[] = {
+            {0.0, "ca 00 00 00 00"},
+            {-2.5, "ca c0 20 00 00"},
+            /* a single's most, and what is one bit of a double past it */
+            {340282346638528859811704183484516925440.0, "ca 7f 7f ff ff"},
+            {340282346638528897590636046441678635008.0, "cb 47 ef ff ff e0 00 00 01"},
+            {680564693277057719623408366969033850880.0, "cb 47 ff ff ff e0 00 00 00"},
+            /* 2^-126, the least normal one; 2^-149, the least; 2^-150 */
+            {1.1754943508222875e-38, "ca 00 80 00 00"},
+            {1.401298464324817e-45, "ca 00 00 00 01"},
+            {7.006492321624085e-46, "cb 36 90 00 00 00 00 00 00"},
+            /* 3 * 2^-149 and 3 * 2^-150 */
+            {4.203895392974451e-45, "ca 00 00 00 03"},
+            {2.1019476964872256e-45, "cb 36 a8 00 00 00 00 00 00"}};
+
+        for (i = 0; i < sizeof edges / sizeof edges[0]; ++i) {
+            cf_value_real(&v, edges[i].d);
+            sprintf(want, "df 00 00 00 01 a1 78 %s", edges[i].bytes);
+            sprintf(what, "the real %.17g as a single that holds it, or whole",
+                    edges[i].d);
+            write_one(&v, want, what);
+        }
+    }
 #endif
 }
 

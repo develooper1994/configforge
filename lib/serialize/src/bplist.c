@@ -507,6 +507,7 @@ const cf_codec cf_codec_bplist = {sizeof(cf_codec),
                                   sizeof(bp_enc),
                                   NULL,
                                   NULL,
+                                  NULL,
                                   NULL};
 #else
 const cf_codec cf_codec_bplist = {sizeof(cf_codec),
@@ -517,6 +518,7 @@ const cf_codec cf_codec_bplist = {sizeof(cf_codec),
                                   bp_decode,
                                   NULL,
                                   0,
+                                  NULL,
                                   NULL,
                                   NULL,
                                   NULL};

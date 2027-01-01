@@ -76,13 +76,14 @@ CF_INLINE void cfi_sink_putc(cf_sink* s, char c) {
     s->len += 1u;
 }
 
+/* cfi_sink_low and cfi_sink_head where there is not room to spare, or no room at all: a
+   call, so that the other case is short. */
+void cfi_sink_low_last(cf_sink* s, cf_u64 v, size_t n);
+void cfi_sink_head_last(cf_sink* s, unsigned first, cf_u64 arg, size_t n);
+
 /* The low n bytes of v, which are eight at most, the lowest first. With room for all
    eight they go as one word, what is past the n being room that is written later. */
 CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
-    cf_u64 left = v;
-    char   b[8];
-    size_t i;
-
 #if CF_WORD_LITTLE
     if ((s->buf != NULL) && (s->len < s->cap) && ((s->cap - s->len) > 8u)) {
         (void)memcpy(&s->buf[s->len], &v, 8u);
@@ -90,21 +91,12 @@ CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
         return;
     }
 #endif
-    b[0] = '\0'; /* what no byte at all is written from */
-    for (i = 0; i < n; ++i) {
-        b[i] = (char)(unsigned char)(left & 0xFFu);
-        left = left >> 8;
-    }
-    cf_sink_write(s, b, n);
+    cfi_sink_low_last(s, v, n);
 }
 
 /* What a value of a binary format begins with: the byte `first`, and the low n bytes of
    `arg`, which are eight at most, the highest first. */
 CF_INLINE void cfi_sink_head(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
-    cf_u64 left = arg;
-    char   b[9];
-    size_t i;
-
 #if CF_WORD_LITTLE
     /* All eight whatever n is, for that is what a processor cannot foresee; none of
        them counts for an n of 0. */
@@ -118,12 +110,37 @@ CF_INLINE void cfi_sink_head(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
         return;
     }
 #endif
-    b[0] = (char)(unsigned char)first;
-    for (i = 0; i < n; ++i) {
-        b[n - i] = (char)(unsigned char)(left & 0xFFu);
-        left     = left >> 8;
+    cfi_sink_head_last(s, first, arg, n);
+}
+
+/* The bits of the single that holds the finite real of `bits` exactly, if there is one.
+   Told by the bits alone: most reals have some in the low 29, which no single has. */
+CF_INLINE cf_bool cfi_real_single(cf_u64 bits, cf_u32* single) {
+    const cf_u32  sign  = (cf_u32)((bits >> 63) << 31);
+    const cf_u64  below = bits & (((cf_u64)1 << 52) - 1u);
+    const cf_u32  e     = (cf_u32)((bits >> 52) & 0x7FFu);
+    const cf_bool fits  = ((bits & 0x1FFFFFFFu) == 0u) ? CF_TRUE : CF_FALSE;
+    cf_bool       held  = CF_FALSE;
+
+    if ((fits != CF_FALSE) && (e >= 897u) && (e <= 1150u)) {
+        *single = sign | ((e - 896u) << 23) | (cf_u32)(below >> 29);
+        held    = CF_TRUE;
+    } else if ((fits != CF_FALSE) && (e == 0u) && (below == 0u)) {
+        *single = sign;
+        held    = CF_TRUE;
+    } else if ((fits != CF_FALSE) && (e >= 874u) && (e <= 896u)) {
+        /* A subnormal single: its bits are counted in 2^-149. */
+        const cf_u64   full = ((cf_u64)1 << 52) | below;
+        const unsigned down = 29u + (897u - (unsigned)e);
+
+        if ((full & (((cf_u64)1 << down) - 1u)) == 0u) {
+            *single = sign | (cf_u32)(full >> down);
+            held    = CF_TRUE;
+        }
+    } else {
+        /* more digits than a single has, or past what it reaches */
     }
-    cf_sink_write(s, b, n + 1u);
+    return held;
 }
 
 /* The byte b in each of eight, and the top bit of each byte of w, all below 0x80, that

@@ -2190,7 +2190,8 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 sizeof(js_enc),
                                 NULL,
                                 NULL,
-                                JSON_STREAM};
+                                JSON_STREAM,
+                                NULL};
 
 /* Written as JSON, which every JSON5 reader reads. */
 const cf_codec cf_codec_json5 = {sizeof(cf_codec),
@@ -2203,7 +2204,8 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  sizeof(js_enc),
                                  NULL,
                                  NULL,
-                                 JSON5_STREAM};
+                                 JSON5_STREAM,
+                                 NULL};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -2216,7 +2218,8 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                JSON_STREAM};
+                                JSON_STREAM,
+                                NULL};
 
 const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  "json5",
@@ -2227,7 +2230,8 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  0,
                                  NULL,
                                  NULL,
-                                 JSON5_STREAM};
+                                 JSON5_STREAM,
+                                 NULL};
 
 #endif /* CF_WITH_EMIT */
 
@@ -2247,7 +2251,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
 const cf_codec cf_codec_jsonl = {sizeof(cf_codec), "jsonl",      ".jsonl;.ndjson",
                                  JSONL_CAPS,       jsonl_decode, JSONL_ENCODER,
                                  JSONL_STATE,      NULL,         NULL,
-                                 JSONL_STREAM};
+                                 JSONL_STREAM,     NULL};
 #endif /* CF_WITH_JSONL */
 
 #endif /* CF_WITH_JSON */

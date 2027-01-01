@@ -1154,6 +1154,11 @@ static cf_bool builder_overrides_ok(cf_builder* b, const char* path, const char*
                            "'%s' cannot be an overrides file: '%s' can be read but not "
                            "written",
                            path, codec->name);
+    } else if (((codec->caps & CF_CODEC_SCHEMA) == 0) && (codec->encoder == NULL)) {
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                           "'%s' cannot be an overrides file: '%s' is written from a "
+                           "whole document alone",
+                           path, codec->name);
     } else if ((codec->caps & CF_CODEC_SCHEMA) != 0) {
         (void)cf_error_set(
             &e, CF_E_CAPABILITY, NULL, path,
@@ -1754,7 +1759,8 @@ static cf_bool builder_codec_ok(const cf_codec* codec) {
     if (((codec->caps & CF_CODEC_READ) != 0u) && !cf_codec_can_read(codec)) {
         return CF_FALSE;
     }
-    if (((codec->caps & CF_CODEC_WRITE) != 0u) && (codec->encoder == NULL)) {
+    if (((codec->caps & CF_CODEC_WRITE) != 0u) && (codec->encoder == NULL) &&
+        !cfi_codec_has_tree(codec)) {
         return CF_FALSE;
     }
     return CF_TRUE;

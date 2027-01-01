@@ -18,7 +18,6 @@
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 
-#include <float.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -43,19 +42,14 @@ static void ub_put_int(cf_sink* out, cf_i64 i) {
 
 #if CF_WITH_REAL
 static void ub_put_real(cf_sink* out, double d) {
-    /* A double past FLT_MAX is not converted: that is undefined. The single is judged
-       by its stored bits. */
-    if ((d <= (double)FLT_MAX) && (d >= -(double)FLT_MAX)) {
-        const float f      = (float)d;
-        cf_u32      single = 0u;
+    const cf_u64 bits   = cf_f64_bits(d);
+    cf_u32       single = 0u;
 
-        (void)memcpy(&single, &f, sizeof single);
-        if (cf_f64_bits(cf_f64_from_f32_bits(single)) == cf_f64_bits(d)) {
-            cfi_sink_head(out, (unsigned char)'d', (cf_u64)single, 4u);
-            return;
-        }
+    if (cfi_real_single(bits, &single)) {
+        cfi_sink_head(out, (unsigned char)'d', (cf_u64)single, 4u);
+    } else {
+        cfi_sink_head(out, (unsigned char)'D', bits, 8u);
     }
-    cfi_sink_head(out, (unsigned char)'D', cf_f64_bits(d), 8u);
 }
 #endif
 

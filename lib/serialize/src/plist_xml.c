@@ -952,6 +952,7 @@ const cf_codec cf_codec_plist = {sizeof(cf_codec),
                                  sizeof(px_enc),
                                  NULL,
                                  NULL,
+                                 NULL,
                                  NULL};
 #else
 const cf_codec cf_codec_plist = {sizeof(cf_codec),
@@ -962,6 +963,7 @@ const cf_codec cf_codec_plist = {sizeof(cf_codec),
                                  px_decode,
                                  NULL,
                                  0,
+                                 NULL,
                                  NULL,
                                  NULL,
                                  NULL};

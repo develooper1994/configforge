@@ -310,6 +310,13 @@ static cf_bool codec_has_self(const cf_codec* c) {
     return (c->decode_self != NULL) ? CF_TRUE : CF_FALSE;
 }
 
+cf_bool cfi_codec_has_tree(const cf_codec* c) {
+    if (c->size < (offsetof(cf_codec, encode_tree) + sizeof(c->encode_tree))) {
+        return CF_FALSE;
+    }
+    return (c->encode_tree != NULL) ? CF_TRUE : CF_FALSE;
+}
+
 cf_bool cf_codec_can_read(const cf_codec* c) {
     if ((c == NULL) || (c->size < CODEC_SIZE_1_0) ||
         ((c->caps & CF_CODEC_READ) == 0u)) {

@@ -506,7 +506,8 @@ const cf_codec cf_codec_ubjson = {sizeof(cf_codec),
                                   sizeof(ub_enc),
                                   NULL,
                                   NULL,
-                                  UB_STREAM};
+                                  UB_STREAM,
+                                  NULL};
 
 #else /* read only */
 
@@ -520,7 +521,8 @@ const cf_codec cf_codec_ubjson = {sizeof(cf_codec),
                                   0,
                                   NULL,
                                   NULL,
-                                  UB_STREAM};
+                                  UB_STREAM,
+                                  NULL};
 
 #endif /* CF_WITH_EMIT */
 
