@@ -16,8 +16,10 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+#include "dom_internal.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #if (CF_WITH_PROTOBUF || CF_WITH_THRIFT || CF_WITH_AVRO || CF_WITH_FLATBUFFERS ||      \
      CF_WITH_CAPNP) &&                                                                 \
@@ -95,6 +97,72 @@ void cfi_te_typed(const cf_dom_node* node, cf_type as, cf_value* v);
 
 /* A map's key that is a whole number, written the one way a reader gives it. */
 CF_NODISCARD cf_bool cfi_te_whole(const char* p, size_t n, cf_i64* i);
+
+#define CFI_TE_GROUPS 56 /* the bits of a number that eight groups hold */
+
+/* A number below 2^56 in groups of seven bits, the lowest first, each but the last with
+   its top bit set: `*n` bytes of the word, its others zero. How many is counted and not
+   asked about, for a processor cannot foresee it. */
+CF_INLINE cf_u64 cfi_te_groups(cf_u64 u, unsigned* n) {
+    const cf_u64   tops = ((cf_u64)0x80808080u << 32) | (cf_u64)0x80808080u;
+    const unsigned more = (((u >> 7) != 0u) ? 1u : 0u) + (((u >> 14) != 0u) ? 1u : 0u) +
+                          (((u >> 21) != 0u) ? 1u : 0u) +
+                          (((u >> 28) != 0u) ? 1u : 0u) +
+                          (((u >> 35) != 0u) ? 1u : 0u) +
+                          (((u >> 42) != 0u) ? 1u : 0u) + (((u >> 49) != 0u) ? 1u : 0u);
+    cf_u64         x    = u;
+
+    /* 56 bits in two halves of 28, those in two of 14, and those in two of 7. */
+    x  = ((x << 4) & ((cf_u64)0x0FFFFFFFu << 32)) | (x & 0x0FFFFFFFu);
+    x  = ((x << 2) & (((cf_u64)0x3FFF0000u << 32) | 0x3FFF0000u)) |
+         (x & (((cf_u64)0x00003FFFu << 32) | 0x00003FFFu));
+    x  = ((x << 1) & (((cf_u64)0x7F007F00u << 32) | 0x7F007F00u)) |
+         (x & (((cf_u64)0x007F007Fu << 32) | 0x007F007Fu));
+    *n = more + 1u;
+    return x | ((tops >> 8) >> (8u * (7u - more)));
+}
+
+/* The same of any number, at `to`, which has room for ten: how many bytes it takes. */
+CF_INLINE size_t cfi_te_varint(unsigned char* to, cf_u64 u) {
+    cf_u64 x = u;
+    size_t i = 0u;
+
+#if CF_WORD_LITTLE
+    if (u < ((cf_u64)1 << CFI_TE_GROUPS)) {
+        unsigned     n = 0u;
+        const cf_u64 w = cfi_te_groups(u, &n);
+
+        (void)memcpy(to, &w, sizeof w);
+        return (size_t)n;
+    }
+#endif
+    while (x > 0x7Fu) {
+        to[i] = (unsigned char)((x & 0x7Fu) | 0x80u);
+        x >>= 7;
+        ++i;
+    }
+    to[i] = (unsigned char)x;
+    return i + 1u;
+}
+
+/* The `n` low bytes of a number, 4 or 8 of them, the lowest first. */
+CF_INLINE void cfi_te_fixed(unsigned char* to, cf_u64 u, size_t n) {
+#if CF_WORD_LITTLE
+    if (n == 8u) {
+        (void)memcpy(to, &u, 8u);
+    } else {
+        const cf_u32 low = (cf_u32)(u & 0xFFFFFFFFu);
+
+        (void)memcpy(to, &low, 4u);
+    }
+#else
+    size_t i;
+
+    for (i = 0u; i < n; ++i) {
+        to[i] = (unsigned char)((u >> (8u * i)) & 0xFFu);
+    }
+#endif
+}
 
 /* `n` bytes more at the end of what is written; NULL with the error. */
 unsigned char* cfi_te_room(cfi_te* t, size_t n);

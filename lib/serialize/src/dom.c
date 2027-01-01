@@ -22,36 +22,12 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
+#include "dom_internal.h"
 
 #include <stddef.h>
 #include <string.h>
 
 #if CF_WITH_DOM
-
-/* What a writer that has a name once needs of a table (TOML). */
-typedef struct dom_names {
-    struct cf_dom_node* again; /* the next table of its name */
-    struct cf_dom_node* head;  /* the first one, in each after it */
-    struct cf_dom_node* later; /* the table opened after this one */
-} dom_names;
-
-struct cf_dom_node {
-    struct cf_dom_node* parent;
-    struct cf_dom_node* first;
-    struct cf_dom_node* last;
-    struct cf_dom_node* next;
-    const char*         name; /* NULL for the root and inside an array */
-    size_t              nlen;
-    union {
-        cf_value  value; /* a scalar's */
-        dom_names table; /* a table's */
-    } u;
-    cf_loc           at;
-    cf_dom_node_kind kind;
-    cf_bool          textual; /* the reader's flag, given back to an encoder */
-    /* A member whose name came before and that cannot be made one with it. */
-    cf_bool extra;
-};
 
 struct cf_dom {
     cf_arena*    ar;

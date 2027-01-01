@@ -19,6 +19,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - FlatBuffers records are read 8 to 19% faster and Cap'n Proto texts up to 23%: a length and an offset are one load (P-20)
 - Thrift's binary records are read 11 to 19% faster (P-20)
+- Protocol Buffers' packed lists of numbers are written about three times as fast, its records 1.5 times and texts 1.2 times (P-20)
 - MessagePack, CBOR, UBJSON and Ion write a real with a third fewer instructions: whether a single holds it is told by its bits (P-20)
 
 ### Fixed

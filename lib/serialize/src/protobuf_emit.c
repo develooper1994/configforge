@@ -20,6 +20,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+#include "dom_internal.h"
 #include "protobuf_internal.h"
 #include "schema_internal.h"
 #include "tree_emit_internal.h"
@@ -53,6 +54,7 @@ typedef struct pw_out {
     unsigned char* buf; /* the message, at the end of it */
     size_t         cap;
     size_t         n;
+    size_t         front; /* the bytes of a packed list, at the start of it */
     pw_open*       open;
     unsigned       nopen;
     unsigned       copen;
@@ -62,7 +64,7 @@ typedef struct pw_out {
 /* ---- the bytes, each before the ones that are there ------------------------------ */
 
 static CF_NOINLINE cf_bool pw_grow(pw_out* w, size_t n) {
-    const size_t   want = w->n + n + 64u;
+    const size_t   want = w->n + w->front + n + 64u;
     const size_t   more = (want < w->cap) ? want : ((w->cap * 2u) + want);
     unsigned char* p    = NULL;
 
@@ -75,6 +77,9 @@ static CF_NOINLINE cf_bool pw_grow(pw_out* w, size_t n) {
     }
     if (w->n != 0u) {
         (void)memcpy(&p[more - w->n], &w->buf[w->cap - w->n], w->n);
+    }
+    if (w->front != 0u) {
+        (void)memcpy(p, w->buf, w->front);
     }
     w->buf = p;
     w->cap = more;
@@ -98,42 +103,40 @@ static cf_bool pw_bytes(pw_out* w, const char* p, size_t n) {
 }
 
 CF_INLINE cf_bool pw_varint(pw_out* w, cf_u64 u) {
-    unsigned char* p;
-    cf_u64         x = u;
-    size_t         n = 1u;
-    size_t         i;
-
-    while (x > 0x7Fu) {
-        x >>= 7;
-        ++n;
-    }
-    if (!pw_room(w, n)) {
+    if (!pw_room(w, 10u)) {
         return CF_FALSE;
     }
-    w->n += n;
-    p = &w->buf[w->cap - w->n];
-    x = u;
-    for (i = 0u; (i + 1u) < n; ++i) {
-        p[i] = (unsigned char)((x & 0x7Fu) | 0x80u);
-        x >>= 7;
+    if (u <= 0x7Fu) {
+        ++w->n;
+        w->buf[w->cap - w->n] = (unsigned char)u;
+#if CF_WORD_LITTLE
+    } else if (u < ((cf_u64)1 << CFI_TE_GROUPS)) {
+        /* The word's last bytes are the number's: what is before them is room. */
+        unsigned     n  = 0u;
+        cf_u64       x  = cfi_te_groups(u, &n);
+        const size_t at = w->cap - w->n - sizeof x;
+
+        x = x << (8u * (8u - n));
+        (void)memcpy(&w->buf[at], &x, sizeof x);
+        w->n += (size_t)n;
+#endif
+    } else {
+        unsigned char part[10];
+        const size_t  n = cfi_te_varint(part, u);
+
+        w->n += n;
+        (void)memcpy(&w->buf[w->cap - w->n], part, n);
     }
-    p[i] = (unsigned char)x;
     return CF_TRUE;
 }
 
-/* The `n` low bytes of a number, the lowest first. */
+/* The `n` low bytes of a number, 4 or 8 of them, the lowest first. */
 CF_INLINE cf_bool pw_fixed(pw_out* w, cf_u64 u, size_t n) {
-    unsigned char* p;
-    size_t         i;
-
     if (!pw_room(w, n)) {
         return CF_FALSE;
     }
     w->n += n;
-    p = &w->buf[w->cap - w->n];
-    for (i = 0u; i < n; ++i) {
-        p[i] = (unsigned char)((u >> (8u * i)) & 0xFFu);
-    }
+    cfi_te_fixed(&w->buf[w->cap - w->n], u, n);
     return CF_TRUE;
 }
 
@@ -246,41 +249,62 @@ static void pw_typed(const pw_out* w, const pb_field* f, const cf_dom_node* node
     cfi_te_typed(node, as, v);
 }
 
+/* The value of `node` as the wire type of `f` has it, for a field that is no text. */
+static cf_bool pw_told(pw_out* w, const pb_field* f, const cf_dom_node* node,
+                       cf_u64* u) {
+    cf_value    v;
+    const char* bad;
+
+    if ((node->kind == CF_DOM_SCALAR) && (node->u.value.type == CF_TYPE_INT) &&
+        (f->kind == PB_INT64)) {
+        const cf_i64 i = node->u.value.u.i;
+
+        (void)memcpy(u, &i, sizeof *u);
+        return CF_TRUE;
+    }
+    if (node->kind != CF_DOM_SCALAR) {
+        return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE,
+                           "a table or a list, and its type is a single value");
+    }
+    v = node->u.value;
+    if (v.type == CF_TYPE_TEXT) {
+        pw_typed(w, f, node, &v);
+    }
+    bad = pw_number(w, f, &v, u);
+    return (bad == NULL) ? CF_TRUE : cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE, bad);
+}
+
 /* A value, its tag before it where `tagged`; `*none` instead, where the field is one
    that is not written with its type's own value. */
 static cf_bool pw_scalar(pw_out* w, const pb_field* f, const cf_dom_node* node,
                          cf_bool tagged, cf_bool leave) {
     const unsigned wire = cfi_protobuf_wire(f->kind);
-    cf_value       v;
-    cf_u64         u = 0u;
+    cf_u64         u    = 0u;
 
-    if (!cf_dom_value(node, &v)) {
-        return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE,
-                           "a table or a list, and its type is a single value");
-    }
-    if (v.type == CF_TYPE_TEXT) {
-        pw_typed(w, f, node, &v);
-    }
-    if (f->kind == PB_STRING) {
-        if (v.type != CF_TYPE_TEXT) {
-            return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE, "its type is a text");
-        }
-        if ((leave != CF_FALSE) && (v.u.t.n == 0u)) {
-            return CF_TRUE;
-        }
-        if (!pw_bytes(w, v.u.t.p, v.u.t.n) || !pw_varint(w, (cf_u64)v.u.t.n)) {
+    if (f->kind != PB_STRING) {
+        if (!pw_told(w, f, node, &u)) {
             return CF_FALSE;
-        }
-    } else {
-        const char* const bad = pw_number(w, f, &v, &u);
-
-        if (bad != NULL) {
-            return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE, bad);
         }
         if ((leave != CF_FALSE) && (u == 0u)) {
             return CF_TRUE;
         }
         if (!pw_put(w, wire, u)) {
+            return CF_FALSE;
+        }
+    } else {
+        const cf_text* const t = &node->u.value.u.t;
+
+        if (node->kind != CF_DOM_SCALAR) {
+            return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE,
+                               "a table or a list, and its type is a single value");
+        }
+        if (node->u.value.type != CF_TYPE_TEXT) {
+            return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE, "its type is a text");
+        }
+        if ((leave != CF_FALSE) && (t->n == 0u)) {
+            return CF_TRUE;
+        }
+        if (!pw_bytes(w, t->p, t->n) || !pw_varint(w, (cf_u64)t->n)) {
             return CF_FALSE;
         }
     }
@@ -445,31 +469,44 @@ static cf_bool pw_is_message(const pb_field* f) {
     return ((f->kind == PB_MESSAGE) || (f->kind == PB_GROUP)) ? CF_TRUE : CF_FALSE;
 }
 
-/* The numbers of a packed list, in one value. */
+/* The numbers of a packed list, in one value. No number has a length before it, so they
+   are written from the first to the last, at the free start of the buffer, and then
+   moved to where they belong: nothing is noted of each. */
 static cf_bool pw_packed(pw_out* w, unsigned field, const cf_dom_node* node) {
-    const pb_field* const f = &w->t.fields[field];
+    const pb_field* const f    = &w->t.fields[field];
+    const unsigned        wire = cfi_protobuf_wire(f->kind);
+    const size_t          each = (wire == PB_FIXED64) ? 8u : 4u;
+    const cf_dom_node*    in   = node->first;
+    size_t                n;
 
-    if (!pw_list(w, PW_LIST, node, field)) {
-        return CF_FALSE;
-    }
-    while (w->open[w->nopen - 1u].left != 0u) {
-        pw_open* const in = &w->open[w->nopen - 1u];
+    w->front = 0u;
+    for (; in != NULL; in = in->next) {
+        cf_u64 u = 0u;
 
-        --in->left;
-        if (!pw_scalar(w, f, w->d.notes[in->base + in->left].node, CF_FALSE,
-                       CF_FALSE)) {
+        if (((w->cap - w->n) - w->front) < 10u) {
+            if (!pw_grow(w, 10u)) {
+                return CF_FALSE;
+            }
+        }
+        if (!pw_told(w, f, in, &u)) {
             return CF_FALSE;
         }
+        if (wire == PB_VARINT) {
+            w->front += cfi_te_varint(&w->buf[w->front], u);
+        } else {
+            cfi_te_fixed(&w->buf[w->front], u, each);
+            w->front += each;
+        }
     }
-    --w->nopen;
-    w->d.nnotes = w->open[w->nopen].base;
-    if (w->n == w->open[w->nopen].end) {
+    n        = w->front;
+    w->front = 0u;
+    if (n == 0u) {
         return CF_TRUE; /* an empty list is not written */
     }
-    return (pw_varint(w, (cf_u64)(w->n - w->open[w->nopen].end)) &&
-            pw_tag(w, f->number, PB_LEN))
-               ? CF_TRUE
-               : CF_FALSE;
+    w->n += n;
+    (void)memmove(&w->buf[w->cap - w->n], w->buf, n);
+    return (pw_varint(w, (cf_u64)n) && pw_tag(w, f->number, PB_LEN)) ? CF_TRUE
+                                                                     : CF_FALSE;
 }
 
 /* A field of the message that is open. */
@@ -592,12 +629,20 @@ cf_bool cfi_protobuf_encode(const cf_codec* self, const cf_dom* tree, size_t max
                             cf_sink* out, cf_error* err) {
     const cf_codec_schema* const schema = (const cf_codec_schema*)self->data;
     pw_out                       w;
+    unsigned char*               own = NULL;
     cf_bool                      ok;
 
     (void)max_depth; /* cf_dom_write_within holds the tree to it */
     (void)memset(&w, 0, sizeof w);
     if (!cfi_te_open(&w.d, self, "Protobuf", err)) {
         return CF_FALSE;
+    }
+    if ((out->buf != NULL) && (out->cap > (out->len + 1u))) {
+        /* The sink's own room, which nothing has read: most messages fit in it, and
+           then no other is taken and no byte of it is new to the processor. */
+        own   = (unsigned char*)&out->buf[out->len];
+        w.buf = own;
+        w.cap = out->cap - out->len - 1u;
     }
     ok = (cfi_protobuf_tables(schema, &w.d.lend, &w.t, err) && pw_names(&w) &&
           pw_message(&w, cf_dom_root(tree), 0u, 0u))
@@ -606,8 +651,13 @@ cf_bool cfi_protobuf_encode(const cf_codec* self, const cf_dom* tree, size_t max
     while ((ok != CF_FALSE) && (w.nopen != 0u)) {
         ok = pw_step(&w);
     }
-    if ((ok != CF_FALSE) && (w.n != 0u)) {
+    if ((ok != CF_FALSE) && (w.n != 0u) && (own != NULL) && (w.buf == own)) {
+        (void)memmove(own, &own[w.cap - w.n], w.n);
+        out->len += w.n;
+    } else if ((ok != CF_FALSE) && (w.n != 0u)) {
         cf_sink_write(out, (const char*)&w.buf[w.cap - w.n], w.n);
+    } else {
+        /* nothing to write */
     }
     cf_arena_free(w.d.ar);
     return ok;

@@ -3,6 +3,7 @@
  * (D-339). C89.
  */
 
+#include "dom_internal.h"
 #include "tree_emit_internal.h"
 
 #include "binscan_internal.h"
@@ -135,13 +136,16 @@ unsigned cfi_te_find(const cfi_te* t, unsigned of, const char* p, size_t n) {
 /* ---- a table's members ----------------------------------------------------------- */
 
 cf_bool cfi_te_note_add(cfi_te* t, const cf_dom_node* node, unsigned field) {
-    cfi_te_note* const to = (cfi_te_note*)cfi_schema_room(&t->b, t->notes, t->nnotes,
-                                                          &t->cnotes, sizeof *to);
+    cfi_te_note* to = t->notes;
 
-    if (to == NULL) {
-        return CF_FALSE;
+    if (t->nnotes >= t->cnotes) {
+        to = (cfi_te_note*)cfi_schema_room(&t->b, t->notes, t->nnotes, &t->cnotes,
+                                           sizeof *to);
+        if (to == NULL) {
+            return CF_FALSE;
+        }
+        t->notes = to;
     }
-    t->notes            = to;
     to[t->nnotes].node  = node;
     to[t->nnotes].field = field;
     ++t->nnotes;
@@ -181,9 +185,8 @@ cf_bool cfi_te_members(cfi_te* t, const cf_dom_node* node, unsigned of) {
     unsigned           i;
 
     while (in != NULL) {
-        size_t            n = 0u;
-        const char* const p = cf_dom_name(in, &n);
-        cf_value          v;
+        const char* const p = in->name;
+        const size_t      n = in->nlen;
 
         /* Mostly a field comes after the one before it. */
         if ((at != CFI_TREE_NONE) && ((at + 1u) < t->nnames) &&
@@ -196,7 +199,7 @@ cf_bool cfi_te_members(cfi_te* t, const cf_dom_node* node, unsigned of) {
             return cfi_te_fail(t, in, CF_REASON_STRUCTURE,
                                "the schema has no field of that name here");
         }
-        if (!cf_dom_value(in, &v) || (v.type != CF_TYPE_NULL) ||
+        if ((in->kind != CF_DOM_SCALAR) || (in->u.value.type != CF_TYPE_NULL) ||
             (t->nulls != CF_FALSE)) {
             const unsigned field = t->names[at].is;
 
@@ -207,7 +210,7 @@ cf_bool cfi_te_members(cfi_te* t, const cf_dom_node* node, unsigned of) {
                 return CF_FALSE;
             }
         }
-        in = cf_dom_next(in);
+        in = in->next;
     }
     if ((sorted == CF_FALSE) && !dt_sort(t, base)) {
         return CF_FALSE;

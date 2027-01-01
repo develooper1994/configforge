@@ -3778,46 +3778,47 @@
 `lib/serialize/src/docedit_internal.h`
 - struct cf_doc_member 40-46
 `lib/serialize/src/dom.c`
-- struct dom_names 32-36
-- struct cf_dom_node 38-54
-- struct cf_dom 56-71
-- dom_add 76-112
-- dom_open 114-131
-- dom_table 133-135
-- dom_array 137-139
-- dom_place 142-163
-- dom_scalar 165-189
-- dom_end 191-200
-- dom_text 204-212
-- dom_work 214-222
-- dom_same_name 224-229
-- dom_member 233-239
-- dom_repeat 242-249
-- dom_link_few 254-267
-- struct dom_seen 270-274
-- dom_link_table 279-320
-- dom_link 325-336
-- cf_dom_read_within 338-398
-- cf_dom_free 400-404
-- cf_dom_root 406-408
-- cf_dom_kind 410-412
-- cf_dom_name 414-419
-- cf_dom_first 421-423
-- cf_dom_next 425-427
-- cf_dom_find 429-441
-- cf_dom_value 443-449
-- cf_dom_at 451-461
-- cfi_dom_textual 463-465
-- dom_over 468-476
-- cfi_dom_path 478-508
-- dom_put 511-519
-- struct dom_columns 526-533
-- dom_column_at 536-543
-- dom_columns_grow 546-567
-- dom_columns_of 570-611
-- dom_record 614-643
-- dom_rows_in 647-707
-- dom_write_rows 709-721
+- struct cf_dom 32-47
+- dom_add 52-88
+- dom_open 90-107
+- dom_table 109-111
+- dom_array 113-115
+- dom_place 118-139
+- dom_scalar 141-165
+- dom_end 167-176
+- dom_text 180-188
+- dom_work 190-198
+- dom_same_name 200-205
+- dom_member 209-215
+- dom_repeat 218-225
+- dom_link_few 230-243
+- struct dom_seen 246-250
+- dom_link_table 255-296
+- dom_link 301-312
+- cf_dom_read_within 314-374
+- cf_dom_free 376-380
+- cf_dom_root 382-384
+- cf_dom_kind 386-388
+- cf_dom_name 390-395
+- cf_dom_first 397-399
+- cf_dom_next 401-403
+- cf_dom_find 405-417
+- cf_dom_value 419-425
+- cf_dom_at 427-437
+- cfi_dom_textual 439-441
+- dom_over 444-452
+- cfi_dom_path 454-484
+- dom_put 487-495
+- struct dom_columns 502-509
+- dom_column_at 512-519
+- dom_columns_grow 522-543
+- dom_columns_of 546-587
+- dom_record 590-619
+- dom_rows_in 623-683
+- dom_write_rows 685-697
+`lib/serialize/src/dom_internal.h`
+- struct dom_names 22-26
+- struct cf_dom_node 28-44
 `lib/serialize/src/escapes_internal.h`
 - escapes_letter 20-27
 - escapes_digit 38-42
@@ -4628,34 +4629,35 @@
 - pb_step 2415-2454
 - cfi_protobuf_decode 2456-2496
 `lib/serialize/src/protobuf_emit.c`
-- enum pw_state 32-37
-- struct pw_open 40-48
-- struct pw_out 50-60
-- pw_grow 64-82
-- pw_room 85-87
-- pw_bytes 89-98
-- pw_varint 100-122
-- pw_fixed 125-138
-- pw_tag 140-142
-- pw_integer 147-182
-- pw_number 185-215
-- pw_put 218-223
-- pw_typed 227-247
-- pw_scalar 251-288
-- pw_key 291-326
-- pw_push 330-348
-- pw_list 351-368
-- pw_whole 372-411
-- pw_message 414-432
-- pw_nested 435-442
-- pw_is_message 444-446
-- pw_packed 449-473
-- pw_field 476-496
-- pw_entry 499-507
-- pw_close 510-525
-- pw_step 528-567
-- pw_names 570-589
-- cfi_protobuf_encode 591-614
+- enum pw_state 33-38
+- struct pw_open 41-49
+- struct pw_out 51-62
+- pw_grow 66-87
+- pw_room 90-92
+- pw_bytes 94-103
+- pw_varint 105-131
+- pw_fixed 134-141
+- pw_tag 143-145
+- pw_integer 150-185
+- pw_number 188-218
+- pw_put 221-226
+- pw_typed 230-250
+- pw_told 253-275
+- pw_scalar 279-312
+- pw_key 315-350
+- pw_push 354-372
+- pw_list 375-392
+- pw_whole 396-435
+- pw_message 438-456
+- pw_nested 459-466
+- pw_is_message 468-470
+- pw_packed 475-510
+- pw_field 513-533
+- pw_entry 536-544
+- pw_close 547-562
+- pw_step 565-604
+- pw_names 607-626
+- cfi_protobuf_encode 628-664
 `lib/serialize/src/protobuf_internal.h`
 - enum pb_kind 30-50
 - struct pb_str 52-55
@@ -5114,30 +5116,33 @@
 - struct toml_enc 23-39
 - typedef toml_enc_fits 42
 `lib/serialize/src/tree_emit.c`
-- dt_lend 26-28
-- cfi_te_open 30-47
-- cfi_te_fail 49-58
-- cfi_te_lacks 60-69
-- cfi_te_names 73-89
-- dt_slot 91-93
-- dt_is 95-99
-- cfi_te_named 101-114
-- dt_find 117-127
-- cfi_te_find 129-133
-- cfi_te_note_add 137-149
-- dt_sort 152-174
-- cfi_te_members 176-222
-- cfi_te_typed 226-234
-- cfi_te_whole 236-243
-- cfi_te_real 246-272
-- cfi_te_point 275-305
-- cfi_te_integer 307-322
-- dt_grow 326-343
-- cfi_te_room 345-354
+- dt_lend 27-29
+- cfi_te_open 31-48
+- cfi_te_fail 50-59
+- cfi_te_lacks 61-70
+- cfi_te_names 74-90
+- dt_slot 92-94
+- dt_is 96-100
+- cfi_te_named 102-115
+- dt_find 118-128
+- cfi_te_find 130-134
+- cfi_te_note_add 138-153
+- dt_sort 156-178
+- cfi_te_members 180-225
+- cfi_te_typed 229-237
+- cfi_te_whole 239-246
+- cfi_te_real 249-275
+- cfi_te_point 278-308
+- cfi_te_integer 310-325
+- dt_grow 329-346
+- cfi_te_room 348-357
 `lib/serialize/src/tree_emit_internal.h`
-- struct cfi_te_name 33-38
-- struct cfi_te_note 41-44
-- struct cfi_te 46-61
+- struct cfi_te_name 35-40
+- struct cfi_te_note 43-46
+- struct cfi_te 48-63
+- cfi_te_groups 106-123
+- cfi_te_varint 126-146
+- cfi_te_fixed 149-165
 `lib/serialize/src/treescan.c`
 - cfi_cur_open 27-40
 - cfi_cur_here 42-46

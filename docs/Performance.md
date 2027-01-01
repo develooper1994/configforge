@@ -1307,6 +1307,28 @@ UBJSON and Ion alike, which is 30% fewer instructions for a list of reals and lo
 integers, and half the wrong guesses. The new way was held against the old one on every
 single there is, its neighbours, and 900 million other reals.
 
+**Protocol Buffers**, against upb, Google's own encoder in C: MiB of output a second, GCC
+and Clang. They do not hold the same thing. upb encodes a message that it has, whose
+fields are known and whose lists are arrays; `cf_dom_write` is given a document of names
+and values, as a YAML file is read into, and finds and checks each field by the schema.
+
+| Document | ours | upb | ours for one of upb's | against the version before, GCC |
+| --- | ---: | ---: | ---: | ---: |
+| integers of 1 to 50 bits, packed | 149, 207 | 234, 208 | 0.63, 1.00 | 3.3 |
+| integers below 128, packed | 53, 51 | 1638, 1564 | 0.03, 0.03 | 3.3 |
+| doubles, packed | 712, 747 | 28985, 28767 | 0.02, 0.03 | 2.6 |
+| records of 8 fields | 209, 194 | 1029, 981 | 0.20, 0.20 | 1.5 |
+| messages in messages | 44, 42 | 265, 278 | 0.17, 0.15 | 1.3 |
+| texts of 20 to 90 bytes | 959, 936 | 4540, 4400 | 0.21, 0.21 | 1.2 |
+
+upb is far ahead, and will be where the message is there already: a list of doubles is
+one copy for it, and here a walk over 125,000 nodes of a tree. What could be had was
+taken: a packed list is written from its first number to its last, with nothing noted of
+each; a number's groups of seven bits are made in one word, and how many there are is
+counted and not asked about; and the message is written in the caller's buffer where it
+fits. 35,000 random messages come out as Google's `protobuf` writes them, in buffers that
+fit, that are one byte short, and of half the length. The rest of the time is the walk.
+
 ## One document on many cores
 
 Measured 2026-12-31 (P-21-m): JSON Lines, a record of some 160 bytes, cut at line ends,
