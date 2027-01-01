@@ -478,7 +478,9 @@ static void test_deepest(void) {
         check(m != 0u && read_by(&g_c[DEEPEST], kept, m, &err), err.message);
     }
     /* One with a value in it is one: a word of the last struct's, the last but none. */
-    kept[m - 16u] = 1;
+    if (m >= 16u) {
+        kept[m - 16u] = 1;
+    }
     check(!read_by(&g_c[DEEPEST], kept, m, &err) && err.reason == CF_REASON_DEPTH,
           "and one more is too many");
     cf_error_clear(&err);

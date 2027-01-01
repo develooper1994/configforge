@@ -246,7 +246,6 @@ cf_bool cfi_te_whole(const char* p, size_t n, cf_i64* i) {
 const char* cfi_te_real(const cf_value* v, double* d) {
     static const char* const endless[] = {"inf", "-inf", "nan"};
     const cf_i64             most      = (cf_i64)1 << 53;
-    unsigned                 i;
 
     if (v->type == CF_TYPE_REAL) {
         *d = v->u.r;
@@ -259,6 +258,8 @@ const char* cfi_te_real(const cf_value* v, double* d) {
                    : "a whole number that no double holds";
     }
     if (v->type == CF_TYPE_TEXT) {
+        unsigned i;
+
         for (i = 0u; i < 3u; ++i) {
             if ((v->u.t.n == strlen(endless[i])) &&
                 (memcmp(v->u.t.p, endless[i], v->u.t.n) == 0)) {

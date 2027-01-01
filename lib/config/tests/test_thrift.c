@@ -98,7 +98,8 @@ static void written(const cf_codec* from, const cf_codec* c, const char* p, size
     check(tree != NULL, err.message);
     if (words == NULL) {
         check(cf_dom_write(tree, c, &out, &err), err.message);
-        check(out.len == want_n && memcmp(g_to, want, want_n) == 0, "the bytes");
+        check(want != NULL && out.len == want_n && memcmp(g_to, want, want_n) == 0,
+              "the bytes");
     } else {
         check(!cf_dom_write(tree, c, &out, &err), words);
         has(err.message, words, words);

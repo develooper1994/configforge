@@ -122,12 +122,13 @@ static cf_bool cw_senseless(cw_out* w, const cp_def* d, const char* wrong) {
 /* The names of the struct's fields, once. */
 static cf_bool cw_fields(cw_out* w, unsigned of) {
     cp_def* const d = &w->s.defs[of];
-    unsigned      i;
 
     if (!cfi_capnp_ready(&w->s, d)) {
         return CF_FALSE;
     }
     if (w->listed[of] == 0u) {
+        unsigned i;
+
         w->listed[of] = 1u;
         for (i = 0u; (cf_u64)i < d->list.n; ++i) {
             cfi_te_named(&w->d, of, i, d->fields[i].name.p, d->fields[i].name.n);
@@ -587,7 +588,6 @@ static cf_bool cw_head(cw_out* w, const cf_dom_node* root, unsigned which) {
 cf_bool cfi_capnp_encode(const cf_codec* self, const cf_dom* tree, size_t max_depth,
                          cf_sink* out, cf_error* err) {
     unsigned top = 0u;
-    unsigned i;
     cfi_te   d;
     cw_out*  w;
     cf_bool  ok = CF_FALSE;
@@ -601,6 +601,8 @@ cf_bool cfi_capnp_encode(const cf_codec* self, const cf_dom* tree, size_t max_de
         (void)cf_error_set(err, CF_E_MEMORY, NULL, self->name,
                            "no memory for the '%s' message", self->name);
     } else {
+        unsigned i;
+
         w->d        = d;
         w->d.b.out  = &w->d.lend;
         w->d.nulls  = CF_TRUE;

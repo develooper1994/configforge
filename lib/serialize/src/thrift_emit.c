@@ -144,9 +144,9 @@ static unsigned tw_code(const tw_out* w, th_kind kind) {
 /* The names of `n` things from `first` on, once; `of` is their number among the names.
  */
 static void tw_list_names(tw_out* w, unsigned of, const th_def* d, cf_bool symbols) {
-    unsigned i;
-
     if (w->listed[of] == 0u) {
+        unsigned i;
+
         w->listed[of] = 1u;
         for (i = 0u; i < d->n; ++i) {
             const th_str* const s = (symbols != CF_FALSE)

@@ -133,12 +133,13 @@ static cf_bool fw_align(fw_out* w, const fb_type* type, size_t* align) {
 /* The names of the object, once; its fields are in their order then. */
 static cf_bool fw_fields(fw_out* w, unsigned index) {
     fb_def* const d = &w->s.defs[index - 1u];
-    unsigned      i;
 
     if (!cfi_flatbuffers_ready(&w->s, d)) {
         return CF_FALSE;
     }
     if (w->listed[index - 1u] == 0u) {
+        unsigned i;
+
         w->listed[index - 1u] = 1u;
         for (i = 0u; i < d->n; ++i) {
             cfi_te_named(&w->d, index - 1u, i, d->fields[i].name.p,
@@ -645,7 +646,6 @@ static cf_bool fw_head(fw_out* w, const cf_dom_node* root, unsigned which) {
 cf_bool cfi_flatbuffers_encode(const cf_codec* self, const cf_dom* tree,
                                size_t max_depth, cf_sink* out, cf_error* err) {
     unsigned top = 0u;
-    unsigned i;
     cfi_te   d;
     fw_out*  w;
     cf_bool  ok = CF_FALSE;
@@ -659,6 +659,8 @@ cf_bool cfi_flatbuffers_encode(const cf_codec* self, const cf_dom* tree,
         (void)cf_error_set(err, CF_E_MEMORY, NULL, self->name,
                            "no memory for the '%s' message", self->name);
     } else {
+        unsigned i;
+
         w->d        = d;
         w->d.b.out  = &w->d.lend;
         w->s.b      = w->d.b;

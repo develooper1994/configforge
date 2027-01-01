@@ -736,7 +736,6 @@ static void aw_file(const aw_out* w, size_t schema, cf_sink* out) {
 cf_bool cfi_avro_encode(const cf_codec* self, const cf_dom* tree, size_t max_depth,
                         cf_sink* out, cf_error* err) {
     const cf_dom_node* const root = cf_dom_root(tree);
-    size_t                   schema;
     aw_out                   w;
     cf_bool                  ok = CF_FALSE;
 
@@ -749,8 +748,9 @@ cf_bool cfi_avro_encode(const cf_codec* self, const cf_dom* tree, size_t max_dep
         (void)cfi_te_fail(&w.d, root, CF_REASON_TOP_LEVEL,
                           "the top of an Avro file is a record, a table here");
     } else if (aw_nodes(&w, root) && aw_infer(&w) && aw_schema(&w)) {
-        schema = w.d.n;
-        ok     = aw_data(&w);
+        const size_t schema = w.d.n;
+
+        ok = aw_data(&w);
         if (ok != CF_FALSE) {
             aw_file(&w, schema, out);
         }

@@ -3396,26 +3396,26 @@
 - cw_point 97-100
 - cw_wait_add 102-113
 - cw_senseless 117-120
-- cw_fields 123-137
-- cw_symbol 140-163
-- cw_bits 168-213
-- cw_number 216-225
-- cw_later 230-246
-- cw_here 249-259
-- cw_member 262-287
-- cw_struct 290-331
-- cw_sizes 334-336
-- cw_new_struct 338-355
-- cw_text 357-373
-- cw_structs 376-402
-- cw_code 405-422
-- cw_list 424-477
-- cw_next 480-488
-- cw_zeros 493-501
-- cw_pack 506-555
-- cw_ready 558-573
-- cw_head 576-585
-- cfi_capnp_encode 587-629
+- cw_fields 123-138
+- cw_symbol 141-164
+- cw_bits 169-214
+- cw_number 217-226
+- cw_later 231-247
+- cw_here 250-260
+- cw_member 263-288
+- cw_struct 291-332
+- cw_sizes 335-337
+- cw_new_struct 339-356
+- cw_text 358-374
+- cw_structs 377-403
+- cw_code 406-423
+- cw_list 425-478
+- cw_next 481-489
+- cw_zeros 494-502
+- cw_pack 507-556
+- cw_ready 559-574
+- cw_head 577-586
+- cfi_capnp_encode 588-631
 `lib/serialize/src/capnp_internal.h`
 - struct cp_msg 22-27
 - struct cp_str 29-32
@@ -3883,26 +3883,26 @@
 - fw_wait_add 90-101
 - fw_is_struct 105-110
 - fw_align 113-131
-- fw_fields 134-149
-- fw_symbol 152-175
-- fw_bits 180-225
-- fw_union 230-248
-- fw_value 252-291
-- fw_members 296-308
-- fw_struct 311-329
-- fw_whole 332-355
-- fw_layout 360-395
-- fw_list 399-428
-- fw_table 430-464
-- fw_elements 467-487
-- fw_count 489-498
-- fw_vector 500-533
-- fw_string 535-549
-- fw_there 552-575
-- fw_next 578-592
-- fw_ready 597-621
-- fw_head 624-643
-- cfi_flatbuffers_encode 645-681
+- fw_fields 134-150
+- fw_symbol 153-176
+- fw_bits 181-226
+- fw_union 231-249
+- fw_value 253-292
+- fw_members 297-309
+- fw_struct 312-330
+- fw_whole 333-356
+- fw_layout 361-396
+- fw_list 400-429
+- fw_table 431-465
+- fw_elements 468-488
+- fw_count 490-499
+- fw_vector 501-534
+- fw_string 536-550
+- fw_there 553-576
+- fw_next 579-593
+- fw_ready 598-622
+- fw_head 625-644
+- cfi_flatbuffers_encode 646-683
 `lib/serialize/src/flatbuffers_internal.h`
 - struct fb_bytes 20-23
 - struct fb_str 25-28
@@ -5125,11 +5125,11 @@
 - cfi_te_members 176-222
 - cfi_te_typed 226-234
 - cfi_te_whole 236-243
-- cfi_te_real 246-271
-- cfi_te_point 274-304
-- cfi_te_integer 306-321
-- dt_grow 325-342
-- cfi_te_room 344-353
+- cfi_te_real 246-272
+- cfi_te_point 275-305
+- cfi_te_integer 307-322
+- dt_grow 326-343
+- cfi_te_room 345-354
 `lib/serialize/src/tree_emit_internal.h`
 - struct cfi_te_name 33-38
 - struct cfi_te_note 41-44
