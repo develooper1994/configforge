@@ -34,6 +34,7 @@ int main(int argc, char** argv) {
                     {"yaml", CF_WITH_YAML},
                     {"sqlite", CF_WITH_SQLITE},
                     {"real", CF_WITH_REAL},
+                    {"env", CF_WITH_ENV},
                     {"dir", CF_WITH_DIR},
                     {"dotenv", CF_WITH_DOTENV},
                     {"preferences", CF_WITH_PREFERENCES},

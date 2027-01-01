@@ -31,3 +31,9 @@ add_test(NAME matrix.families
          COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
                  "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/families" -P
                  "${CMAKE_CURRENT_SOURCE_DIR}/families.cmake")
+
+# And each source by itself (D-343).
+add_test(NAME matrix.sources
+         COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sources" -P
+                 "${CMAKE_CURRENT_SOURCE_DIR}/sources.cmake")

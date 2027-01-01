@@ -155,6 +155,9 @@ static const char* const cf_features[] = {"lists",
 #ifdef CF_FORCE_PORTABLE
                                           "portable",
 #endif
+#if CF_WITH_ENV
+                                          "env",
+#endif
 #if CF_WITH_DIR
                                           "dir",
 #endif

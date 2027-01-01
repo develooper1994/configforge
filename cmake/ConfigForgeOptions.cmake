@@ -198,6 +198,7 @@ message(STATUS "formats:${_cf_in}")
 option(CF_WITH_SQLITE "SQLite store source (requires sqlite3)" OFF)
 option(CF_WITH_PREFERENCES "macOS user defaults source (links CoreFoundation)"
        OFF)
+option(CF_WITH_ENV "the environment as a source" ON)
 option(CF_WITH_DIR "the drop-in directory source" ON)
 option(CF_WITH_DOTENV "the .env source" ON)
 option(CF_WITH_EMIT "cf_emit and every encoder" ON)
@@ -377,6 +378,7 @@ set(CF_FEATURES
     YAML
     SQLITE
     REAL
+    ENV
     DIR
     DOTENV
     EMIT

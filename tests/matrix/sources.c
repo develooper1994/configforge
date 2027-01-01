@@ -1,0 +1,61 @@
+/*
+ * sources.c - a build without one source: what asks for the source is
+ * refused by the option's name, and the rest still loads. WITHOUT is the
+ * option's number below (D-343).
+ */
+
+#include "configforge/configforge.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define ENV 1
+
+static char* const g_env[]  = {(char*)"APP_PORT=9000", NULL};
+static char        g_prog[] = "app";
+static char* const g_argv[] = {g_prog, NULL};
+
+static int g_bad = 0;
+
+static void expect(int ok, const char* what) {
+    if (!ok) {
+        printf("FAIL: %s\n", what);
+        ++g_bad;
+    }
+}
+
+/* The builder is refused, by the name of `option`. */
+static void refused(cf_builder* b, const char* option) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = cf_builder_create(b, &err);
+
+    expect(c == NULL, "a source that is not built is refused");
+    expect(err.code == CF_E_CAPABILITY, "as a part that the build does not have");
+    expect(strstr(err.message, option) != NULL, err.message);
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+
+int main(void) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b;
+    cf_config*  c;
+
+#if WITHOUT == ENV
+    b = cf_build(NULL);
+    (void)cf_builder_env(b, "env", CF_RANK_ENV, "APP_", g_env);
+    refused(b, "CF_WITH_ENV");
+    expect(!cf_has_feature("env"), "the feature is not there");
+#endif
+
+    /* What a program begins with leaves out what is not built, and loads. */
+    b = cf_app_builder("app", 1, g_argv);
+    (void)cf_builder_int(b, "port", 8080, 1, 65535, 0);
+    c = cf_builder_create(b, &err);
+    expect(c != NULL, err.message);
+    expect(cf_get_int(c, "port", 0) == 8080, "its defaults are there");
+    cf_config_free(c);
+    cf_error_clear(&err);
+    (void)g_env;
+    return (g_bad == 0) ? 0 : 1;
+}

@@ -3776,7 +3776,7 @@ server.port = 9000  (int)
 
 For such a target:
 
-* turn off what it does not use - `CF_WITH_DIR`, `CF_WITH_DOTENV`,
+* turn off what it does not use - `CF_WITH_ENV`, `CF_WITH_DIR`, `CF_WITH_DOTENV`,
   `CF_WITH_EMIT`, `CF_WITH_REPORT`, even `CF_WITH_REAL` - and each part
   you leave out refuses by name if something still asks for it. Six
   options take out whole parts: `CF_WITH_DOCEDIT` (`cf_docedit`),

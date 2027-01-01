@@ -155,6 +155,9 @@
 /* Parts of the library a program can do without. Off, each keeps its
    functions - a program still links - and each says which option it
    needs instead of doing nothing quietly. */
+#ifndef CF_WITH_ENV
+#define CF_WITH_ENV 1
+#endif
 #ifndef CF_WITH_DIR
 #define CF_WITH_DIR 1
 #endif

@@ -374,6 +374,8 @@ const cf_entry_sink* cf_keysink_of(cf_keysink* k) {
  * Lexers
  * ================================================================== */
 
+#if CF_WITH_ENV
+
 cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
                    const cf_entry_sink* out, cf_error* err) {
     return cfi_lex_env(environment, map, NULL, out, err);
@@ -445,6 +447,19 @@ cf_bool cfi_lex_env(char* const* environment, const cf_keymap* map,
     }
     return CF_TRUE;
 }
+
+#else /* !CF_WITH_ENV */
+
+cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
+                   const cf_entry_sink* out, cf_error* err) {
+    (void)environment;
+    (void)map;
+    (void)out;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, "env",
+                        "this build was compiled without CF_WITH_ENV");
+}
+
+#endif /* CF_WITH_ENV */
 
 /* Classification is asked for, never guessed. Tier 0 passes no spec and
    gets the two forms that need no knowledge. */

@@ -560,7 +560,11 @@ static cf_builder* app_builder_inputs(const char* name, int argc, char* const* a
         b->cli_argv = argv;
         b->cli_src  = &b->sources[b->nsources - 1u];
     }
+#if CF_WITH_ENV
     (void)cf_builder_env(b, "env", CF_RANK_ENV, b->prefix, environment);
+#else
+    (void)environment; /* a build without the source begins without it */
+#endif
     return b;
 }
 

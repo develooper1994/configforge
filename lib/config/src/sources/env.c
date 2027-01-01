@@ -21,6 +21,8 @@
 #include "configforge/cf_keyspace.h"
 /* IWYU pragma: end_keep */
 
+#if CF_WITH_ENV
+
 /* The first variable with the prefix: the ones before it are not looked at again. */
 static char* const* env_first(char* const* environment, const char* prefix) {
     const size_t n = (prefix != NULL) ? strlen(prefix) : 0u;
@@ -78,6 +80,22 @@ static cf_bool cf_env_load(const cf_source* s, cf_keyspace* ks) {
     }
     return cf_listsink_finish(&out);
 }
+
+#else /* !CF_WITH_ENV */
+
+/* As for the directory source: present, and failing by name. */
+static cf_bool cf_env_load(const cf_source* s, cf_keyspace* ks) {
+    cf_error err = CF_ERROR_INIT;
+
+    (void)cf_error_set(&err, CF_E_CAPABILITY, NULL, s->name,
+                       "'%s' reads the environment, and this build was compiled "
+                       "without CF_WITH_ENV",
+                       s->name);
+    cfi_ks_refuse(ks, &err);
+    return CF_FALSE;
+}
+
+#endif /* CF_WITH_ENV */
 
 const char* cf_env_value(char* const* environment, const char* name, size_t* n) {
     size_t       namelen;

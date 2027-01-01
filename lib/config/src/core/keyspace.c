@@ -180,7 +180,8 @@ void cfi_ks_refuse(cf_keyspace* ks, const cf_error* err) {
     cf_error* copy;
 
     if ((ks == NULL) || (err == NULL) ||
-        ((err->code != (int)CF_E_SOURCE) && (err->code != (int)CF_E_KEY)) ||
+        ((err->code != (int)CF_E_SOURCE) && (err->code != (int)CF_E_KEY) &&
+         (err->code != (int)CF_E_CAPABILITY)) ||
         (ks->refusal != NULL) || (ks->arena == NULL)) {
         return;
     }
@@ -191,8 +192,10 @@ void cfi_ks_refuse(cf_keyspace* ks, const cf_error* err) {
     /* The arena releases this copy and cannot release a block of its own
        that a long text would take: the texts go into the arena too. */
     (void)memset(copy, 0, sizeof *copy);
-    copy->size    = sizeof(cf_error);
-    copy->code    = CF_E_SOURCE; /* of a word that is no option too */
+    copy->size = sizeof(cf_error);
+    /* of a word that is no option too; a part left out of the build says so */
+    copy->code =
+        (err->code == (int)CF_E_CAPABILITY) ? (int)CF_E_CAPABILITY : (int)CF_E_SOURCE;
     copy->key     = refuse_text(ks, err->key);
     copy->source  = refuse_text(ks, err->source);
     copy->message = refuse_text(ks, err->message);
