@@ -66,6 +66,7 @@ unit.test_fuzz platform
 unit.test_fuzz port
 unit.test_fuzz serialize avro.c
 unit.test_fuzz serialize bencode.c
+unit.test_fuzz serialize bencode_emit.c
 unit.test_fuzz serialize binscan.c
 unit.test_fuzz serialize blob.c
 unit.test_fuzz serialize bplist.c
@@ -93,6 +94,7 @@ unit.test_fuzz serialize ini.c
 unit.test_fuzz serialize ini_edit.c
 unit.test_fuzz serialize ini_emit.c
 unit.test_fuzz serialize ion.c
+unit.test_fuzz serialize ion_emit.c
 unit.test_fuzz serialize json.c
 unit.test_fuzz serialize json_edit.c
 unit.test_fuzz serialize json_emit.c

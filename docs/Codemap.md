@@ -3079,17 +3079,40 @@
 - av_decode_stream 1254-1264
 - av_decode 1270-1275
 `lib/serialize/src/bencode.c`
-- struct be_scan 31-36
-- be_at 38-40
-- be_digits 44-63
-- be_int 66-108
-- be_text 111-124
-- be_open 127-143
-- be_value 146-167
-- be_item 170-202
-- be_document 205-238
-- be_decode 240-245
-- be_decode_stream 249-259
+- struct be_scan 33-38
+- be_at 40-42
+- be_digits 46-65
+- be_int 68-110
+- be_text 113-126
+- be_open 129-145
+- be_value 148-169
+- be_item 172-204
+- be_document 207-240
+- be_decode 242-247
+- be_decode_stream 251-261
+`lib/serialize/src/bencode_emit.c`
+- be_text_at 40-49
+- be_past 52-78
+- be_before 81-89
+- be_turn 91-103
+- be_run 106-115
+- struct be_pair 118-122
+- be_merge 128-179
+- be_order 182-203
+- be_stored 208-212
+- be_put_text 215-222
+- be_member 226-246
+- be_enc_open 248-263
+- be_enc_table 265-267
+- be_enc_array 269-271
+- be_enc_scalar 273-303
+- be_enc_end 305-333
+- cfi_bencode_encoder 335-354
+- cfi_bencode_enc_room 356-358
+- cfi_bencode_enc_deepen 360-366
+`lib/serialize/src/bencode_internal.h`
+- struct be_enc 17-26
+- typedef be_enc_fits 29
 `lib/serialize/src/binscan.c`
 - cfi_bin_blob 20-35
 - cfi_bin_feed 38-55
@@ -3412,50 +3435,50 @@
 - struct cbor_enc 15-20
 - typedef cbor_enc_fits 23
 `lib/serialize/src/codec.c`
-- cf_codec_count 105-111
-- cf_codec_at 113-115
-- cf_codec_select 117-133
-- kind_add 137-145
-- cf_codec_kind 147-185
-- name_is 189-196
-- cf_codec_by_name 198-210
-- path_ext 222-239
-- ext_matches 241-257
-- cf_codec_by_path 259-272
-- cf_codec_among 274-293
-- codec_has_self 304-309
-- cf_codec_can_read 311-317
-- cfi_codec_decode_raw 319-332
-- guard_opens 345-352
-- guard_table 354-358
-- guard_array 360-364
-- guard_scalar 368-373
-- guard_end 375-382
-- guard_text 385-389
-- guard_work 392-396
-- guard_number 399-404
-- cfi_depth_guard_sink 406-442
-- cfi_depth_guard_said 444-464
-- guard_sink 468-493
-- cf_codec_decode 495-519
-- cf_codec_decode_insitu 521-570
-- codec_has_stream 577-582
-- cf_codec_decode_stream 588-653
-- struct cf_format_info 663-671
-- cf_format_of_path 750-763
-- cf_format_at 765-772
-- cf_format_holds 774-790
-- cf_format_reads 792-805
-- cf_format_limits 807-821
-- cf_format_option 823-835
-- cf_sink_key_limit 841-848
-- cfi_sink_numbers 850-855
-- cf_sink_number 857-865
-- cf_sink_grow 867-892
-- struct deeper 902-906
-- deeper_of 908-972
-- cfi_encoder_room 975-992
-- cfi_encoder_deepen 994-1016
+- cf_codec_count 107-113
+- cf_codec_at 115-117
+- cf_codec_select 119-135
+- kind_add 139-147
+- cf_codec_kind 149-187
+- name_is 191-198
+- cf_codec_by_name 200-212
+- path_ext 224-241
+- ext_matches 243-259
+- cf_codec_by_path 261-274
+- cf_codec_among 276-295
+- codec_has_self 306-311
+- cf_codec_can_read 313-319
+- cfi_codec_decode_raw 321-334
+- guard_opens 347-354
+- guard_table 356-360
+- guard_array 362-366
+- guard_scalar 370-375
+- guard_end 377-384
+- guard_text 387-391
+- guard_work 394-398
+- guard_number 401-406
+- cfi_depth_guard_sink 408-444
+- cfi_depth_guard_said 446-466
+- guard_sink 470-495
+- cf_codec_decode 497-521
+- cf_codec_decode_insitu 523-572
+- codec_has_stream 579-584
+- cf_codec_decode_stream 590-655
+- struct cf_format_info 665-673
+- cf_format_of_path 755-768
+- cf_format_at 770-777
+- cf_format_holds 779-795
+- cf_format_reads 797-810
+- cf_format_limits 812-826
+- cf_format_option 828-840
+- cf_sink_key_limit 846-853
+- cfi_sink_numbers 855-860
+- cf_sink_number 862-870
+- cf_sink_grow 872-897
+- struct deeper 907-911
+- deeper_of 913-983
+- cfi_encoder_room 986-1003
+- cfi_encoder_deepen 1005-1027
 `lib/serialize/src/codecs_internal.h`
 - struct cfi_depth_guard 80-86
 `lib/serialize/src/compose.c`
@@ -3933,41 +3956,67 @@
 - struct ini_enc 21-35
 - typedef ini_enc_fits 38
 `lib/serialize/src/ion.c`
-- struct ion_head 64-70
-- struct ion_level 72-75
-- struct ion_scan 77-83
-- ion_at 85-87
-- ion_bad 89-91
-- ion_kind 93-95
-- ion_longer 97-99
-- ion_varuint 106-125
-- ion_length_is_said 128-153
-- ion_header 156-199
-- ion_skip 202-220
-- ion_known 231-242
-- ion_symbol 245-261
-- ion_unwrap 266-305
-- ion_body 308-310
-- ion_add_symbols 314-345
-- ion_imports 348-380
-- ion_symbol_table 384-429
-- ion_magnitude 436-455
-- ion_int 457-481
-- ion_exponent 486-513
-- ion_field 516-524
-- ion_fraction 527-576
-- ion_timestamp 580-634
-- ion_decimal 639-696
-- ion_float 698-709
-- ion_open 716-733
-- ion_value 736-797
-- ion_item 800-825
-- ion_items 828-842
-- ion_marker 845-870
-- ion_next_top 874-903
-- ion_document 907-943
-- ion_decode 945-950
-- ion_decode_stream 954-964
+- struct ion_head 65-71
+- struct ion_level 73-76
+- struct ion_scan 78-84
+- ion_at 86-88
+- ion_bad 90-92
+- ion_kind 94-96
+- ion_longer 98-100
+- ion_varuint 107-126
+- ion_length_is_said 129-154
+- ion_header 157-200
+- ion_skip 203-221
+- ion_known 232-243
+- ion_symbol 246-262
+- ion_unwrap 267-306
+- ion_body 309-311
+- ion_add_symbols 315-346
+- ion_imports 349-381
+- ion_symbol_table 385-430
+- ion_magnitude 437-456
+- ion_int 458-482
+- ion_exponent 487-514
+- ion_field 517-525
+- ion_fraction 528-577
+- ion_timestamp 581-635
+- ion_decimal 640-697
+- ion_float 699-710
+- ion_open 717-734
+- ion_value 737-798
+- ion_item 801-826
+- ion_items 829-843
+- ion_marker 846-871
+- ion_next_top 875-904
+- ion_document 908-944
+- ion_decode 946-951
+- ion_decode_stream 955-965
+`lib/serialize/src/ion_emit.c`
+- ion_space 48-54
+- ion_varuint_at 57-68
+- ion_put_varuint 70-75
+- ion_head_in 78-90
+- ion_put_head 92-97
+- ion_big 101-112
+- ion_keep 117-129
+- ion_is_seen 132-137
+- ion_symbol_of 141-180
+- ion_member 183-192
+- ion_integer 196-207
+- ion_real 211-231
+- ion_enc_open 234-253
+- ion_enc_table 255-257
+- ion_enc_array 259-261
+- ion_enc_scalar 263-300
+- ion_turn 304-316
+- ion_finish 320-364
+- ion_enc_end 367-396
+- cfi_ion_encoder 398-417
+- cfi_ion_enc_room 419-421
+- cfi_ion_enc_deepen 423-429
+`lib/serialize/src/ion_internal.h`
+- struct ion_enc 17-31
+- typedef ion_enc_fits 34
 `lib/serialize/src/json.c`
 - struct js_scan 71-93
 - js_loc 98-102

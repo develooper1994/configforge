@@ -41,7 +41,7 @@ What holds for every card here:
 * **accept**: `bencode.py` and `amazon.ion` read random documents to the same values.
 * **stop if**: the order of the keys cannot be had without a change of what other formats write.
 * **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: empty.
+* **notes**: a boolean, a null and a real are written in Bencode as their text and not refused, as every format without types has them (D-109); the keys are put in order by the encoder and not by `cf_dom_write`, for `cf_emit`, `convert` and `query` need it too; Ion's tree is gone through once.
 
 <a id="w-6"></a>
 ## W-6 - A writer of Protocol Buffers by a descriptor set

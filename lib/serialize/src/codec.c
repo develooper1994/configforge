@@ -22,6 +22,8 @@
 #include "kdl_internal.h"
 #include "msgpack_internal.h"
 #include "plist_internal.h"
+#include "ion_internal.h"
+#include "bencode_internal.h"
 #include "smile_internal.h"
 #include "toml_internal.h"
 #include "ubjson_internal.h"
@@ -726,9 +728,12 @@ static const cf_format_info cf_formats[] = {
      DEPTH_MAX},
     {"smile", ".smile;.sml", "CF_WITH_SMILE", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
      DEPTH_MAX},
-    {"ion", ".ion;.10n", "CF_WITH_ION", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
-    {"bencode", ".torrent;.bencode", "CF_WITH_BENCODE", 0u, READS_STREAM, NO_LIMIT,
+    {"ion", ".ion;.10n", "CF_WITH_ION", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
      DEPTH_MAX},
+    {"bencode", ".torrent;.bencode", "CF_WITH_BENCODE",
+     CF_HOLDS_INT | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
+         CF_HOLDS_EMPTY_NAME | CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
+     READS_STREAM, NO_LIMIT, DEPTH_MAX},
     {"avro", ".avro", "CF_WITH_AVRO", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
     {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", CF_HOLDS_ALL, READS_WHOLE, NO_LIMIT,
      DEPTH_MAX},
@@ -936,6 +941,12 @@ static const deeper* deeper_of(const cf_codec* c) {
 #endif
 #if CF_WITH_SMILE
         {cfi_smile_encoder, cfi_smile_enc_room, cfi_smile_enc_deepen},
+#endif
+#if CF_WITH_ION
+        {cfi_ion_encoder, cfi_ion_enc_room, cfi_ion_enc_deepen},
+#endif
+#if CF_WITH_BENCODE
+        {cfi_bencode_encoder, cfi_bencode_enc_room, cfi_bencode_enc_deepen},
 #endif
 #if CF_WITH_INI
         {cfi_ini_encoder, NULL, NULL},

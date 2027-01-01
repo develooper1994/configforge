@@ -124,7 +124,8 @@ static format g_formats[] = {
     {"toml", EXACT, 0, 0, 0},    {"yaml", UNTYPED, 0, 0, 0},
     {"ini", TEXT_ONLY, 0, 0, 0}, {"properties", TEXT_ONLY, 0, 0, 0},
     {"hcl", EXACT, 0, 0, 0},     {"hocon", EXACT, 0, 0, 0},
-    {"kdl", EXACT, 0, 0, 0},     {"bplist", EXACT, 0, 0, 0}};
+    {"kdl", EXACT, 0, 0, 0},     {"bplist", EXACT, 0, 0, 0},
+    {"ion", EXACT, 0, 0, 0},     {"bencode", TEXT_ONLY, 0, 0, 0}};
 
 /* `f`'s arrays, nulls and lines from the table. */
 static void format_from_table(format* f, const cf_codec* c) {

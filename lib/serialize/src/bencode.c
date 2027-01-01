@@ -1,5 +1,6 @@
 /*
- * bencode.c - Bencode, BitTorrent's encoding (BEP 3), read. C89.
+ * bencode.c - Bencode, BitTorrent's encoding (BEP 3): the reader and the codec's
+ * table; the writer is bencode_emit.c. C89.
  *
  * An integer is `i`, its digits and `e`; a byte string its length, `:` and its bytes;
  * a list `l`, its items and `e`; a dictionary `d`, a string and a value for each
@@ -14,6 +15,7 @@
  * in a table and not on the call stack.
  */
 
+#include "bencode_internal.h"
 #include "codecs_internal.h"
 #include "digits_internal.h"
 #include "binscan_internal.h"
@@ -262,6 +264,19 @@ static cf_bool be_decode_stream(const cf_codec* self, cf_feed* in,
 #define BE_STREAM NULL
 #endif
 
+#if CF_WITH_EMIT
+const cf_codec cf_codec_bencode = {sizeof(cf_codec),
+                                   "bencode",
+                                   ".torrent;.bencode",
+                                   CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_ARRAYS |
+                                       CF_CODEC_BINARY,
+                                   be_decode,
+                                   cfi_bencode_encoder,
+                                   sizeof(be_enc),
+                                   NULL,
+                                   NULL,
+                                   BE_STREAM};
+#else
 const cf_codec cf_codec_bencode = {sizeof(cf_codec),
                                    "bencode",
                                    ".torrent;.bencode",
@@ -272,5 +287,6 @@ const cf_codec cf_codec_bencode = {sizeof(cf_codec),
                                    NULL,
                                    NULL,
                                    BE_STREAM};
+#endif
 
 #endif /* CF_WITH_BENCODE */

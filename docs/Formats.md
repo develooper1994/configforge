@@ -14,8 +14,8 @@ format has that.
 
 | | Formats |
 | --- | --- |
-| Read and written | JSON, JSON5 (written as JSON), TOML, YAML, INI, `.properties`, KDL, HCL, HOCON, XML, property lists (XML and binary), CSV, TSV, JSON Lines, CBOR, MessagePack, BSON, UBJSON, Smile |
-| Read, no writer yet | Bencode, Ion, Avro; by a schema Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto |
+| Read and written | JSON, JSON5 (written as JSON), TOML, YAML, INI, `.properties`, KDL, HCL, HOCON, XML, property lists (XML and binary), Ion, Bencode, CSV, TSV, JSON Lines, CBOR, MessagePack, BSON, UBJSON, Smile |
+| Read, no writer yet | Avro; by a schema Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto |
 | Read only, on purpose | HTML: a page's data is read, and a page is not made from it |
 
 ## Each format
@@ -32,8 +32,8 @@ format has that.
 | BSON | BSON 1.1 (bsonspec.org) | built in (`CF_WITH_BSON`, D-142) | yes: each document's length patched at its end; an integer in 32 bits when it fits, else in 64 | the bson-corpus of the MongoDB specifications: 56/56 read, to the values stated, and the rest refused by name; 75/75 malformed refused | byte strings, ObjectId, the internal timestamp, Decimal128, regular expressions, code, symbols, min and max key - refused by name; an array whose names do not count from 0; not detected from content |
 | UBJSON | Universal Binary JSON, draft 12 (ubjson.org) | built in (`CF_WITH_UBJSON`, D-142) | yes: containers with their end markers, numbers in their narrowest type | no corpus exists: the draft's examples, and documents of `py-ubjson` with and without counts: 3/3 read the same | the high-precision number, a negative length, `$` without `#`, more than 65536 items that take no byte - refused by name; the no-op is read past; not detected from content; Infinity and NaN are read as their text and refused by the writer |
 | Smile | the Smile format, version 0 (FasterXML/smile-format-specification) | built in (`CF_WITH_SMILE`, D-142) | yes: nothing shared, integers and texts in their shortest token, reals as float 64 | no corpus exists: 8 documents that Jackson 2.17.2 wrote (`tests/fixtures/smile`), shared names and texts past a table's 1024 among them, read the same | big integers, big decimals, byte strings, a reference to a string that was not seen - refused by name; Infinity and NaN are read as their text |
-| Ion | Amazon Ion 1.0, the binary encoding | built in (`CF_WITH_ION`, D-142) | no | amazon-ion/ion-tests at 2635ef9, its binary files, each put in a list in a struct: valid 50/50, invalid 96/96, 37 more refused by the configuration model, by name; values 51/51 as `amazon.ion` reads them | a timestamp of a year or a month alone, blobs, clobs, S-expressions, shared symbol tables, symbols without a text, integers past 64 bits signed, decimals of more than 63 bits - refused by name; annotations and padding are read past; a decimal is read as a real, Infinity and NaN as their text |
-| Bencode | BitTorrent's encoding, BEP 3 | built in (`CF_WITH_BENCODE`, D-142) | no | no corpus exists: BEP 3's examples, and documents that the `bencode.py` package writes, 4/4 | a string that is not UTF-8 (the `pieces` of a torrent is one), a number that is not canonical, integers past 64 bits signed - refused by name; keys out of order are read |
+| Ion | Amazon Ion 1.0, the binary encoding | built in (`CF_WITH_ION`, D-142) | yes: a length as short as it can be, a real in four bytes where they hold it; a name that came among the last ones is not repeated in the table of names | amazon-ion/ion-tests at 2635ef9, its binary files, each put in a list in a struct: valid 50/50, invalid 96/96, 37 more refused by the configuration model, by name; values 51/51 as `amazon.ion` reads them; 1500 random documents written here and read by `amazon.ion` to the same values | a timestamp of a year or a month alone, blobs, clobs, S-expressions, shared symbol tables, symbols without a text, integers past 64 bits signed, decimals of more than 63 bits - refused by name; annotations and padding are read past; a decimal is read as a real, Infinity and NaN as their text |
+| Bencode | BitTorrent's encoding, BEP 3 | built in (`CF_WITH_BENCODE`, D-142) | yes: the keys in the order of their bytes; a real, a boolean and a null as their text | no corpus exists: BEP 3's examples, and documents that the `bencode.py` package writes, 4/4; 1500 random documents written here, each byte as `bencode.py` has it | a string that is not UTF-8 (the `pieces` of a torrent is one), a number that is not canonical, integers past 64 bits signed - refused by name; keys out of order are read |
 | Avro, its container file | Apache Avro 1.11 | built in (`CF_WITH_AVRO`, D-148) | no | no corpus exists: files that `fastavro` writes, 8/8 to the values it reads, and 15/15 malformed refused | several records, a compressed file, `bytes`, `fixed` and a `decimal`, a schema of more than 256 types - each refused by name |
 | Protocol Buffers, by a descriptor set | proto2, proto3 and editions as `protoc` describes them | built in (`CF_WITH_PROTOBUF`, by `cf_schema_codec`, D-262) | no | no corpus exists: messages that Google's `protobuf` writes, 5/5 to the values it reads | `bytes`, a uint64 past 63 bits, a number past its type, a field of another wire type, a missing `required` field; an unknown field unless the schema skips it, and an extension unless it reads them (D-282) - each refused with its byte; not detected from content |
 | Thrift, by its compiler's JSON | the binary and the compact protocol, a struct without a message's header | built in (`CF_WITH_THRIFT`, by `cf_schema_codec`, D-264) | no | no corpus exists: structs that Apache's library writes in both protocols, 8/8 to their values | `binary`, a map whose key is no text, integer, boolean, enum or UUID; a field twice or of another type, a missing `required` field, a union without its one field; an unknown field unless the schema skips it - each refused with its byte; not detected from content |
@@ -83,8 +83,8 @@ when the page and the codecs differ. "Read as" is `cf_format_reads`' answer
 | bson | .bson | binary, self-describing, typed, arrays | events, tree, stream | yes |
 | ubjson | .ubj, .ubjson | binary, self-describing, typed, arrays | events, tree, stream | yes |
 | smile | .smile, .sml | binary, self-describing, typed, arrays | events, tree, stream | yes |
-| ion | .ion, .10n | binary, self-describing, typed, arrays | events, tree, stream | no |
-| bencode | .torrent, .bencode | binary, self-describing, untyped, arrays | events, tree, stream | no |
+| ion | .ion, .10n | binary, self-describing, typed, arrays | events, tree, stream | yes |
+| bencode | .torrent, .bencode | binary, self-describing, untyped, arrays | events, tree, stream | yes |
 | avro | .avro | binary, self-describing, typed, arrays | events, tree, stream | no |
 | hcl | .hcl, .tfvars | text, self-describing, typed, arrays | events, tree | yes |
 | hocon | .hocon | text, self-describing, typed, arrays | events, tree | yes |
@@ -168,21 +168,21 @@ is left out of it. The tables are generated by `configforge codec pairs
 --format markdown`, and a test fails when the page and the program differ:
 
 <!-- pairs:begin -->
-| What | ini | json | json5 | toml | xml | yaml | properties | csv | tsv | jsonl | cbor | msgpack | bson | ubjson | smile | hcl | hocon | kdl | plist | bplist |
-| ---- | --- | ---- | ----- | ---- | --- | ---- | ---------- | --- | --- | ----- | ---- | ------- | ---- | ------ | ----- | --- | ----- | --- | ----- | ------ |
-| integers | as text | yes | yes | yes | as text | as text | as text | as text | as text | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| reals | as text | yes | yes | yes | as text | as text | as text | as text | as text | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| booleans | as text | yes | yes | yes | as text | as text | as text | as text | as text | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| null | as text | yes | yes | left out | as text | yes | as text | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes |
-| arrays of values | yes | yes | yes | yes | yes | yes | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| empty arrays | left out | yes | yes | yes | left out | yes | left out | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes | yes |
-| arrays of tables | left out | yes | yes | yes | yes | yes | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes | yes |
-| arrays of arrays | left out | yes | yes | yes | left out | yes | left out | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes | yes |
-| empty tables | left out | yes | yes | left out | left out | yes | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes | yes |
-| names beyond letters, digits, _ and - | left out | yes | yes | yes | yes | yes | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| an empty name | left out | yes | yes | yes | left out | left out | left out | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| line breaks in text | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| NUL bytes in text | yes | yes | yes | yes | left out | yes | yes | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes |
+| What | ini | json | json5 | toml | xml | yaml | properties | csv | tsv | jsonl | cbor | msgpack | bson | ubjson | smile | ion | bencode | hcl | hocon | kdl | plist | bplist |
+| ---- | --- | ---- | ----- | ---- | --- | ---- | ---------- | --- | --- | ----- | ---- | ------- | ---- | ------ | ----- | --- | ------- | --- | ----- | --- | ----- | ------ |
+| integers | as text | yes | yes | yes | as text | as text | as text | as text | as text | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| reals | as text | yes | yes | yes | as text | as text | as text | as text | as text | yes | yes | yes | yes | yes | yes | yes | as text | yes | yes | yes | yes | yes |
+| booleans | as text | yes | yes | yes | as text | as text | as text | as text | as text | yes | yes | yes | yes | yes | yes | yes | as text | yes | yes | yes | yes | yes |
+| null | as text | yes | yes | left out | as text | yes | as text | left out | left out | yes | yes | yes | yes | yes | yes | yes | as text | yes | yes | yes | left out | yes |
+| arrays of values | yes | yes | yes | yes | yes | yes | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| empty arrays | left out | yes | yes | yes | left out | yes | left out | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes | yes |
+| arrays of tables | left out | yes | yes | yes | yes | yes | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes | yes |
+| arrays of arrays | left out | yes | yes | yes | left out | yes | left out | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes | yes |
+| empty tables | left out | yes | yes | left out | left out | yes | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes | yes |
+| names beyond letters, digits, _ and - | left out | yes | yes | yes | yes | yes | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| an empty name | left out | yes | yes | yes | left out | left out | left out | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| line breaks in text | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| NUL bytes in text | yes | yes | yes | yes | left out | yes | yes | left out | left out | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | left out | yes |
 
 | From | To | Lost |
 | ---- | -- | ---- |
@@ -200,6 +200,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | ini | bson | nothing |
 | ini | ubjson | nothing |
 | ini | smile | nothing |
+| ini | ion | nothing |
+| ini | bencode | nothing |
 | ini | hcl | nothing |
 | ini | hocon | nothing |
 | ini | kdl | nothing |
@@ -219,6 +221,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | json | bson | nothing |
 | json | ubjson | nothing |
 | json | smile | nothing |
+| json | ion | nothing |
+| json | bencode | reals (as text), booleans (as text), null (as text) |
 | json | hcl | nothing |
 | json | hocon | nothing |
 | json | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -238,6 +242,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | json5 | bson | nothing |
 | json5 | ubjson | nothing |
 | json5 | smile | nothing |
+| json5 | ion | nothing |
+| json5 | bencode | reals (as text), booleans (as text), null (as text) |
 | json5 | hcl | nothing |
 | json5 | hocon | nothing |
 | json5 | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -257,6 +263,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | toml | bson | nothing |
 | toml | ubjson | nothing |
 | toml | smile | nothing |
+| toml | ion | nothing |
+| toml | bencode | reals (as text), booleans (as text) |
 | toml | hcl | nothing |
 | toml | hocon | nothing |
 | toml | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out) |
@@ -276,6 +284,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | xml | bson | nothing |
 | xml | ubjson | nothing |
 | xml | smile | nothing |
+| xml | ion | nothing |
+| xml | bencode | nothing |
 | xml | hcl | nothing |
 | xml | hocon | nothing |
 | xml | kdl | arrays of tables (left out) |
@@ -295,6 +305,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | yaml | bson | nothing |
 | yaml | ubjson | nothing |
 | yaml | smile | nothing |
+| yaml | ion | nothing |
+| yaml | bencode | null (as text) |
 | yaml | hcl | nothing |
 | yaml | hocon | nothing |
 | yaml | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -314,6 +326,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | properties | bson | nothing |
 | properties | ubjson | nothing |
 | properties | smile | nothing |
+| properties | ion | nothing |
+| properties | bencode | nothing |
 | properties | hcl | nothing |
 | properties | hocon | nothing |
 | properties | kdl | nothing |
@@ -333,6 +347,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | csv | bson | nothing |
 | csv | ubjson | nothing |
 | csv | smile | nothing |
+| csv | ion | nothing |
+| csv | bencode | nothing |
 | csv | hcl | nothing |
 | csv | hocon | nothing |
 | csv | kdl | arrays of tables (left out), empty tables (left out) |
@@ -352,6 +368,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | tsv | bson | nothing |
 | tsv | ubjson | nothing |
 | tsv | smile | nothing |
+| tsv | ion | nothing |
+| tsv | bencode | nothing |
 | tsv | hcl | nothing |
 | tsv | hocon | nothing |
 | tsv | kdl | arrays of tables (left out), empty tables (left out) |
@@ -371,6 +389,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | jsonl | bson | nothing |
 | jsonl | ubjson | nothing |
 | jsonl | smile | nothing |
+| jsonl | ion | nothing |
+| jsonl | bencode | reals (as text), booleans (as text), null (as text) |
 | jsonl | hcl | nothing |
 | jsonl | hocon | nothing |
 | jsonl | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -390,6 +410,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | cbor | bson | nothing |
 | cbor | ubjson | nothing |
 | cbor | smile | nothing |
+| cbor | ion | nothing |
+| cbor | bencode | reals (as text), booleans (as text), null (as text) |
 | cbor | hcl | nothing |
 | cbor | hocon | nothing |
 | cbor | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -409,6 +431,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | msgpack | bson | nothing |
 | msgpack | ubjson | nothing |
 | msgpack | smile | nothing |
+| msgpack | ion | nothing |
+| msgpack | bencode | reals (as text), booleans (as text), null (as text) |
 | msgpack | hcl | nothing |
 | msgpack | hocon | nothing |
 | msgpack | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -428,6 +452,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | bson | msgpack | nothing |
 | bson | ubjson | nothing |
 | bson | smile | nothing |
+| bson | ion | nothing |
+| bson | bencode | reals (as text), booleans (as text), null (as text) |
 | bson | hcl | nothing |
 | bson | hocon | nothing |
 | bson | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -447,6 +473,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | ubjson | msgpack | nothing |
 | ubjson | bson | nothing |
 | ubjson | smile | nothing |
+| ubjson | ion | nothing |
+| ubjson | bencode | reals (as text), booleans (as text), null (as text) |
 | ubjson | hcl | nothing |
 | ubjson | hocon | nothing |
 | ubjson | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -466,11 +494,55 @@ is left out of it. The tables are generated by `configforge codec pairs
 | smile | msgpack | nothing |
 | smile | bson | nothing |
 | smile | ubjson | nothing |
+| smile | ion | nothing |
+| smile | bencode | reals (as text), booleans (as text), null (as text) |
 | smile | hcl | nothing |
 | smile | hocon | nothing |
 | smile | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
 | smile | plist | null (left out), NUL bytes in text (left out) |
 | smile | bplist | nothing |
+| ion | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
+| ion | json | nothing |
+| ion | json5 | nothing |
+| ion | toml | null (left out), empty tables (left out) |
+| ion | xml | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of arrays (left out), empty tables (left out), an empty name (left out), NUL bytes in text (left out) |
+| ion | yaml | integers (as text), reals (as text), booleans (as text), an empty name (left out) |
+| ion | properties | integers (as text), reals (as text), booleans (as text), null (as text), arrays of values (left out), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out) |
+| ion | csv | integers (as text), reals (as text), booleans (as text), null (left out), empty arrays (left out), arrays of arrays (left out), an empty name (left out), NUL bytes in text (left out) |
+| ion | tsv | integers (as text), reals (as text), booleans (as text), null (left out), empty arrays (left out), arrays of arrays (left out), an empty name (left out), NUL bytes in text (left out) |
+| ion | jsonl | nothing |
+| ion | cbor | nothing |
+| ion | msgpack | nothing |
+| ion | bson | nothing |
+| ion | ubjson | nothing |
+| ion | smile | nothing |
+| ion | bencode | reals (as text), booleans (as text), null (as text) |
+| ion | hcl | nothing |
+| ion | hocon | nothing |
+| ion | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
+| ion | plist | null (left out), NUL bytes in text (left out) |
+| ion | bplist | nothing |
+| bencode | ini | integers (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
+| bencode | json | nothing |
+| bencode | json5 | nothing |
+| bencode | toml | empty tables (left out) |
+| bencode | xml | integers (as text), empty arrays (left out), arrays of arrays (left out), empty tables (left out), an empty name (left out), NUL bytes in text (left out) |
+| bencode | yaml | integers (as text), an empty name (left out) |
+| bencode | properties | integers (as text), arrays of values (left out), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out) |
+| bencode | csv | integers (as text), empty arrays (left out), arrays of arrays (left out), an empty name (left out), NUL bytes in text (left out) |
+| bencode | tsv | integers (as text), empty arrays (left out), arrays of arrays (left out), an empty name (left out), NUL bytes in text (left out) |
+| bencode | jsonl | nothing |
+| bencode | cbor | nothing |
+| bencode | msgpack | nothing |
+| bencode | bson | nothing |
+| bencode | ubjson | nothing |
+| bencode | smile | nothing |
+| bencode | ion | nothing |
+| bencode | hcl | nothing |
+| bencode | hocon | nothing |
+| bencode | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
+| bencode | plist | NUL bytes in text (left out) |
+| bencode | bplist | nothing |
 | hcl | ini | integers (as text), reals (as text), booleans (as text), null (as text), empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out), names beyond letters, digits, _ and - (left out), an empty name (left out), line breaks in text (left out) |
 | hcl | json | nothing |
 | hcl | json5 | nothing |
@@ -486,6 +558,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | hcl | bson | nothing |
 | hcl | ubjson | nothing |
 | hcl | smile | nothing |
+| hcl | ion | nothing |
+| hcl | bencode | reals (as text), booleans (as text), null (as text) |
 | hcl | hocon | nothing |
 | hcl | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
 | hcl | plist | null (left out), NUL bytes in text (left out) |
@@ -505,6 +579,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | hocon | bson | nothing |
 | hocon | ubjson | nothing |
 | hocon | smile | nothing |
+| hocon | ion | nothing |
+| hocon | bencode | reals (as text), booleans (as text), null (as text) |
 | hocon | hcl | nothing |
 | hocon | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
 | hocon | plist | null (left out), NUL bytes in text (left out) |
@@ -524,6 +600,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | kdl | bson | nothing |
 | kdl | ubjson | nothing |
 | kdl | smile | nothing |
+| kdl | ion | nothing |
+| kdl | bencode | reals (as text), booleans (as text), null (as text) |
 | kdl | hcl | nothing |
 | kdl | hocon | nothing |
 | kdl | plist | null (left out), NUL bytes in text (left out) |
@@ -543,6 +621,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | plist | bson | nothing |
 | plist | ubjson | nothing |
 | plist | smile | nothing |
+| plist | ion | nothing |
+| plist | bencode | reals (as text), booleans (as text) |
 | plist | hcl | nothing |
 | plist | hocon | nothing |
 | plist | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
@@ -562,6 +642,8 @@ is left out of it. The tables are generated by `configforge codec pairs
 | bplist | bson | nothing |
 | bplist | ubjson | nothing |
 | bplist | smile | nothing |
+| bplist | ion | nothing |
+| bplist | bencode | reals (as text), booleans (as text), null (as text) |
 | bplist | hcl | nothing |
 | bplist | hocon | nothing |
 | bplist | kdl | empty arrays (left out), arrays of tables (left out), arrays of arrays (left out), empty tables (left out) |
