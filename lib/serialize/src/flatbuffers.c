@@ -958,7 +958,8 @@ static cf_bool fb_value(fb_scan* s, size_t at, const fb_type* type, size_t which
         if ((wrong == NULL) && (kinds != 0u)) {
             wrong = fb_vector_at(&s->doc, kinds, 1u, &types, &kinds);
         }
-        if ((wrong == NULL) && (types != n)) {
+        /* No elements want their list of types too, as FlatBuffers' verifier does. */
+        if ((wrong == NULL) && ((which == 0u) || (types != n))) {
             wrong = "a vector of unions without a type for each";
         }
     }

@@ -198,6 +198,13 @@ static void test_unions(void) {
                    "\x04\x00\x00\x00"
                    "\x01\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00",
         "a vector of unions without a type for each");
+    /* no elements, and still no list of their types */
+    REFUSED(
+        &g_c[HOLDER],
+        AT("\x10") "\x0C\x00\x08\x00\x00\x00\x00\x00\x00\x00\x04\x00\x0C\x00\x00\x00"
+                   "\x04\x00\x00\x00"
+                   "\x00\x00\x00\x00",
+        "a vector of unions without a type for each");
 }
 
 /* The four letters after the first offset, which the schema names for its root. */

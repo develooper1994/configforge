@@ -3877,14 +3877,14 @@
 - fb_scalar 815-848
 - fb_list 851-869
 - fb_union 873-907
-- fb_value 911-974
-- fb_member 977-1028
-- fb_row 1032-1056
-- fb_step 1060-1101
-- cfi_flatbuffers_mark 1103-1115
-- fb_identified 1118-1130
-- cfi_flatbuffers_load 1133-1158
-- cfi_flatbuffers_decode 1160-1203
+- fb_value 911-975
+- fb_member 978-1029
+- fb_row 1033-1057
+- fb_step 1061-1102
+- cfi_flatbuffers_mark 1104-1116
+- fb_identified 1119-1131
+- cfi_flatbuffers_load 1134-1159
+- cfi_flatbuffers_decode 1161-1204
 `lib/serialize/src/flatbuffers_emit.c`
 - struct fw_wait 35-41
 - struct fw_out 43-52

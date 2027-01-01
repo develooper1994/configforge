@@ -27,6 +27,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - A Cap'n Proto message whose last level has a group that says nothing is read: the group was counted as one level more, and the message was refused at the limit (D-266)
+- A FlatBuffers list of unions that has no list of its types is refused when it is empty too, as FlatBuffers' own verifier does: it was read, and could not be written again (D-339)
 - A build with `CF_FIXED_LIMITS` and XML compiles again with the warnings as errors
 
 ## 2.16.0 — 2027-01-01
