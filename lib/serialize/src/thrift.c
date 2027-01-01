@@ -926,14 +926,13 @@ static cf_bool th_integer(th_scan* s, size_t start, th_kind kind, cf_i64* i) {
                                   "an integer past the bits of its type, which are",
                                   (cf_u64)top + 1u);
         }
-        u = (u >> 1) ^ ((cf_u64)0u - (u & 1u));
+        u = (u >> 1) ^ (~(cf_u64)0u * (u & 1u));
     } else {
-        const cf_u64 sign = (cf_u64)1u << top;
-
         if (!cfi_bin_big(&s->b, start, wide, &u)) {
             return CF_FALSE;
         }
-        u = (u ^ sign) - sign;
+        /* The bits above are the sign's. */
+        u |= (u >> top) * ~(((cf_u64)1u << top) - 1u);
     }
     (void)memcpy(i, &u,
                  sizeof u); /* two's complement, without a question of its sign */

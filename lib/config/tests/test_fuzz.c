@@ -318,7 +318,8 @@ static void feed_through(const cf_codec* codec, const blob* v) {
    names are checked only when they are written, and a schema made anew can be a larger
    one. And what the offsets of a FlatBuffers buffer share is written each time. A Cap'n
    Proto list says a thousand structs of no bytes in a word, and each is written in the
-   size that the schema has. */
+   size that the schema has. A map of Protocol Buffers or Thrift may hold a key twice,
+   which is read and is not written. */
 static void feed_written(const cf_codec* c, const blob* v) {
     static char to[2][4u * MAX_INPUT];
     cf_error    err   = CF_ERROR_INIT;
@@ -346,8 +347,10 @@ static void feed_written(const cf_codec* c, const blob* v) {
         cf_sink_init(&out, to[i], sizeof to[i]);
         made = cf_dom_write(tree, c, &out, &err);
         cf_dom_free(tree);
-        check(made || (own && i == 0 &&
-                       (err.reason == CF_REASON_KEY || err.reason == CF_REASON_BUDGET)),
+        check(made ||
+                  (own && i == 0 &&
+                   (err.reason == CF_REASON_KEY || err.reason == CF_REASON_BUDGET)) ||
+                  (i == 0 && err.reason == CF_REASON_DUPLICATE_KEY),
               err.message);
         check(own || grows || out.len < sizeof to[i],
               "a message is not written longer than it may be");

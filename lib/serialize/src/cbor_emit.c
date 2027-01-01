@@ -62,8 +62,9 @@ static void cbor_put_int(cf_sink* out, cf_i64 i) {
     /* One below zero is -1 - i, which is every bit of it turned. */
     const unsigned below = (i < 0) ? 1u : 0u;
     const cf_u64   u     = (cf_u64)i;
+    const cf_u64   turn  = ~(cf_u64)0 * below;
 
-    cbor_put_head(out, below, u ^ ((cf_u64)0 - below));
+    cbor_put_head(out, below, u ^ turn);
 }
 
 #if CF_WITH_REAL
