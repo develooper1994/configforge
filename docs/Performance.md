@@ -895,7 +895,8 @@ scripts/bench/hard.py --add results.json` adds to it, and `run.py --scope full -
 * **Not measured in this round:** one thread against every thread (no
   library here parses in parallel), printing speed for any format but JSON
   (D-167, P-11, P-11b: ConfigForge, yyjson, RapidJSON and cJSON, all
-  compact; the other formats' writers are not yet), and in-situ and lazy
+  compact; the binary formats' writers came later, see "Writing against other
+  libraries"), and in-situ and lazy
   reading as modes of their own.
 
 ### What the fastest libraries do
@@ -1250,8 +1251,8 @@ Measured 2027-01-01, `cfb_compare --mode write`: JSON without blanks, MiB of out
 a second, medians of 7 rounds in turn, 1 MB documents, one cloud VM of 4 cores. The
 document is read before the clock starts. Ours is a list of events given to the
 encoder, in a buffer whose size is known; the others print the tree they hold into a
-buffer that they grow. Only JSON's rivals have a writer in the comparison, so no other
-format's is here yet.
+buffer that they grow. The binary formats are
+after it.
 
 | Document | ours | yyjson | RapidJSON | cJSON | ours for one of yyjson's, GCC and Clang |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -1277,6 +1278,34 @@ before, by callgrind, a list of integers takes half the work, and reals take 14 
 less. What is left behind are long numbers, at half of yyjson's speed: a real of
 seventeen digits is first tried as a short one, which most reals of a configuration are
 and which would cost those a third more the other way about.
+
+The binary formats, the same way, but as the time of the other library for one of ours,
+GCC and Clang: above 1, ours is faster. Time, because the outputs differ in length:
+ConfigForge is not told how many members a map has and writes the long form of the
+count, where the others are told. libbson, mpack and tinycbor are given the same kind of
+list as ours, and msgpack-c packs the tree that it read.
+
+| Document | MessagePack: mpack | MessagePack: msgpack-c | CBOR: tinycbor | BSON: libbson |
+| --- | ---: | ---: | ---: | ---: |
+| `keys-prefix` | 2.31, 2.40 | 1.54, 1.41 | 1.09, 1.06 | 3.03, 2.57 |
+| `records` | 1.57, 1.60 | 1.44, 1.43 | 0.98, 0.92 | 2.11, 1.63 |
+| `strings-plain` | 1.08, 1.03 | 1.09, 1.07 | 1.31, 1.28 | 1.32, 1.18 |
+| `strings-utf8` | 1.03, 0.97 | 1.24, 1.19 | 1.30, 1.19 | 1.24, 1.52 |
+| `array-huge` | 0.88, 0.74 | 1.42, 1.16 | 1.38, 1.33 | 1.29, 1.02 |
+| `numbers-int` | 0.86, 0.93 | 1.59, 1.54 | 0.85, 1.01 | 1.42, 1.12 |
+| `nest-deep` | 0.75, 0.81 | 1.28, 1.23 | 1.58, 1.62 | 1.96, 1.49 |
+| `table-wide` | 0.70, 0.92 | 2.09, 2.34 | 1.25, 1.36 | 2.01, 1.70 |
+| `numbers-edge` | 0.67, 0.50 | 1.25, 1.03 | 1.31, 1.20 | 1.36, 1.13 |
+| `mixed` | 0.62, 0.76 | 1.58, 1.68 | 1.27, 1.30 | 1.82, 1.59 |
+
+BSON is ahead everywhere, and CBOR on all but records and short integers, which are about
+level. Against mpack, names and texts are level or ahead, and numbers
+and small values are behind: each of ours is a call through the sink's table, and mpack's
+is a direct one. Reals were at 0.47 of mpack's speed: each was made a single and back to
+see whether that holds it. Now its bits say so, with no conversion, in MessagePack, CBOR,
+UBJSON and Ion alike, which is 30% fewer instructions for a list of reals and long
+integers, and half the wrong guesses. The new way was held against the old one on every
+single there is, its neighbours, and 900 million other reals.
 
 ## One document on many cores
 

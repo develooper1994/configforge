@@ -13,7 +13,6 @@
 #include "msgpack_internal.h"
 #include "sink_internal.h"
 
-#include <float.h>
 #include <string.h>
 #include <stddef.h>
 
@@ -58,12 +57,13 @@ static cf_bool mp_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape
 static void mp_put_int(cf_sink* out, cf_i64 i) {
     /* Two's complement: (cf_u64)i is i modulo 2^64, and what is written is its low n
        bytes. */
-    const cf_u64 u    = (cf_u64)i;
-    const cf_u64 most = (i < 0) ? ~u : u;
-    const cf_u64 bit  = (i < 0) ? 1u : 0u; /* a sign takes one of the bits */
-    unsigned     head = (i < 0) ? 0xD0u : 0xCCu;
-    unsigned     size = 0u;
+    const cf_u64   u    = (cf_u64)i;
+    const cf_u64   most = (i < 0) ? ~u : u;
+    const cf_u64   bit  = (i < 0) ? 1u : 0u; /* a sign takes one of the bits */
+    const unsigned head = (i < 0) ? 0xD0u : 0xCCu;
+    unsigned       size = 0u;
 
+    /* Small ones come in rows, and a row of them is foreseen. */
     if ((i >= -32) && (i <= 127)) {
         cfi_sink_putc(out, (char)(unsigned char)(u & 0xFFu));
         return;
@@ -77,14 +77,11 @@ static void mp_put_int(cf_sink* out, cf_i64 i) {
 
 #if CF_WITH_REAL
 
-typedef char mp_float_is_32[(sizeof(float) == 4) ? 1 : -1];
-
 /* A real as float 32 when that holds it exactly, else float 64; NaN and
    the infinities as float 32. */
 static void mp_put_real(cf_sink* out, double d) {
-    cf_u64 bits = cf_f64_bits(d);
-    cf_u32 single;
-    float  f;
+    cf_u64 bits   = cf_f64_bits(d);
+    cf_u32 single = 0u;
 
     if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
         if ((bits & (((cf_u64)1 << 52) - 1u)) != 0) {
@@ -95,17 +92,11 @@ static void mp_put_real(cf_sink* out, double d) {
         cfi_sink_head(out, 0xCAu, single, 4);
         return;
     }
-    /* A double past FLT_MAX is not converted: that is undefined. The
-       single is judged by its stored bits. */
-    if (d <= (double)FLT_MAX && d >= -(double)FLT_MAX) {
-        f = (float)d;
-        memcpy(&single, &f, sizeof single);
-        if (cf_f64_from_f32_bits(single) == d) {
-            cfi_sink_head(out, 0xCAu, single, 4);
-            return;
-        }
+    if (cfi_real_single(bits, &single)) {
+        cfi_sink_head(out, 0xCAu, single, 4);
+    } else {
+        cfi_sink_head(out, 0xCBu, bits, 8);
     }
-    cfi_sink_head(out, 0xCBu, bits, 8);
 }
 
 #endif /* CF_WITH_REAL */

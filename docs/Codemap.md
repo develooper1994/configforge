@@ -3495,21 +3495,20 @@
 - cfi_cbor_lazy_value 1299-1325
 - cfi_cbor_decode_writeback 1330-1333
 `lib/serialize/src/cbor_emit.c`
-- cbor_put_head 35-48
-- cbor_put_text 51-60
-- cbor_put_int 62-68
-- typedef cbor_float_is_32 73
-- cbor_half 78-105
-- cbor_put_real 109-139
-- cbor_put_byte 143-145
-- cbor_enc_open 150-160
-- cbor_enc_table 162-164
-- cbor_enc_array 166-168
-- cbor_enc_scalar 170-206
-- cbor_enc_end 208-217
-- cfi_cbor_encoder 219-237
-- cfi_cbor_enc_room 239-242
-- cfi_cbor_enc_deepen 244-247
+- cbor_put_head 34-47
+- cbor_put_text 50-59
+- cbor_put_int 61-67
+- cbor_half 74-101
+- cbor_put_real 105-126
+- cbor_put_byte 130-132
+- cbor_enc_open 137-147
+- cbor_enc_table 149-151
+- cbor_enc_array 153-155
+- cbor_enc_scalar 157-193
+- cbor_enc_end 195-204
+- cfi_cbor_encoder 206-224
+- cfi_cbor_enc_room 226-229
+- cfi_cbor_enc_deepen 231-234
 `lib/serialize/src/cbor_internal.h`
 - struct cbor_enc 15-20
 - typedef cbor_enc_fits 23
@@ -4107,28 +4106,28 @@
 - ion_decode 946-951
 - ion_decode_stream 955-965
 `lib/serialize/src/ion_emit.c`
-- ion_space 48-54
-- ion_varuint_at 57-68
-- ion_put_varuint 70-75
-- ion_head_in 78-90
-- ion_put_head 92-97
-- ion_big 101-112
-- ion_keep 117-129
-- ion_is_seen 132-137
-- ion_symbol_of 141-182
-- ion_member 185-194
-- ion_integer 198-209
-- ion_real 213-233
-- ion_enc_open 236-257
-- ion_enc_table 259-261
-- ion_enc_array 263-265
-- ion_enc_scalar 267-304
-- ion_turn 308-320
-- ion_finish 324-368
-- ion_enc_end 371-400
-- cfi_ion_encoder 402-421
-- cfi_ion_enc_room 423-425
-- cfi_ion_enc_deepen 427-433
+- ion_space 47-53
+- ion_varuint_at 56-67
+- ion_put_varuint 69-74
+- ion_head_in 77-89
+- ion_put_head 91-96
+- ion_big 100-111
+- ion_keep 116-128
+- ion_is_seen 131-136
+- ion_symbol_of 140-181
+- ion_member 184-193
+- ion_integer 197-208
+- ion_real 212-225
+- ion_enc_open 228-249
+- ion_enc_table 251-253
+- ion_enc_array 255-257
+- ion_enc_scalar 259-296
+- ion_turn 300-312
+- ion_finish 316-360
+- ion_enc_end 363-392
+- cfi_ion_encoder 394-413
+- cfi_ion_enc_room 415-417
+- cfi_ion_enc_deepen 419-425
 `lib/serialize/src/ion_internal.h`
 - struct ion_enc 17-31
 - typedef ion_enc_fits 34
@@ -4407,20 +4406,19 @@
 - mp_decode 587-589
 - cfi_msgpack_decode_writeback 592-595
 `lib/serialize/src/msgpack_emit.c`
-- mp_put_str_head 27-40
-- mp_put_text 43-55
-- mp_put_int 58-76
-- typedef mp_float_is_32 80
-- mp_put_real 84-109
-- mp_enc_member 114-122
-- mp_enc_open 126-147
-- mp_enc_table 149-151
-- mp_enc_array 153-155
-- mp_enc_scalar 157-195
-- mp_enc_end 199-220
-- cfi_msgpack_encoder 222-241
-- cfi_msgpack_enc_room 243-245
-- cfi_msgpack_enc_deepen 247-253
+- mp_put_str_head 26-39
+- mp_put_text 42-54
+- mp_put_int 57-76
+- mp_put_real 82-100
+- mp_enc_member 105-113
+- mp_enc_open 117-138
+- mp_enc_table 140-142
+- mp_enc_array 144-146
+- mp_enc_scalar 148-186
+- mp_enc_end 190-211
+- cfi_msgpack_encoder 213-232
+- cfi_msgpack_enc_room 234-236
+- cfi_msgpack_enc_deepen 238-244
 `lib/serialize/src/msgpack_internal.h`
 - struct mp_open 18-21
 - struct mp_enc 23-30
@@ -4684,7 +4682,8 @@
 - cfi_sink_putc 72-77
 - cfi_sink_low 81-99
 - cfi_sink_head 103-127
-- cfi_name_bare 138-168
+- cfi_real_single 131-159
+- cfi_name_bare 170-200
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-52
@@ -5200,17 +5199,17 @@
 - ub_decode 489-491
 - cfi_ubjson_decode_writeback 494-497
 `lib/serialize/src/ubjson_emit.c`
-- ub_put_int 28-42
-- ub_put_real 45-59
-- ub_put_text 63-72
-- ub_enc_open 74-86
-- ub_enc_table 88-90
-- ub_enc_array 92-94
-- ub_enc_scalar 96-137
-- ub_enc_end 139-148
-- cfi_ubjson_encoder 150-169
-- cfi_ubjson_enc_room 171-173
-- cfi_ubjson_enc_deepen 175-181
+- ub_put_int 27-41
+- ub_put_real 44-53
+- ub_put_text 57-66
+- ub_enc_open 68-80
+- ub_enc_table 82-84
+- ub_enc_array 86-88
+- ub_enc_scalar 90-131
+- ub_enc_end 133-142
+- cfi_ubjson_encoder 144-163
+- cfi_ubjson_enc_room 165-167
+- cfi_ubjson_enc_deepen 169-175
 `lib/serialize/src/ubjson_internal.h`
 - struct ub_enc 15-22
 - typedef ub_enc_fits 25

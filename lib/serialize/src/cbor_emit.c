@@ -13,7 +13,6 @@
 #include "cbor_internal.h"
 #include "sink_internal.h"
 
-#include <float.h>
 #include <string.h>
 #include <stddef.h>
 
@@ -69,9 +68,6 @@ static void cbor_put_int(cf_sink* out, cf_i64 i) {
 
 #if CF_WITH_REAL
 
-/* A float's bits are taken by memcpy into a cf_u32. */
-typedef char cbor_float_is_32[(sizeof(float) == 4) ? 1 : -1];
-
 /* The half-precision bits that hold the single whose bits are `s`
    exactly, if any: zero; a normal half; or a subnormal one, when the
    bits shifted out are zero. */
@@ -107,9 +103,9 @@ static cf_bool cbor_half(cf_u32 s, cf_u32* half) {
 /* A real as the shortest of half, single and double precision that holds
    it exactly; NaN and the infinities as halves. */
 static void cbor_put_real(cf_sink* out, double d) {
-    cf_u64 bits = cf_f64_bits(d);
-    cf_u32 single, half;
-    float  f;
+    cf_u64 bits   = cf_f64_bits(d);
+    cf_u32 single = 0u;
+    cf_u32 half;
 
     if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
         if ((bits & (((cf_u64)1 << 52) - 1u)) != 0) {
@@ -120,22 +116,13 @@ static void cbor_put_real(cf_sink* out, double d) {
         cfi_sink_head(out, 0xF9u, half, 2);
         return;
     }
-    /* A double past FLT_MAX is not converted: that is undefined. The
-       single is judged by its stored bits, so that no excess precision
-       of a register can make it look exact. */
-    if (d <= (double)FLT_MAX && d >= -(double)FLT_MAX) {
-        f = (float)d;
-        memcpy(&single, &f, sizeof single);
-        if (cf_f64_from_f32_bits(single) == d) {
-            if (cbor_half(single, &half)) {
-                cfi_sink_head(out, 0xF9u, half, 2);
-            } else {
-                cfi_sink_head(out, 0xFAu, single, 4);
-            }
-            return;
-        }
+    if (!cfi_real_single(bits, &single)) {
+        cfi_sink_head(out, 0xFBu, bits, 8);
+    } else if (cbor_half(single, &half)) {
+        cfi_sink_head(out, 0xF9u, half, 2);
+    } else {
+        cfi_sink_head(out, 0xFAu, single, 4);
     }
-    cfi_sink_head(out, 0xFBu, bits, 8);
 }
 
 #endif /* CF_WITH_REAL */

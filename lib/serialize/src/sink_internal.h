@@ -126,6 +126,38 @@ CF_INLINE void cfi_sink_head(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
     cf_sink_write(s, b, n + 1u);
 }
 
+/* The bits of the single that holds the finite real of `bits` exactly, if there is one.
+   Told by the bits alone: most reals have some in the low 29, which no single has. */
+CF_INLINE cf_bool cfi_real_single(cf_u64 bits, cf_u32* single) {
+    const cf_u32  sign  = (cf_u32)((bits >> 63) << 31);
+    const cf_u64  below = bits & (((cf_u64)1 << 52) - 1u);
+    const cf_u32  e     = (cf_u32)((bits >> 52) & 0x7FFu);
+    const cf_bool fine  = ((bits & 0x1FFFFFFFu) != 0u) ? CF_TRUE : CF_FALSE;
+    cf_bool       held  = CF_FALSE;
+
+    if (fine != CF_FALSE) {
+        /* more digits than a single has */
+    } else if ((e >= 897u) && (e <= 1150u)) {
+        *single = sign | ((e - 896u) << 23) | (cf_u32)(below >> 29);
+        held    = CF_TRUE;
+    } else if ((e == 0u) && (below == 0u)) {
+        *single = sign;
+        held    = CF_TRUE;
+    } else if ((e >= 874u) && (e <= 896u)) {
+        /* A subnormal single: its bits are counted in 2^-149. */
+        const cf_u64   full = ((cf_u64)1 << 52) | below;
+        const unsigned down = 29u + (897u - (unsigned)e);
+
+        if ((full & (((cf_u64)1 << down) - 1u)) == 0u) {
+            *single = sign | (cf_u32)(full >> down);
+            held    = CF_TRUE;
+        }
+    } else {
+        /* past what a single reaches */
+    }
+    return held;
+}
+
 /* The byte b in each of eight, and the top bit of each byte of w, all below 0x80, that
    is 0x80 less `below` or more. */
 #define NAME_ALL(b)                                                                    \
