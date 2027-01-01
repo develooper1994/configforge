@@ -158,6 +158,9 @@
 #ifndef CF_WITH_ENV
 #define CF_WITH_ENV 1
 #endif
+#ifndef CF_WITH_CLI
+#define CF_WITH_CLI 1
+#endif
 #ifndef CF_WITH_SECRETS
 #define CF_WITH_SECRETS 1
 #endif

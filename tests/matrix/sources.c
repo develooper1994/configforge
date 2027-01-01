@@ -13,10 +13,12 @@
 #define SECRETS 2
 #define REGISTRY 3
 #define SEARCH 4
+#define CLI 5
 
 static char* const g_env[]  = {(char*)"APP_PORT=9000", NULL};
 static char        g_prog[] = "app";
-static char* const g_argv[] = {g_prog, NULL};
+static char        g_port[] = "--port=9000";
+static char* const g_argv[] = {g_prog, g_port, NULL};
 
 static int g_bad = 0;
 
@@ -82,9 +84,18 @@ int main(void) {
         expect(!cf_has_feature("search"), "the feature is not there");
     }
 #endif
+#if WITHOUT == CLI
+    b = cf_build(NULL);
+    (void)cf_builder_cli(b, "cli", CF_RANK_CLI, 2, g_argv);
+    refused(b, "CF_WITH_CLI");
+    b = cf_app_builder("app", 2, g_argv);
+    expect(!cf_builder_response_files(b), "nor is a response file read");
+    refused(b, "CF_WITH_CLI");
+    expect(!cf_has_feature("cli"), "the feature is not there");
+#endif
 
     /* What a program begins with leaves out what is not built, and loads. */
-    b = cf_app_builder("app", 1, g_argv);
+    b = cf_app_builder("app", (WITHOUT == CLI) ? 2 : 1, g_argv);
     (void)cf_builder_int(b, "port", 8080, 1, 65535, 0);
     c = cf_builder_create(b, &err);
     expect(c != NULL, err.message);

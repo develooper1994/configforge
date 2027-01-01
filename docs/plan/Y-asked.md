@@ -15,7 +15,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **version**: 2.18.0
 * **status**: open
 * **decided**:
-  * New options, all ON: `CF_WITH_ENV` (`sources/env.c`), `CF_WITH_CLI` (`sources/cli.c`, `core/command.c`), `CF_WITH_SECRETS` (`bridge/secrets.c`), `CF_WITH_REGISTRY` (`bridge/registry.c`), `CF_WITH_SEARCH` (`sources/appfiles.c`, `sources/search.c`). `DIR`, `DOTENV`, `SQLITE`, `PREFERENCES` and `IMAGE` have theirs. Memory and the defaults are always there: a configuration is made of them.
+  * New options, all ON: `CF_WITH_ENV` (`sources/env.c`), `CF_WITH_CLI` (`sources/cli.c`; `core/command.c` stays, its commands are the contract's), `CF_WITH_SECRETS` (`bridge/secrets.c`), `CF_WITH_REGISTRY` (`bridge/registry.c`), `CF_WITH_SEARCH` (`sources/appfiles.c`, `sources/search.c`). `DIR`, `DOTENV`, `SQLITE`, `PREFERENCES` and `IMAGE` have theirs. Memory and the defaults are always there: a configuration is made of them.
   * Off is as everywhere else: the functions stay, so a program links, and each fails with the name of its option.
   * `CF_SOURCES` follows D-342 in every rule: a list of names, `all` and `none`, what is not named is off, and an unknown name or a contradiction is a configure error.
   * `bridge/file.c`, the largest, is looked at last: what else stands on it is measured before it gets an option, and it stays as it is if `DIR`, include and live cannot do without it.

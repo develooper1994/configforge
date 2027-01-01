@@ -97,6 +97,8 @@ static void test_listed(void) {
           "the store");
     check(cf_has_feature("env") == (CF_WITH_ENV ? CF_TRUE : CF_FALSE),
           "the environment agrees with its macro");
+    check(cf_has_feature("cli") == (CF_WITH_CLI ? CF_TRUE : CF_FALSE),
+          "the command line, as the build says");
     check(cf_has_feature("secrets") == (CF_WITH_SECRETS ? CF_TRUE : CF_FALSE),
           "the secrets source, as the build says");
     check(cf_has_feature("registry") == (CF_WITH_REGISTRY ? CF_TRUE : CF_FALSE),

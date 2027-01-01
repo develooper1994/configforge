@@ -11,6 +11,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `CF_WITH_ENV=OFF` leaves the environment out of a build: `cf_app_builder` begins without it, and `cf_builder_env` is refused by the option's name (D-343)
 - `CF_WITH_SECRETS=OFF` and `CF_WITH_REGISTRY=OFF` leave out the secrets directory with systemd's credentials, and the Windows Registry (D-343)
 - `CF_WITH_SEARCH=OFF` leaves out `cf_builder_app_files` and `cf_builder_search_up`: a program names its files itself (D-343)
+- `CF_WITH_CLI=OFF` leaves out the command line and response files: `cf_app_builder` begins without them (D-343)
 - `CF_TOOLS` chooses the command-line programs of a build: `-DCF_TOOLS=codec,query`, `all` or `none`. The library needs none of them (D-344)
 
 ### Changed

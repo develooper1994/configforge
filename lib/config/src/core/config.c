@@ -545,6 +545,7 @@ static cf_builder* app_builder_inputs(const char* name, int argc, char* const* a
     }
     derive_prefix(name, b->prefix, sizeof b->prefix);
 
+#if CF_WITH_CLI
     /* UTF-8 first: a response file's name (cf_builder_response_files)
        may itself contain a character the code page dropped. Identity on
        platforms that need nothing, so the conventional path pays
@@ -560,6 +561,11 @@ static cf_builder* app_builder_inputs(const char* name, int argc, char* const* a
         b->cli_argv = argv;
         b->cli_src  = &b->sources[b->nsources - 1u];
     }
+#else
+    (void)argv; /* a build without the command line begins without it */
+    (void)n;
+    (void)platform_args;
+#endif
 #if CF_WITH_ENV
     (void)cf_builder_env(b, "env", CF_RANK_ENV, b->prefix, environment);
 #else
@@ -596,6 +602,14 @@ cf_bool cf_builder_response_files(cf_builder* b) {
     int      n        = 0;
     char**   expanded = NULL;
 
+#if !CF_WITH_CLI
+    if ((b != NULL) && !b->failed) {
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, NULL,
+                           "cf_builder_response_files: this build was compiled "
+                           "without CF_WITH_CLI");
+        builder_fail(b, &e);
+    }
+#endif
     if ((b == NULL) || (b->cli_src == NULL)) {
         return CF_FALSE;
     }

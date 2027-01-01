@@ -3780,7 +3780,7 @@ server.port = 9000  (int)
 
 For such a target:
 
-* turn off what it does not use - `CF_WITH_ENV`, `CF_WITH_SECRETS`,
+* turn off what it does not use - `CF_WITH_ENV`, `CF_WITH_CLI`, `CF_WITH_SECRETS`,
   `CF_WITH_REGISTRY`, `CF_WITH_SEARCH`, `CF_WITH_DIR`, `CF_WITH_DOTENV`,
   `CF_WITH_EMIT`, `CF_WITH_REPORT`, even `CF_WITH_REAL` - and each part
   you leave out refuses by name if something still asks for it. Six

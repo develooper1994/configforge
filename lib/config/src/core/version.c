@@ -158,6 +158,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_ENV
                                           "env",
 #endif
+#if CF_WITH_CLI
+                                          "cli",
+#endif
 #if CF_WITH_SECRETS
                                           "secrets",
 #endif

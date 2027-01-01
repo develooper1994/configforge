@@ -37,7 +37,7 @@ add_test(
     "${CMAKE_CURRENT_SOURCE_DIR}/families.cmake")
 
 # And each source by itself (D-343).
-foreach(source ENV SECRETS REGISTRY SEARCH)
+foreach(source ENV CLI SECRETS REGISTRY SEARCH)
   string(TOLOWER ${source} name)
   add_test(NAME matrix.without_${name}
            COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"

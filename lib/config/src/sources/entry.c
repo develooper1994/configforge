@@ -461,6 +461,8 @@ cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
 
 #endif /* CF_WITH_ENV */
 
+#if CF_WITH_CLI
+
 /* Classification is asked for, never guessed. Tier 0 passes no spec and
    gets the two forms that need no knowledge. */
 static cf_cli_kind cli_classify(const cf_cli_spec* spec, const char* key, size_t klen) {
@@ -844,6 +846,32 @@ cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_arg
     *out_argv = b.v;
     return CF_TRUE;
 }
+
+#else /* !CF_WITH_CLI */
+
+static const char g_cli_left_out[] = "this build was compiled without CF_WITH_CLI";
+
+cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map,
+                   const cf_cli_spec* spec, const cf_entry_sink* out, cf_error* err) {
+    (void)argc;
+    (void)argv;
+    (void)map;
+    (void)spec;
+    (void)out;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, "cli", g_cli_left_out);
+}
+
+cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_argc,
+                      char*** out_argv, cf_error* err) {
+    (void)argc;
+    (void)argv;
+    (void)arena;
+    (void)out_argc;
+    (void)out_argv;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, "cli", g_cli_left_out);
+}
+
+#endif /* CF_WITH_CLI */
 
 /* ------------------------------------------------------------------ *
  * A .env file

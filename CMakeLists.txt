@@ -202,6 +202,10 @@ if(CF_BUILD_TOOLS)
 endif()
 
 if(CF_BUILD_TESTING)
+  if(NOT CF_WITH_ENV OR NOT CF_WITH_CLI)
+    message(STATUS "tests: many unit tests read the environment or the command "
+                   "line and fail without CF_WITH_ENV or CF_WITH_CLI (D-343)")
+  endif()
   enable_testing()
   add_subdirectory(tests)
   add_subdirectory(playground)
