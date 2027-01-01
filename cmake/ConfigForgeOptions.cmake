@@ -7,6 +7,57 @@
 # option it needs. See Design.md, Build-Time Feature Selection.
 
 include("${CMAKE_CURRENT_LIST_DIR}/ConfigForgeProfile.cmake")
+# The formats, once: each one's option, its family, and what it reads with.
+# PLIST is both of Apple's forms, and goes with the binary family.
+set(CF_FORMAT_TABLE
+    INI:text:
+    JSON:text:
+    TOML:text:
+    CSV:text:
+    JSONL:text:JSON # its lines are JSON
+    PROPERTIES:text:
+    YAML:text:
+    XML:text:
+    HTML:text:JSON # a page's scripts are JSON
+    HCL:text:
+    HOCON:text:
+    KDL:text:
+    CBOR:binary:
+    MSGPACK:binary:
+    BSON:binary:
+    UBJSON:binary:
+    SMILE:binary:
+    ION:binary:
+    BENCODE:binary:
+    AVRO:binary:JSON # a file's schema is JSON
+    PROTOBUF:binary:
+    THRIFT:binary:JSON # the compiler's JSON is the schema
+    FLATBUFFERS:binary:
+    CAPNP:binary:
+    PLIST:binary:
+    TLV:binary:)
+
+# CF_FORMATS (D-342): the whole choice in one list. Empty, each format's own
+# option decides. Given, a format that it does not name is off.
+set(CF_FORMATS
+    ""
+    CACHE STRING
+          "The formats to build, as names and the families text, binary, all or none; empty: each CF_WITH_ option decides"
+)
+# What was given by hand in this run, read before the profile and option() give
+# each a text of their own.
+set(_cf_formats_by_hand "")
+foreach(entry TEXT_FORMATS:: BINARY_FORMATS:: ${CF_FORMAT_TABLE})
+  string(REGEX REPLACE ":.*" "" name "${entry}")
+  get_property(
+    _cf_help
+    CACHE CF_WITH_${name}
+    PROPERTY HELPSTRING)
+  if(_cf_help MATCHES "command line")
+    list(APPEND _cf_formats_by_hand ${name})
+  endif()
+endforeach()
+
 cf_profile_load()
 
 # The two families (D-150): OFF leaves out every format of the family,
@@ -69,28 +120,81 @@ option(CF_WITH_PATTERN
 option(CF_WITH_XML "the XML reader" ON)
 option(CF_WITH_HTML "the reader of the settings inside an HTML page" ON)
 option(CF_WITH_YAML "the YAML codec" ON)
-if(NOT CF_WITH_TEXT_FORMATS)
-  foreach(format INI TOML YAML XML HTML PROPERTIES CSV JSONL HCL HOCON KDL)
-    set(CF_WITH_${format} OFF)
+if(NOT CF_FORMATS STREQUAL "")
+  string(REPLACE "," ";" _cf_asked "${CF_FORMATS}")
+  string(TOUPPER "${_cf_asked}" _cf_asked)
+  set(_cf_names "")
+  set(_cf_wanted "")
+  foreach(entry ${CF_FORMAT_TABLE})
+    string(REPLACE ":" ";" entry "${entry};")
+    list(GET entry 0 name)
+    list(GET entry 1 family)
+    string(TOUPPER "${family}" family)
+    list(APPEND _cf_names ${name})
+    if(name IN_LIST _cf_asked
+       OR family IN_LIST _cf_asked
+       OR "ALL" IN_LIST _cf_asked)
+      list(APPEND _cf_wanted ${name})
+      list(GET entry 2 needs)
+      if(needs)
+        list(APPEND _cf_wanted ${needs})
+      endif()
+    endif()
+  endforeach()
+  foreach(name ${_cf_asked})
+    if(NOT name IN_LIST _cf_names AND NOT name MATCHES "^(TEXT|BINARY|ALL|NONE)$")
+      string(REPLACE ";" " " _cf_names "${_cf_names}")
+      string(TOLOWER "${name}" name)
+      string(TOLOWER "${_cf_names}" _cf_names)
+      message(FATAL_ERROR "CF_FORMATS: '${name}' is no format. They are: ${_cf_names}; "
+                          "and text, binary, all, none")
+    endif()
+  endforeach()
+  list(LENGTH _cf_asked _cf_count)
+  if("NONE" IN_LIST _cf_asked AND _cf_count GREATER 1)
+    message(FATAL_ERROR "CF_FORMATS: 'none' stands alone, not in \"${CF_FORMATS}\"")
+  endif()
+  foreach(name TEXT_FORMATS BINARY_FORMATS)
+    if(name IN_LIST _cf_formats_by_hand)
+      message(FATAL_ERROR "CF_WITH_${name} and CF_FORMATS are two ways to say one thing: "
+                          "give one of them")
+    endif()
+    set(CF_WITH_${name} ON)
+  endforeach()
+  foreach(name ${_cf_names})
+    set(_cf_on OFF)
+    if(name IN_LIST _cf_wanted)
+      set(_cf_on ON)
+    endif()
+    if(name IN_LIST _cf_formats_by_hand
+       AND ((CF_WITH_${name} AND NOT _cf_on) OR (_cf_on AND NOT CF_WITH_${name})))
+      message(FATAL_ERROR "CF_WITH_${name}=${CF_WITH_${name}} contradicts "
+                          "CF_FORMATS=\"${CF_FORMATS}\"")
+    endif()
+    set(CF_WITH_${name} ${_cf_on})
   endforeach()
 endif()
-if(NOT CF_WITH_BINARY_FORMATS)
-  foreach(format CBOR MSGPACK BSON UBJSON SMILE ION BENCODE PLIST AVRO PROTOBUF THRIFT FLATBUFFERS CAPNP TLV)
-    set(CF_WITH_${format} OFF)
-  endforeach()
+set(_cf_in "")
+foreach(entry ${CF_FORMAT_TABLE})
+  string(REPLACE ":" ";" entry "${entry};")
+  list(GET entry 0 name)
+  list(GET entry 1 family)
+  list(GET entry 2 needs)
+  # JSON is in neither of the two switches: D-150.
+  if((family STREQUAL "text" AND NOT CF_WITH_TEXT_FORMATS AND NOT name STREQUAL "JSON")
+     OR (family STREQUAL "binary" AND NOT CF_WITH_BINARY_FORMATS)
+     OR (needs AND NOT CF_WITH_${needs}))
+    set(CF_WITH_${name} OFF)
+  endif()
+  if(CF_WITH_${name})
+    string(TOLOWER "${name}" name)
+    string(APPEND _cf_in " ${name}")
+  endif()
+endforeach()
+if(_cf_in STREQUAL "")
+  set(_cf_in " none")
 endif()
-if(CF_WITH_HTML AND NOT CF_WITH_JSON)
-  set(CF_WITH_HTML OFF) # a page's scripts are JSON
-endif()
-if(CF_WITH_JSONL AND NOT CF_WITH_JSON)
-  set(CF_WITH_JSONL OFF) # and so are its lines
-endif()
-if(CF_WITH_THRIFT AND NOT CF_WITH_JSON)
-  set(CF_WITH_THRIFT OFF) # and so is Thrift's
-endif()
-if(CF_WITH_AVRO AND NOT CF_WITH_JSON)
-  set(CF_WITH_AVRO OFF) # an Avro file's schema is JSON
-endif()
+message(STATUS "formats:${_cf_in}")
 option(CF_WITH_SQLITE "SQLite store source (requires sqlite3)" OFF)
 option(CF_WITH_PREFERENCES "macOS user defaults source (links CoreFoundation)"
        OFF)

@@ -361,6 +361,7 @@ gets reopened every six months.
 | [D-339](decisions/D-339.md) | A format with a schema is written from a whole document, by `encode_tree` | adds to D-92, D-262 | Built |
 | [D-340](decisions/D-340.md) | Avro is written with a schema made of the document | adds to D-148, D-339 | Built |
 | [D-341](decisions/D-341.md) | More formats are told by their content | changes D-141 and D-142 on detection; adds to D-73 | Built |
+| [D-342](decisions/D-342.md) | The formats of a build in one list, `CF_FORMATS` | adds to D-150 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

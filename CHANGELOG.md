@@ -3,6 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.18.0 — unreleased
+
+### Added
+
+- `CF_FORMATS` chooses the formats of a build in one list of names and families: `-DCF_FORMATS=text,cbor`. What it does not name is off, an unknown name or a contradiction is a configure error, and the formats that are in are printed (D-342)
+
 ## 2.17.0 — 2027-01-01
 
 ### Added

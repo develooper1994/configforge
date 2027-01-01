@@ -1414,11 +1414,14 @@ a log.
 | KDL | `CF_WITH_KDL` | version 2, read and written: a node is a key, and its argument, its arguments as an array, or its properties and children as a table are the value; what is none of these is refused by name (D-146) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
-Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
+`CF_FORMATS` chooses them in one list, `-DCF_FORMATS=text,cbor` or
+`-DCF_FORMATS=json,yaml`: names and the families `text`, `binary`, `all` and
+`none`, and what is not named is off (D-342). Without it, two more options take
+a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, HTML, CSV, JSON Lines, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
 MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol
 Buffers, Thrift, FlatBuffers, Cap'n Proto, TLV). JSON belongs to neither. An embedded build that reads only
-CBOR sets the first and `CF_WITH_JSON=OFF`.
+CBOR says `-DCF_FORMATS=cbor`.
 
 The format is the one you name, else the extension's, else - for a name
 that gives none - the one the content reads as, decided by reading it and
