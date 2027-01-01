@@ -265,12 +265,12 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     }
     switch (v->type) {
     case CF_TYPE_TEXT:
-        if (textual == CFI_TEXTUAL_NUMBER) {
+        if (textual == CF_TEXTUAL_NUMBER) {
             if (!toml_radix(e->out, v->u.t.p, v->u.t.n) &&
                 !cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
                 return CF_FALSE;
             }
-        } else if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual) {
+        } else if ((e->head.flags & CF_ENCODE_BARE_TEXT) != 0 && textual) {
             size_t k;
 
             /* Only raw date/time and non-finite numeric tokens come

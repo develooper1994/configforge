@@ -334,7 +334,7 @@ cf_bool cfi_yaml_put_value(cf_sink* out, const cf_value* v) {
 static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                                cf_bool textual, const cf_loc* at) {
     yaml_enc*     e         = (yaml_enc*)ctx;
-    const cf_bool writeback = (e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0;
+    const cf_bool writeback = (e->head.flags & CF_ENCODE_BARE_TEXT) != 0;
 
     (void)at;
     if (!yaml_lead(e, name, n)) {
@@ -349,7 +349,7 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
                               : (v->type == CF_TYPE_REAL) ? "!!float "
                                                           : "");
     }
-    if ((v->type == CF_TYPE_TEXT) && (textual == CFI_TEXTUAL_NUMBER)) {
+    if ((v->type == CF_TYPE_TEXT) && (textual == CF_TEXTUAL_NUMBER)) {
         if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
             return CF_FALSE;
         }

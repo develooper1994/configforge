@@ -271,10 +271,10 @@ static CF_NOINLINE cf_bool js_enc_member(js_enc* e, const char* name, size_t n,
         cfi_json_put_value(e->out, v);
         return CF_TRUE;
     }
-    if (textual == CFI_TEXTUAL_NUMBER) {
+    if (textual == CF_TEXTUAL_NUMBER) {
         return cfi_sink_literal(e->out, v->u.t.p, v->u.t.n);
     }
-    if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual &&
+    if ((e->head.flags & CF_ENCODE_BARE_TEXT) != 0 && textual &&
         js5_native_number(v->u.t.p, v->u.t.n)) {
         cf_sink_write(e->out, v->u.t.p, v->u.t.n);
     } else {

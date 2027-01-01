@@ -99,7 +99,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_dom.h`](#cf_domh) - 15
 - [`cf_edit.h`](#cf_edith) - 12
 - [`cf_emit.h`](#cf_emith) - 4
-- [`cf_encoding.h`](#cf_encodingh) - 4
+- [`cf_encoding.h`](#cf_encodingh) - 5
 - [`cf_entry.h`](#cf_entryh) - 14
 - [`cf_error.h`](#cf_errorh) - 13
 - [`cf_explain.h`](#cf_explainh) - 4
@@ -2892,7 +2892,7 @@ Guarantee: nothrow. As cf_source_env_defs.
 CF_API void cf_source_file_defs(struct cf_source* s, const cf_defset* ds);
 ```
 
-Implementation: [`cf_source_file_defs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1675).
+Implementation: [`cf_source_file_defs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1674).
 
 Give a file, or a directory of them, the list separators, for a format
 that carries no types (cf_flatten_lists): a declared list splits an
@@ -3558,15 +3558,15 @@ deeper tree is refused with CF_REASON_DEPTH. (2.15, D-330)
 Guarantee: basic. As cf_dom_write.
 
 ```c
-CF_NODISCARD CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
+CF_NODISCARD CF_API cf_bool cf_dom_textual(const cf_dom_node* n);
 ```
 
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+Implementation: [`cf_dom_textual` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L461).
 
-Implementation: [`cfi_dom_textual` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L461).
-
-The reader's flag of a value, as it gave it: the document has no types, or
-this one is spelt as text. CF_FALSE for a table, an array and NULL.
+Whether a text may stand for something else, as its reader says: the format has no
+types, or the document has this one without quotes, as YAML's `8080` and TOML's
+dates are. CF_FALSE for a quoted text, a table, an array and NULL. (2.18)
+Guarantee: strong. Reads the node and changes nothing.
 
 ```c
 CF_API void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap);
@@ -3828,7 +3828,7 @@ the configuration library does.
 CF_NODISCARD CF_API cf_bool cf_encoding_by_name(const char* name, unsigned* flags);
 ```
 
-Implementation: [`cf_encoding_by_name` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L114).
+Implementation: [`cf_encoding_by_name` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L137).
 
 CF_TRUE and *flags the encoding's value for one of: "utf-8",
 "iso-8859-1" or "latin1", "windows-1252" or "cp1252",
@@ -3840,7 +3840,7 @@ Guarantee: strong. `flags` is written only when the name is known.
 CF_API const char* cf_encoding_name(unsigned flags);
 ```
 
-Implementation: [`cf_encoding_name` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L129).
+Implementation: [`cf_encoding_name` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L152).
 
 The canonical name ("windows-1254") of the encoding in `flags`,
 or NULL for a value above CF_ENCODING_LAST.
@@ -3850,7 +3850,7 @@ Guarantee: nothrow. NULL for a value above CF_ENCODING_LAST.
 CF_API size_t cf_encoding_recode(unsigned from, const char* in, size_t n, char* out, size_t cap, size_t* bad);
 ```
 
-Implementation: [`cf_encoding_recode` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L223).
+Implementation: [`cf_encoding_recode` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L246).
 
 Recodes n bytes of `from` (any value but CF_ENCODING_UTF8) into
 UTF-8 at out, which holds cap bytes. Returns the bytes written, or
@@ -3866,10 +3866,23 @@ Guarantee: strong. Only `out` and `*bad` are written; `out` is unspecified after
 failure, and nothing is written past `cap`.
 
 ```c
+CF_NODISCARD CF_API cf_bool cf_encoding_mark(const char* p, size_t n, unsigned* enc, size_t* skip);
+```
+
+Implementation: [`cf_encoding_mark` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L115).
+
+What the byte-order mark at the start of the n bytes at p says: *enc is
+CF_ENCODING_UTF16LE or CF_ENCODING_UTF16BE and *skip the mark's 2 bytes, or
+CF_ENCODING_UTF8 and 0 for anything else, UTF-8's own mark with it. CF_FALSE for
+the mark of UTF-32, which the library does not read. (2.18)
+Guarantee: strong. Only `enc` and `skip` are written, and on CF_FALSE they say
+CF_ENCODING_UTF8 and 0.
+
+```c
 CF_NODISCARD CF_API cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error* err);
 ```
 
-Implementation: [`cf_encoding_check` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L296).
+Implementation: [`cf_encoding_check` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L319).
 
 CF_TRUE when the n bytes at p are UTF-8. Otherwise CF_FALSE, and
 err set (CF_E_SOURCE) to
@@ -4720,7 +4733,7 @@ CF_NODISCARD CF_API cf_bool cf_source_read_blob(const struct cf_source* s, cf_ke
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_source_read_blob` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L136).
+Implementation: [`cf_source_read_blob` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L135).
 
 A document's bytes through a codec into the key space, at the source's
 rank, the source's definitions deciding lists for a format without
@@ -4733,7 +4746,7 @@ CF_API const cf_codec* cf_source_by_content(const cf_codec* const* own, size_t n
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_source_by_content` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L366).
+Implementation: [`cf_source_by_content` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L365).
 
 The codec the content of `blob` says (D-73; cf_codec_detect), `own`
 (n of them) a program's codecs looked at first; NULL with `err` set,
@@ -7758,20 +7771,20 @@ Implementation: [`cfi_codec_has_tree` (lib/serialize/src/codec.c)](https://githu
 Whether the codec has encode_tree: compiled with it, and set.
 
 ```c
-CF_NODISCARD CF_API cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n);
-CF_NODISCARD CF_API cf_bool cfi_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n, size_t depth);
+CF_NODISCARD CF_API cf_bool cf_encoder_room(const cf_codec* c, size_t depth, size_t* n);
+CF_NODISCARD CF_API cf_bool cf_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n, size_t depth);
 ```
 
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+Implementation: [`cf_encoder_room` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L993), [`cf_encoder_deepen` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L1014).
 
-Implementation: [`cfi_encoder_room` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L993), [`cfi_encoder_deepen` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L1012).
-
-An encoder's levels past the build's (D-331). cfi_encoder_room says in *n the
-bytes of room `c` needs to write a document of `depth` levels, CF_FALSE when it
-cannot: a codec of the program's own. cfi_encoder_deepen moves the state c's
-encoder has just made into that room, aligned for any object, which lasts as
-long as the state does. Writers that keep nothing by level (INI, CSV) keep
-their own limits.
+An encoder that `c->encoder` made writes CF_MAX_DEPTH levels. For more, up to
+CF_DEPTH_CEILING (D-331), a program that calls it itself gives it room:
+cf_encoder_room says in *n how many bytes a document of `depth` levels needs,
+and cf_encoder_deepen gives them to the state the encoder has just made, before
+the first event. `room` is aligned for any object and lasts as long as the
+state. cf_dom_write_within does this for a tree. CF_FALSE for a codec of the
+program's own, and for a writer that keeps its own limits (INI, CSV). (2.18)
+Guarantee: strong. The state stays as it was on CF_FALSE.
 
 ```c
 CF_API const cf_codec* cf_codec_by_name(const char* name);
@@ -8461,7 +8474,7 @@ CF_NODISCARD CF_API cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const 
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_file_read_stable` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L126).
+Implementation: [`cf_file_read_stable` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L125).
 
 cf_blob_file, but the file is stamped before and after the read and read
 again when the stamp moved (mtime, size or presence), up to `attempts`
@@ -8476,7 +8489,7 @@ written).
 CF_API size_t cf_source_file_state_size(void);
 ```
 
-Implementation: [`cf_source_file_state_size` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1750).
+Implementation: [`cf_source_file_state_size` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1749).
 
 Guarantee: nothrow. A constant.
 
@@ -8484,7 +8497,7 @@ Guarantee: nothrow. A constant.
 CF_NODISCARD CF_API cf_bool cf_source_file(cf_source* s, const char* name, int rank, const char* path, const char* format, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_file` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1581).
+Implementation: [`cf_source_file` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1580).
 
 Guarantee: strong. A NULL `s`, `path` or `state`, a `state` smaller than the state
 size, or an encoding the build does not know fails with `s` and `state` as they
@@ -8496,7 +8509,7 @@ CF_NODISCARD CF_API cf_bool cf_source_file_overrides(cf_source* s);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_source_file_overrides` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1015).
+Implementation: [`cf_source_file_overrides` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1014).
 
 The file source `s` (cf_source_file) made an overrides file (F-2a,
 D-128): read as before, and written by cf_write, which reads the file
@@ -8509,7 +8522,7 @@ CF_NODISCARD CF_API cf_bool cfi_overrides_write(const cf_source* s, const cf_key
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_overrides_write` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1528).
+Implementation: [`cfi_overrides_write` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1527).
 
 cf_write's write of an overrides file, with `between(user)` called after
 each attempt's document is complete and before the replace (the test's,
@@ -8523,7 +8536,7 @@ CF_NODISCARD CF_API cf_bool cfi_source_overrides_format(const cf_source* s, cons
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_source_overrides_format` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1032).
+Implementation: [`cfi_source_overrides_format` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1031).
 
 Whether `s` is an overrides file, and the format it was given (NULL: its
 name's) - not a derived configuration's stand-in for one.
@@ -8535,7 +8548,7 @@ CF_NODISCARD CF_API cfi_write_how* cfi_store_write_how(const cf_source* s);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_file_write_how` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1572), [`cfi_store_write_how` (lib/config/src/bridge/store.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/store.c#L373).
+Implementation: [`cfi_file_write_how` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1571), [`cfi_store_write_how` (lib/config/src/bridge/store.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/store.c#L373).
 
 The one of an overrides file, or of a store, or of a derived
 configuration's stand-in for either; NULL for any other source.
@@ -8546,7 +8559,7 @@ CF_API void cfi_source_file_attempts(const cf_source* s, unsigned attempts);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_source_file_attempts` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1024).
+Implementation: [`cfi_source_file_attempts` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1023).
 
 How many times in all the file source `s` is read while it changes.
 
@@ -8556,7 +8569,7 @@ CF_NODISCARD CF_API cf_bool cfi_source_is_overrides_write(const cf_source* s);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_source_is_overrides_write` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1540).
+Implementation: [`cfi_source_is_overrides_write` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1539).
 
 Whether `s`, or a stand-in for it, writes as an overrides file does.
 
@@ -8564,7 +8577,7 @@ Whether `s`, or a stand-in for it, writes as an overrides file does.
 CF_NODISCARD CF_API cf_bool cf_source_file_codec(cf_source* s, const char* name, int rank, const char* path, const struct cf_codec* codec, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_file_codec` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1606).
+Implementation: [`cf_source_file_codec` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1605).
 
 The same, with the codec handed over rather than looked up: a format
 this library does not have, written against cf_doc_sink - over
@@ -8581,7 +8594,7 @@ Guarantee: strong. As cf_source_file; a codec that cannot read fails the same wa
 CF_API const cf_error* cf_source_file_error(const cf_source* s);
 ```
 
-Implementation: [`cf_source_file_error` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1754).
+Implementation: [`cf_source_file_error` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1753).
 
 The reason a file source failed, or NULL when it did not. Sources
 return a plain boolean because most cannot fail in interesting ways;
@@ -8593,7 +8606,7 @@ one whose last load did not fail.
 CF_API void cf_source_file_codecs(cf_source* s, const struct cf_codec* const* codecs, size_t n);
 ```
 
-Implementation: [`cf_source_file_codecs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1653).
+Implementation: [`cf_source_file_codecs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1652).
 
 A program's own codecs for a file or a document, looked at before the
 built-in ones, for the extension and for the content (D-73). The list
@@ -8604,7 +8617,7 @@ Guarantee: nothrow. A NULL source, or one of another kind, is ignored.
 CF_NODISCARD CF_API cf_bool cf_source_document(cf_source* s, const char* name, int rank, const char* bytes, size_t n, const char* format, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1619).
+Implementation: [`cf_source_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1618).
 
 A document the program holds in memory, as a source: the same reading
 as a file's, from `bytes` (n of them) instead of a path. `name` is what
@@ -8618,7 +8631,7 @@ Guarantee: strong. As cf_source_file; a NULL `name`, or NULL `bytes` with `n` ab
 CF_NODISCARD CF_API cf_bool cf_source_env_document(cf_source* s, const char* name, int rank, const char* variable, const char* format, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_env_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1635).
+Implementation: [`cf_source_env_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1634).
 
 A whole document in one environment variable, as a source (D-73),
 opt-in per variable: its value is read as a document, `format` named,
@@ -8635,7 +8648,7 @@ holding '=', fails the same way.
 CF_API const char* cf_source_file_format(const cf_source* s, cf_detect_how* how);
 ```
 
-Implementation: [`cf_source_file_format` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1663).
+Implementation: [`cf_source_file_format` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1662).
 
 The format a file or document source read with at its last load, by
 the codec's name, and how it was chosen (CF_DETECT_NAMED, _EXTENSION or
@@ -8649,7 +8662,7 @@ CF_DETECT_NONE.
 CF_API const char* cf_source_file_encoding(const cf_source* s);
 ```
 
-Implementation: [`cf_source_file_encoding` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1760).
+Implementation: [`cf_source_file_encoding` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1759).
 
 The encoding the last load of a file, document or environment-document
 source read, by its canonical name: "utf-8", "utf-16le" or "utf-16be"
@@ -8662,7 +8675,7 @@ Guarantee: nothrow. NULL for a NULL source or one of another kind.
 CF_API const char* cf_source_file_compression(const cf_source* s);
 ```
 
-Implementation: [`cf_source_file_compression` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1732).
+Implementation: [`cf_source_file_compression` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1731).
 
 The method that unpacked what the last load of a file or document source
 read, by its name ("gzip"); NULL when the bytes were not compressed,
@@ -8675,7 +8688,7 @@ CF_API void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* cons
 CF_API void cf_source_image_unpackers(cf_source* s, const struct cf_unpacker* const* list, size_t n);
 ```
 
-Implementation: [`cf_source_file_unpackers` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1740), [`cf_source_dir_unpackers` (lib/config/src/bridge/dir.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dir.c#L388), [`cf_source_image_unpackers` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L1024).
+Implementation: [`cf_source_file_unpackers` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L1739), [`cf_source_dir_unpackers` (lib/config/src/bridge/dir.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dir.c#L388), [`cf_source_image_unpackers` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L1024).
 
 The program's own methods for a file, document, directory or image file
 source, looked at before the built-in ones (cf_builder_unpacker). The list
@@ -8922,6 +8935,29 @@ INTERNAL (D-51): exported for the tests, and outside the 1.x promise - a
 minor release may change it. Its functions are declared only under
 CF_INTERNAL_API (D-51, D-88). A program uses cf_text_is_utf8 from
 cf_serialize.h instead.
+
+```c
+CF_API size_t cf_text_seed(const void* where);
+```
+
+Implementation: [`cf_text_seed` (lib/text/src/hash.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hash.c#L24).
+
+A seed for cf_text_hash, so that who writes a document cannot choose names that
+all land in one bucket: made of two addresses, `where` and a local's, which
+differ from run to run where the system randomises them, and never 0. It is no
+random number. (2.18)
+Guarantee: nothrow. `where` is not read through.
+
+```c
+CF_API size_t cf_text_hash(size_t seed, const char* s, size_t n);
+```
+
+Implementation: [`cf_text_hash` (lib/text/src/hash.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hash.c#L66).
+
+The hash of n bytes from seed, for a table in memory: a bucket is its low
+bits. It differs with the size and the byte order of a word, so it is never
+written or compared between programs. (2.18)
+Guarantee: nothrow.
 
 ```c
 CF_API size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp);
@@ -9196,29 +9232,6 @@ Implementation: [`cf_text_is_ecma_space` (lib/text/src/space.c)](https://github.
 
 The ECMAScript 5.1 whitespace and line terminators beyond the basic
 ASCII spaces and CR/LF, including VT, FF, U+2028 and U+2029.
-
-```c
-CF_API size_t cf_text_seed(const void* where);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_seed` (lib/text/src/hash.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hash.c#L24).
-
-The seed the readers' name tables use: made of two addresses, `where`
-and a local's, and never 0.
-
-```c
-CF_API size_t cf_text_hash(size_t seed, const char* s, size_t n);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_hash` (lib/text/src/hash.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hash.c#L66).
-
-The hash of n bytes from seed, for a table in memory: a bucket is its low
-bits. It differs with the size and the byte order of a word, so it is never
-written or compared between programs.
 
 ```c
 CF_API void cf_text_place(const char* p, size_t at, unsigned unit, cf_u32* line, cf_u32* col);

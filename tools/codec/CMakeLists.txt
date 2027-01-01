@@ -34,7 +34,6 @@ add_executable(
   ../node_path.c
   ../out_file.c)
 set_source_files_properties(
-  edit.c
   ${CMAKE_CURRENT_LIST_DIR}/../../lib/compress/src/gzip.c
   PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)
 # Compressed input (Y-19). The serialization library knows no compression, so
@@ -88,8 +87,6 @@ endif()
 if(MINGW)
   target_link_libraries(configforge_codec PRIVATE -municode) # args.c has wmain
 endif()
-target_include_directories(
-  configforge_codec PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/text/src")
 option(CF_CODEC_VALIDATION_ONLY_EXPERIMENT
        "Opt-in static codec check pilot: validate strict JSON without storing values" OFF)
 if(CF_CODEC_VALIDATION_ONLY_EXPERIMENT)

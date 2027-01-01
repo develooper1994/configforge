@@ -23,7 +23,7 @@ typedef struct js_enc {
     /* Which bracket opened each level. A table and an array close
        differently and the event that closes them is the same, so the
        encoder has to remember. */
-    char* brace; /* own_brace, or the room of cfi_encoder_deepen */
+    char* brace; /* own_brace, or the room of cf_encoder_deepen */
     char  own_brace[JS_MAX_DEPTH + 2];
 } js_enc;
 
@@ -33,7 +33,7 @@ typedef char js_enc_fits[(sizeof(js_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
 /* The encoder of cf_codec_json and cf_codec_json5: json_emit.c. */
 cf_bool cfi_json_encoder(cf_sink* out, void* state, cf_doc_sink* sink);
 /* The bytes of room for `most` levels past the build's, and the state made by
-   the encoder moved into it (D-331, cfi_encoder_deepen). */
+   the encoder moved into it (D-331, cf_encoder_deepen). */
 size_t cfi_json_enc_room(size_t most);
 void   cfi_json_enc_deepen(void* state, void* room, size_t most);
 

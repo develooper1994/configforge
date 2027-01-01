@@ -62,11 +62,15 @@ cf_dom_next
 cf_dom_read
 cf_dom_read_within
 cf_dom_root
+cf_dom_textual
 cf_dom_value
 cf_dom_write
 cf_dom_write_within
+cf_encoder_deepen
+cf_encoder_room
 cf_encoding_by_name
 cf_encoding_check
+cf_encoding_mark
 cf_encoding_name
 cf_encoding_recode
 cf_error_clear
@@ -125,7 +129,9 @@ cf_sink_putc
 cf_sink_puts
 cf_sink_terminate
 cf_sink_write
+cf_text_hash
 cf_text_is_utf8
+cf_text_seed
 cf_text_to_u64
 cf_tlv_codec_sized
 cf_type_json_name

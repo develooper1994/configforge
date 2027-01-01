@@ -324,6 +324,7 @@ allocation words (the default where its header says none).
 | `cf_dom_read` | `cf_dom.h` | strong | distinct objects | unsafe | may |
 | `cf_dom_read_within` | `cf_dom.h` | strong | distinct objects | unsafe | may |
 | `cf_dom_root` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_textual` | `cf_dom.h` | strong | distinct objects | unsafe | may |
 | `cf_dom_value` | `cf_dom.h` | strong | distinct objects | unsafe | may |
 | `cf_dom_write` | `cf_dom.h` | basic | distinct objects | unsafe | may |
 | `cf_dom_write_within` | `cf_dom.h` | basic | distinct objects | unsafe | may |
@@ -339,8 +340,11 @@ allocation words (the default where its header says none).
 | `cf_edit_unset` | `cf_edit.h` | basic | distinct objects | unsafe | may |
 | `cf_emit` | `cf_emit.h` | strong | distinct objects | unsafe | may |
 | `cf_emit_file` | `cf_emit.h` | strong | distinct objects | unsafe | may |
+| `cf_encoder_deepen` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
+| `cf_encoder_room` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_encoding_by_name` | `cf_encoding.h` | strong | distinct objects | unsafe | may |
 | `cf_encoding_check` | `cf_encoding.h` | strong | distinct objects | unsafe | may |
+| `cf_encoding_mark` | `cf_encoding.h` | strong | distinct objects | unsafe | may |
 | `cf_encoding_name` | `cf_encoding.h` | nothrow | distinct objects | unsafe | may |
 | `cf_encoding_recode` | `cf_encoding.h` | strong | distinct objects | unsafe | may |
 | `cf_env_key` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
@@ -583,7 +587,9 @@ allocation words (the default where its header says none).
 | `cf_source_store_state_size` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_sources` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_store_set` | `cf_source.h` | basic | distinct objects | unsafe | may |
+| `cf_text_hash` | `cf_text.h` | nothrow | distinct objects | unsafe | may |
 | `cf_text_is_utf8` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
+| `cf_text_seed` | `cf_text.h` | nothrow | distinct objects | unsafe | may |
 | `cf_text_to_u64` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_tlv_codec_sized` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_tracks_misreads` | `configforge.h` | strong | distinct objects | unsafe | may |
@@ -639,7 +645,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 209, strong 158, basic 109, not yet 0
+nothrow 211, strong 162, basic 109, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

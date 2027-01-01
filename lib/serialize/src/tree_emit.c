@@ -299,7 +299,7 @@ cf_bool cfi_te_apart(cfi_te* t, const cf_dom_node* node) {
 /* ---- a value --------------------------------------------------------------------- */
 
 void cfi_te_typed(const cf_dom_node* node, cf_type as, cf_value* v) {
-    if ((v->type == CF_TYPE_TEXT) && cfi_dom_textual(node)) {
+    if ((v->type == CF_TYPE_TEXT) && cf_dom_textual(node)) {
         const cf_text t = v->u.t;
 
         if (!cf_value_from_text(as, t.p, t.n, v)) {

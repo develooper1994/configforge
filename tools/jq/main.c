@@ -236,7 +236,7 @@ static cf_bool output_number(jv input, cf_bool accepts_literal, cf_value* value,
         }
         if (accepts_literal) {
             cf_value_text(value, literal, size);
-            *textual = CFI_TEXTUAL_NUMBER;
+            *textual = CF_TEXTUAL_NUMBER;
             return CF_TRUE;
         }
         if (strpbrk(literal, ".eE") == NULL) {
@@ -432,7 +432,8 @@ static int execute(jq_state* jq, jv value, const cf_codec* codec, FILE* stage) {
     return 1;
 }
 
-static int publish(FILE* stage) {
+/* Apart from run, whose frame would have the buffer too. */
+static CF_NOINLINE int publish(FILE* stage) {
     char   chunk[1024];
     size_t count;
 

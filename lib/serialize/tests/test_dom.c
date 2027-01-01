@@ -1602,7 +1602,123 @@ static void test_depth_read_only(void) {
 }
 #endif
 
+/* ------------------------------------------------------------------ *
+ * What a program that drives an encoder itself has (D-345)
+ * ------------------------------------------------------------------ */
+
+typedef union encoder_state {
+    cf_i64          align;
+    cf_encoder_head head;
+    char            b[CF_ENCODER_STATE_MAX];
+} encoder_state;
+
+static void test_textual(void) {
+    static const char text[] = "a: 8080\nb: \"8080\"\nc: [1]\n";
+    cf_error          err    = CF_ERROR_INIT;
+    const cf_codec*   c      = cf_codec_by_name("yaml");
+    cf_dom*           dom;
+    cf_blob           in;
+
+    check(!cf_dom_textual(NULL), "nothing is no text");
+    if (c == NULL) {
+        return;
+    }
+    cf_blob_mem(&in, text, sizeof text - 1u, "x.yaml");
+    dom = cf_dom_read(c, &in, NULL, &err);
+    if (dom == NULL) {
+        check(0, err.message);
+        return;
+    }
+    check(cf_dom_textual(cf_dom_find(cf_dom_root(dom), "a", 1u)),
+          "a plain scalar may be a number");
+    check(!cf_dom_textual(cf_dom_find(cf_dom_root(dom), "b", 1u)),
+          "a quoted one is a text");
+    check(!cf_dom_textual(cf_dom_find(cf_dom_root(dom), "c", 1u)) &&
+              !cf_dom_textual(cf_dom_root(dom)),
+          "a list and a table are neither");
+    cf_dom_free(dom);
+}
+
+/* `deep` tables one in another, as far as the encoder goes. */
+static cf_bool nested(cf_doc_sink* s, size_t deep) {
+    size_t i;
+
+    for (i = 0u; i < deep; ++i) {
+        if (!s->begin_table(s->ctx, (i == 0u) ? NULL : "a", (i == 0u) ? 0u : 1u)) {
+            return CF_FALSE;
+        }
+    }
+    for (i = 0u; i < deep; ++i) {
+        if (!s->end(s->ctx)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+static void test_deepen(void) {
+    const size_t    deep = (size_t)CF_MAX_DEPTH + 8u;
+    const cf_codec* c    = cf_codec_by_name("json");
+    encoder_state   state;
+    cf_doc_sink     s;
+    cf_sink         out;
+    size_t          n    = 1u;
+    void*           room = NULL;
+
+    check(!cf_encoder_room(NULL, deep, &n) && n == 0u, "no codec has no room");
+    if (c == NULL || c->encoder == NULL) {
+        return;
+    }
+    check(!cf_encoder_room(c, deep, NULL), "nor is there one with nowhere to say it");
+    check(!cf_encoder_room(c, (size_t)CF_DEPTH_CEILING + 1u, &n),
+          "nor one past the ceiling");
+    memset(&s, 0, sizeof s);
+    cf_sink_init(&out, NULL, 0);
+    check(c->encoder(&out, state.b, &s) && !nested(&s, deep),
+          "an encoder writes the levels of the build");
+
+    check(cf_encoder_room(c, deep, &n), "and says what more of them need");
+    room = malloc((n != 0u) ? n : 1u);
+    memset(&s, 0, sizeof s);
+    cf_sink_init(&out, NULL, 0);
+    check(room != NULL && c->encoder(&out, state.b, &s), "a new state");
+    check(n == 0u || !cf_encoder_deepen(c, state.b, room, n - 1u, deep),
+          "too little room is refused");
+    check(cf_encoder_deepen(c, state.b, room, n, deep) && nested(&s, deep),
+          "and with enough of it they are written");
+    free(room);
+}
+
+static void test_bare_text(void) {
+    static const char date[] = "2027-01-01";
+    const cf_loc      none   = {0, 0, 0};
+    const cf_codec*   c      = cf_codec_by_name("toml");
+    encoder_state     state;
+    cf_doc_sink       s;
+    cf_sink           out;
+    cf_value          v;
+    char              buf[64];
+
+    if (c == NULL || c->encoder == NULL) {
+        return;
+    }
+    memset(&s, 0, sizeof s);
+    cf_sink_init(&out, buf, sizeof buf);
+    cf_value_text(&v, date, sizeof date - 1u);
+    check(c->encoder(&out, state.b, &s) && s.begin_table(s.ctx, NULL, 0u), "a table");
+    state.head.flags |= (unsigned)CF_ENCODE_BARE_TEXT;
+    check(s.scalar(s.ctx, "a", 1u, &v, CF_TRUE, &none), "a date of its own");
+    state.head.flags &= ~(unsigned)CF_ENCODE_BARE_TEXT;
+    check(s.scalar(s.ctx, "b", 1u, &v, CF_TRUE, &none) && s.end(s.ctx), "and a text");
+    cf_sink_terminate(&out);
+    check(strcmp(buf, "a = 2027-01-01\nb = \"2027-01-01\"\n") == 0,
+          "the one is bare and the other quoted");
+}
+
 int main(void) {
+    test_textual();
+    test_deepen();
+    test_bare_text();
     test_fixtures();
     test_binary_room();
     test_binary_places();

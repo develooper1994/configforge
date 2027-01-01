@@ -166,7 +166,7 @@ static cf_bool sm_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     sm_enc* e = (sm_enc*)ctx;
 
     (void)at;
-    if ((e->depth < 0) || (textual == CFI_TEXTUAL_NUMBER)) {
+    if ((e->depth < 0) || (textual == CF_TEXTUAL_NUMBER)) {
         return CF_FALSE; /* no form here for a number past 64 bits */
     }
     if ((name != NULL) && !sm_put_key(e->out, name, n)) {

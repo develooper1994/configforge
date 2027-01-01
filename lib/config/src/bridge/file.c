@@ -14,7 +14,6 @@
  * way of choosing a format and one of reading it.
  */
 
-#include "encoding_mark.h"
 #include "format_choice.h"
 #include "unpack.h"
 
@@ -474,10 +473,10 @@ static cf_bool overrides_utf8(const cf_codec* codec, const cf_blob* raw,
     cf_bool  ok = file_declares(codec);
 
     if (ok == CF_FALSE) {
-        ok = (cfi_encoding_mark(raw->p, raw->n, &enc, &skip) &&
-              (enc == CF_ENCODING_UTF8))
-                 ? CF_TRUE
-                 : CF_FALSE;
+        ok =
+            (cf_encoding_mark(raw->p, raw->n, &enc, &skip) && (enc == CF_ENCODING_UTF8))
+                ? CF_TRUE
+                : CF_FALSE;
     }
     if (ok == CF_FALSE) {
         (void)cf_error_set(
@@ -515,7 +514,7 @@ cf_bool cfi_source_recode(unsigned flags, const cf_codec* codec, const cf_blob* 
         return CF_TRUE;
     }
     if (enc == 0u) {
-        if (!cfi_encoding_mark(in->p, in->n, &enc, &skip)) {
+        if (!cf_encoding_mark(in->p, in->n, &enc, &skip)) {
             (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
                                "'%s' is UTF-32, which this library does not read; "
                                "convert it to UTF-8",
@@ -755,7 +754,7 @@ static cf_bool file_head_plain(const file_state* st, const cf_codec* codec,
     if (cfi_unpack_seen(packing, &st->unpackers, &head) != CF_FALSE) {
         return CF_FALSE;
     }
-    return (file_declares(codec) || (cfi_encoding_mark(f->head, f->n, &enc, &skip) &&
+    return (file_declares(codec) || (cf_encoding_mark(f->head, f->n, &enc, &skip) &&
                                      (enc == (unsigned)CF_ENCODING_UTF8)))
                ? CF_TRUE
                : CF_FALSE;

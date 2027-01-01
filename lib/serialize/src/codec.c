@@ -990,12 +990,12 @@ static const deeper* deeper_of(const cf_codec* c) {
 }
 #endif /* CF_WITH_EMIT */
 
-cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
+cf_bool cf_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
 #if CF_WITH_EMIT
     const deeper* const d = deeper_of(c);
 
     /* An encoder that cannot be deepened keeps the levels it was built with. */
-    if ((d != NULL) && (depth <= (size_t)CF_DEPTH_CEILING) &&
+    if ((n != NULL) && (d != NULL) && (depth <= (size_t)CF_DEPTH_CEILING) &&
         ((depth <= (size_t)CF_MAX_DEPTH) || (d->deepen != NULL))) {
         *n =
             ((depth > (size_t)CF_MAX_DEPTH) && (d->room != NULL)) ? d->room(depth) : 0u;
@@ -1005,17 +1005,19 @@ cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
     (void)c;
     (void)depth;
 #endif
-    *n = 0u;
+    if (n != NULL) {
+        *n = 0u;
+    }
     return CF_FALSE;
 }
 
-cf_bool cfi_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n,
-                           size_t depth) {
+cf_bool cf_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n,
+                          size_t depth) {
 #if CF_WITH_EMIT
     const deeper* const d    = deeper_of(c);
     size_t              need = 0u;
 
-    if (!cfi_encoder_room(c, depth, &need) || (n < need) || (state == NULL) ||
+    if (!cf_encoder_room(c, depth, &need) || (n < need) || (state == NULL) ||
         ((need != 0u) && (room == NULL))) {
         return CF_FALSE;
     }

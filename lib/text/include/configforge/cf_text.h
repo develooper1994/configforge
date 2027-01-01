@@ -124,6 +124,19 @@ typedef struct cf_text_syntax {
 
 enum { CF_SKIP_OK = 0, CF_SKIP_UNCLOSED, CF_SKIP_CONTROL, CF_SKIP_UTF8 };
 
+/* A seed for cf_text_hash, so that who writes a document cannot choose names that
+   all land in one bucket: made of two addresses, `where` and a local's, which
+   differ from run to run where the system randomises them, and never 0. It is no
+   random number. (2.18)
+   Guarantee: nothrow. `where` is not read through. */
+CF_API size_t cf_text_seed(const void* where);
+
+/* The hash of n bytes from seed, for a table in memory: a bucket is its low
+   bits. It differs with the size and the byte order of a word, so it is never
+   written or compared between programs. (2.18)
+   Guarantee: nothrow. */
+CF_API size_t cf_text_hash(size_t seed, const char* s, size_t n);
+
 #if CF_INTERNAL_API
 
 /* The code point at p, and its length, or 0 when p does not start a
@@ -225,15 +238,6 @@ CF_NODISCARD CF_API cf_bool cf_text_fail_at(cf_error* err, cf_code code,
 /* The ECMAScript 5.1 whitespace and line terminators beyond the basic
    ASCII spaces and CR/LF, including VT, FF, U+2028 and U+2029. */
 CF_NODISCARD CF_API cf_bool cf_text_is_ecma_space(cf_u32 cp);
-
-/* The seed the readers' name tables use: made of two addresses, `where`
-   and a local's, and never 0. */
-CF_API size_t cf_text_seed(const void* where);
-
-/* The hash of n bytes from seed, for a table in memory: a bucket is its low
-   bits. It differs with the size and the byte order of a word, so it is never
-   written or compared between programs. */
-CF_API size_t cf_text_hash(size_t seed, const char* s, size_t n);
 
 /* The line and column, both from 1, of the byte at offset `at` of p, in the
    original's units (D-108): bytes for `unit` 1, two-byte code units for
