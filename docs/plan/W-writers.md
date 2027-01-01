@@ -18,31 +18,6 @@ What holds for every card here:
   `scripts/check/mutation-long.txt`. docs/Formats.md, README's table and CHANGELOG say it.
 - Tests: the format's own unit test, `unit.test_fuzz`'s round trip, `codec.convert`.
 
-<a id="w-5"></a>
-## W-5 - Writers of Bencode and Ion
-
-* **id**: W-5
-* **goal**: `convert --to bencode` and `--to ion` write them.
-* **why**: both are read (D-142) and not written.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.16.0
-* **status**: open
-* **decided**:
-  * Bencode: a dictionary's keys are sorted by their bytes, as BEP 3 asks: `cf_dom_write` gives them sorted, and the encoder refuses one out of order. A boolean, a null and a real are refused.
-  * Ion: the version marker, a symbol table of the names before the document, then the struct. Lengths come first, so a container's is patched as BSON's is, in a VarUInt of a fixed width, which Ion allows.
-  * An Ion name is numbered when it is met; the table comes first, so the tree is gone through twice.
-* **files**: `lib/serialize/src/bencode_emit.c` and `ion_emit.c`, new; `bencode.c`, `ion.c`, `dom.c`; their unit tests.
-* **steps**:
-  1. The test first: documents of every type, name and depth written and read again. See it fail: the codec has no writer.
-  2. The writer, and what it refuses.
-  3. The other reader over the same documents, and the round trip in `unit.test_fuzz`.
-  4. The documents.
-* **accept**: `bencode.py` and `amazon.ion` read random documents to the same values.
-* **stop if**: the order of the keys cannot be had without a change of what other formats write.
-* **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: a boolean, a null and a real are written in Bencode as their text and not refused, as every format without types has them (D-109); the keys are put in order by the encoder and not by `cf_dom_write`, for `cf_emit`, `convert` and `query` need it too; Ion's tree is gone through once.
-
 <a id="w-6"></a>
 ## W-6 - A writer of Protocol Buffers by a descriptor set
 
