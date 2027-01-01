@@ -475,3 +475,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | W-7 | A writer of Thrift by its compiler's JSON | c3421b28 | W-writers.md |
 | W-8 | A writer of Avro's container file | 4e59b30f | W-writers.md |
 | W-9 | Writers of FlatBuffers and Cap'n Proto by their schemas | 97da5224 | W-writers.md |
+| Y-85 | An option for every source, and `CF_SOURCES` | f84c0b71 | Y-asked.md |
