@@ -316,12 +316,13 @@ static void feed_through(const cf_codec* codec, const blob* v) {
 /* What a codec that writes a whole document has read it writes, and what it wrote it
    reads again and writes to the same bytes. Avro may refuse what it read: the top's
    names are checked only when they are written, and a schema made anew can be a larger
-   one. */
+   one. And what the offsets of a FlatBuffers buffer share is written each time. */
 static void feed_written(const cf_codec* c, const blob* v) {
     static char to[2][4u * MAX_INPUT];
     cf_error    err = CF_ERROR_INIT;
     size_t      n   = 0u;
-    cf_bool     own = (c != NULL && strcmp(c->name, "avro") == 0);
+    cf_bool     own = (c != NULL && (strcmp(c->name, "avro") == 0 ||
+                                     strcmp(c->name, "fz-flatbuffers") == 0));
     int         i;
 
     for (i = 0; c != NULL && i < 2; ++i) {
@@ -837,6 +838,7 @@ static void feed_flatbuffers_schema(const blob* v) {
 static void feed_flatbuffers(const blob* v) {
     feed_through(fz_flatbuffers(0), v);
     feed_through(fz_flatbuffers(1), v);
+    feed_written(fz_flatbuffers(0), v);
 }
 
 /* Cap'n Proto by capnp_vectors.h's schema: the fields that it does not have refused, or

@@ -3792,66 +3792,100 @@
 - escapes_unicode 82-107
 - escapes_run 114-165
 `lib/serialize/src/flatbuffers.c`
-- struct fb_bytes 34-37
-- struct fb_str 39-42
-- struct fb_table 46-51
-- fb_number 54-63
-- fb_fits 65-67
-- fb_follow 71-80
-- fb_table_at 82-119
-- fb_field_at 122-138
-- fb_vector_at 141-153
-- fb_text_at 156-172
-- enum fb_base 179-199
-- struct fb_type 230-235
-- struct fb_def 238-246
-- struct fb_field 248-255
-- struct fb_schema 258-268
-- fb_bad 270-276
-- fb_get 279-288
-- fb_get_offset 291-303
-- fb_get_table 305-309
-- fb_get_nth 312-319
-- fb_get_name 322-332
-- fb_get_list 334-345
-- fb_get_type 348-384
-- fb_width 387-392
-- fb_sound 395-414
-- fb_get_each 418-423
-- fb_check_field 425-448
-- fb_get_object 451-474
-- fb_get_enum 476-482
-- fb_ordered 486-488
-- fb_check_enum 490-529
-- fb_open_schema 532-548
-- fb_is 550-553
-- fb_check 556-586
-- cfi_flatbuffers_check 588-603
-- enum fb_in 609-623
-- struct fb_scan 625-634
-- fb_wrong 636-638
-- fb_senseless 641-646
-- fb_walk 650-658
-- fb_cost 661-663
-- fb_each 666-677
-- fb_check_struct 681-699
-- fb_ready 702-740
-- fb_named 743-783
-- fb_push 786-806
-- fb_enter 809-847
-- fb_text 849-865
-- fb_real 867-881
-- fb_widened 884-890
-- fb_scalar 893-926
-- fb_list 929-947
-- fb_union 951-985
-- fb_value 989-1050
-- fb_member 1053-1111
-- fb_row 1115-1139
-- fb_step 1143-1184
-- fb_identified 1188-1207
-- fb_load 1210-1235
-- cfi_flatbuffers_decode 1237-1280
+- fb_number 36-45
+- fb_fits 47-49
+- fb_follow 53-62
+- fb_table_at 64-101
+- fb_field_at 104-120
+- fb_vector_at 123-135
+- fb_text_at 138-154
+- fb_bad 187-193
+- fb_get 196-205
+- fb_get_offset 208-220
+- fb_get_table 222-226
+- fb_get_nth 229-236
+- fb_get_name 239-249
+- fb_get_list 251-262
+- fb_get_type 265-301
+- fb_width 304-309
+- fb_sound 312-331
+- fb_get_each 335-340
+- fb_check_field 342-365
+- fb_get_object 368-392
+- fb_get_enum 394-400
+- fb_ordered 404-406
+- fb_check_enum 408-447
+- fb_open_schema 450-466
+- fb_is 468-471
+- fb_check 474-504
+- cfi_flatbuffers_check 506-521
+- fb_wrong 527-529
+- cfi_flatbuffers_senseless 532-537
+- fb_walk 541-549
+- fb_cost 552-554
+- cfi_flatbuffers_each 557-568
+- fb_check_struct 572-590
+- cfi_flatbuffers_ready 593-632
+- cfi_flatbuffers_named 635-675
+- cfi_flatbuffers_symbols 678-685
+- cfi_flatbuffers_symbol 687-700
+- fb_push 704-724
+- fb_enter 727-765
+- fb_text 767-783
+- fb_real 785-799
+- fb_widened 802-808
+- fb_scalar 811-844
+- fb_list 847-865
+- fb_union 869-903
+- fb_value 907-970
+- fb_member 973-1031
+- fb_row 1035-1059
+- fb_step 1063-1104
+- cfi_flatbuffers_mark 1106-1118
+- fb_identified 1121-1133
+- cfi_flatbuffers_load 1136-1161
+- cfi_flatbuffers_decode 1163-1206
+`lib/serialize/src/flatbuffers_emit.c`
+- struct fw_wait 37-43
+- struct fw_out 45-54
+- fw_room 60-79
+- fw_set 82-90
+- fw_wait_add 92-103
+- fw_is_struct 107-112
+- fw_align 115-133
+- fw_fields 136-151
+- fw_symbol 154-177
+- fw_real 181-210
+- fw_integer 213-232
+- fw_bits 235-276
+- fw_union 281-299
+- fw_value 303-342
+- fw_members 347-359
+- fw_struct 362-380
+- fw_whole 383-406
+- fw_layout 411-446
+- fw_list 450-479
+- fw_table 481-515
+- fw_elements 518-538
+- fw_count 540-549
+- fw_vector 551-584
+- fw_string 586-600
+- fw_there 603-626
+- fw_next 629-643
+- fw_ready 648-672
+- fw_head 675-694
+- cfi_flatbuffers_encode 696-732
+`lib/serialize/src/flatbuffers_internal.h`
+- struct fb_bytes 20-23
+- struct fb_str 25-28
+- struct fb_table 32-37
+- enum fb_base 40-60
+- struct fb_type 65-70
+- struct fb_def 73-82
+- struct fb_field 84-91
+- struct fb_schema 94-104
+- enum fb_in 106-120
+- struct fb_scan 122-131
 `lib/serialize/src/hcl.c`
 - struct hc_scan 44-49
 - hc_is_digit 63-65
@@ -4602,16 +4636,16 @@
 - struct pb_oneof 95-98
 - struct cfi_pb_tables 105-113
 `lib/serialize/src/schema_codec.c`
-- cfi_schema_bad 24-32
-- cfi_schema_extends 34-39
-- cfi_schema_hash 41-50
-- cfi_schema_room 52-82
-- cfi_schema_again 84-88
-- cfi_schema_merge 90-121
-- typedef sc_decode 128
-- sc_reader 132-187
-- sc_extend 191-208
-- cf_schema_codec_sized 210-275
+- cfi_schema_bad 25-33
+- cfi_schema_extends 35-40
+- cfi_schema_hash 42-51
+- cfi_schema_room 53-83
+- cfi_schema_again 85-89
+- cfi_schema_merge 91-122
+- typedef sc_decode 129
+- sc_reader 133-188
+- sc_extend 192-209
+- cf_schema_codec_sized 211-282
 `lib/serialize/src/schema_internal.h`
 - struct cfi_schema_order 76-79
 `lib/serialize/src/sink_internal.h`
@@ -5068,9 +5102,9 @@
 - dt_grow 274-291
 - cfi_te_room 293-302
 `lib/serialize/src/tree_emit_internal.h`
-- struct cfi_te_name 31-36
-- struct cfi_te_note 39-42
-- struct cfi_te 44-58
+- struct cfi_te_name 32-37
+- struct cfi_te_note 40-43
+- struct cfi_te 45-59
 `lib/serialize/src/treescan.c`
 - cfi_cur_open 27-40
 - cfi_cur_here 42-46

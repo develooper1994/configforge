@@ -40,4 +40,4 @@ What holds for every card here:
 * **accept**: `flatc --json` and `capnp convert` give the same values back.
 * **stop if**: a sink that is written front to back cannot take FlatBuffers without the whole buffer in work storage, and none is lent.
 * **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: empty.
+* **notes**: FlatBuffers is done: it is written from its start, since an offset leads forward, and not from its end as the card said (D-339). Left: Cap'n Proto, `capnp_emit.c`, whose pointers may lead either way.

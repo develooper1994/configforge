@@ -99,7 +99,8 @@ if(CF_WITH_EMIT
    AND CF_WITH_DOM
    AND (CF_WITH_PROTOBUF
         OR CF_WITH_THRIFT
-        OR CF_WITH_AVRO))
+        OR CF_WITH_AVRO
+        OR CF_WITH_FLATBUFFERS))
   list(APPEND cf_serialize_sources src/tree_emit.c)
 endif()
 list(APPEND cf_serialize_sources ${cf_serialize_files})

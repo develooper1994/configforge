@@ -173,6 +173,17 @@ if(THRIFT AND EMIT AND JSON)
   endforeach()
 endif()
 
+# FlatBuffers (W-9).
+if(FLATBUFFERS AND EMIT AND JSON)
+  set(by --schema flatbuffers.schema.bin --message app.All)
+  file(WRITE ${WORK}/w.json "{\"s\": \"a\", \"i32\": -5, \"level\": \"Warn\", \"flags\": [true]}")
+  try(0 "^$" "^$" convert w.json --to flatbuffers ${by} --out w.fb)
+  try(0 "\ti32\tint\t-5\n.*\tflags.0\tbool\ttrue\n" "^$" dump w.fb ${by} --as
+      flatbuffers)
+  file(WRITE ${WORK}/bad.json "{\"i32\": \"x\"}")
+  try(1 "^$" "'i32': its type is a whole number" convert bad.json --to flatbuffers ${by})
+endif()
+
 # Avro makes its schema of the document (W-8, D-340): --schema is the input's.
 if(AVRO AND EMIT AND JSON)
   file(WRITE ${WORK}/w.json "{\"port\":80,\"hosts\":[{\"n\":\"a\"},{\"n\":null}]}")

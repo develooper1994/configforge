@@ -8,6 +8,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "binscan_internal.h"
+#include "flatbuffers_internal.h"
 #include "protobuf_internal.h"
 #include "schema_internal.h"
 #include "thrift_internal.h"
@@ -269,6 +270,12 @@ cf_bool cf_schema_codec_sized(cf_codec* out, size_t out_size,
         (out_size >= sizeof *out)) {
         out->caps |= CF_CODEC_WRITE;
         out->encode_tree = cfi_thrift_encode;
+    }
+#endif
+#if CF_WITH_FLATBUFFERS && CF_WITH_EMIT && CF_WITH_DOM
+    if ((schema->kind == CF_SCHEMA_FLATBUFFERS) && (out_size >= sizeof *out)) {
+        out->caps |= CF_CODEC_WRITE;
+        out->encode_tree = cfi_flatbuffers_encode;
     }
 #endif
     return CF_TRUE;

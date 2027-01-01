@@ -4,6 +4,10 @@
  * byte; schemas that are none; and what a hostile buffer may cost.
  */
 
+#include <configforge/cf_build_options.h>
+#if CF_WITH_DOM
+#include <configforge/cf_dom.h>
+#endif
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
@@ -366,6 +370,151 @@ static void test_config(void) {
 }
 #endif
 
+/* ---- written (W-9) --------------------------------------------------------------- */
+
+#if CF_WITH_EMIT && CF_WITH_DOM
+
+static char g_to[1u << 16];
+
+/* The `n` bytes at `p`, which `from` reads, as a buffer of `c` in g_to; its size, or 0
+   when it is refused with `words`. */
+static size_t written(const cf_codec* from, const cf_codec* c, const void* p, size_t n,
+                      const char* words) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  out;
+    cf_dom*  tree;
+
+    cf_blob_mem(&in, p, n, "<in>");
+    cf_sink_init(&out, g_to, sizeof g_to);
+    tree = cf_dom_read(from, &in, NULL, &err);
+    check(tree != NULL, err.message);
+    if (words == NULL) {
+        check(cf_dom_write(tree, c, &out, &err), err.message);
+        check(out.len != 0u && out.len < sizeof g_to, "it is written");
+    } else {
+        check(!cf_dom_write(tree, c, &out, &err), words);
+        has(err.message, words, words);
+        check(out.len == 0u, "nothing is written of what is refused");
+    }
+    cf_dom_free(tree);
+    cf_error_clear(&err);
+    return out.len;
+}
+
+/* What flatc wrote, written here: the same values, and then the same bytes. */
+static void test_written(void) {
+#if CF_WITH_REAL
+    static char first[1u << 16];
+    size_t      i;
+
+    for (i = 0; i < sizeof fv_vectors / sizeof fv_vectors[0]; ++i) {
+        const fv_vector* v = &fv_vectors[i];
+        const size_t     n = written(&g_c[ALL], &g_c[ALL], v->p, v->n, NULL);
+
+        memcpy(first, g_to, n);
+        says(&g_c[ALL], first, n, v->is);
+        check(memcmp(&first[4], "CFFB", 4u) == 0, "with the letters of the schema");
+        check(written(&g_c[ALL], &g_c[ALL], first, n, NULL) == n &&
+                  memcmp(first, g_to, n) == 0,
+              "written again, the same bytes");
+    }
+#endif
+}
+
+#if CF_WITH_JSON
+#define BYTES(top, json, bytes)                                                        \
+    check(written(cf_codec_by_name("json"), &g_c[top], json, strlen(json), NULL) ==    \
+                  sizeof(bytes) - 1u &&                                                \
+              memcmp(g_to, bytes, sizeof(bytes) - 1u) == 0,                            \
+          json)
+#define GIVES(top, json, lines)                                                        \
+    reads(&g_c[top], g_to,                                                             \
+          written(cf_codec_by_name("json"), &g_c[top], json, strlen(json), NULL),      \
+          lines)
+#define NOT(top, json, words)                                                          \
+    (void)written(cf_codec_by_name("json"), &g_c[top], json, strlen(json), words)
+
+static void test_from_json(void) {
+    BYTES(NODE, "{}", "\x08\x00\x00\x00\x04\x00\x04\x00\x04\x00\x00\x00");
+    BYTES(NODE, "{\"yes\": true}",
+          "\x0C\x00\x00\x00\x08\x00\x05\x00\x00\x00\x04\x00\x08\x00\x00\x00\x01");
+    /* Two tables of one kind, and one list of their fields. */
+    GIVES(NODE, "{\"in\": [{\"yes\": true}, {\"yes\": false}, {}], \"yes\": true}",
+          "in/0/yes=true\nin/1/yes=false\nin/2/{}\nyes=true\n");
+    /* By number, whatever the order; a null is not there, and a default is. */
+    GIVES(ALL, "{\"port\": 8080, \"i8\": -128, \"s\": null, \"b\": false}",
+          "b=false\ni8=-128\nport=8080\n");
+    GIVES(ALL, "{\"level\": \"Warn\", \"big\": \"Top\", \"levels\": [\"Debug\", 77]}",
+          "level=Warn\nbig=Top\nlevels/0=Debug\nlevels/1=77\n");
+    GIVES(ALL,
+          "{\"u8\": 255, \"u16\": 65535, \"u32\": 4294967295, \"i64\": "
+          "-9223372036854775808, \"u64\": 9223372036854775807}",
+          "u8=255\nu16=65535\nu32=4294967295\ni64=-9223372036854775808\n"
+          "u64=9223372036854775807\n");
+    GIVES(HOLDER, "{\"u\": \"a\", \"u_type\": \"Text\"}", "u_type=Text\nu=a\n");
+    GIVES(HOLDER, "{\"u_type\": 3, \"u\": \"a\"}", "u_type=Text\nu=a\n");
+    GIVES(HOLDER,
+          "{\"us_type\": [\"Text\", \"Rule\"], \"us\": [\"a\", {\"path\": \"\"}]}",
+          "us_type/0=Text\nus_type/1=Rule\nus/0=a\nus/1/path=\n");
+
+    NOT(ALL, "{\"no\": 1}", "'no': the schema has no field of that name here");
+    NOT(ALL, "{\"b\": 1}", "'b': its type is a boolean");
+    NOT(ALL, "{\"i8\": 128}", "'i8': a number past the bits of its type");
+    NOT(ALL, "{\"i8\": -129}", "'i8': a number past the bits of its type");
+    NOT(ALL, "{\"u8\": 256}", "'u8': a number past the bits of its type");
+    NOT(ALL, "{\"u8\": -1}", "'u8': a number below 0, and its type has none");
+    NOT(ALL, "{\"u64\": -1}", "'u64': a number below 0, and its type has none");
+    NOT(ALL, "{\"i32\": \"x\"}", "'i32': its type is a whole number");
+    NOT(ALL, "{\"i32\": [1]}", "'i32': a table or a list, and its type is a single");
+    NOT(ALL, "{\"level\": \"Loud\"}", "'level': no value of its enum has that name");
+    NOT(ALL, "{\"s\": 1}", "'s': its type is a text");
+    NOT(ALL, "{\"flags\": true}", "'flags': its type is a list");
+    NOT(ALL, "{\"flags\": [true, null]}", "'flags[1]': its type is a boolean");
+    NOT(ALL, "{\"rules\": [1]}", "'rules[0]': its type is a table");
+    NOT(ALL, "{\"rules\": [{\"codes\": []}]}", "'rules[0]': it has to have 'path'");
+    NOT(ALL, "{\"points\": [7]}", "'points[0]': its type is a struct, a table here");
+    NOT(ALL, "{\"points\": [{\"x\": 1}]}", "'points[0]': it has to have 'y'");
+#if CF_WITH_REAL
+    GIVES(ALL, "{\"d\": 3, \"f\": \"-inf\"}", "f=-inf\nd=3.0\n");
+    NOT(ALL, "{\"f\": 1e39}", "'f': a number past what a float holds");
+    NOT(ALL, "{\"d\": true}", "'d': its type is a number with a point");
+    NOT(ALL,
+        "{\"box\": {\"a\": {\"x\": 1, \"y\": 1}, \"b\": [1, 2], \"level\": 0, "
+        "\"far\": 1, \"at\": []}}",
+        "'box.b': its type is a list of a fixed length, and this has another");
+#endif
+    NOT(HOLDER, "{\"u\": \"a\"}", "'u': a union's value without its type");
+    NOT(HOLDER, "{\"u\": \"a\", \"u_type\": \"NONE\"}",
+        "'u': a union's value, and its type says none");
+    NOT(HOLDER, "{\"u\": \"a\", \"u_type\": \"Rule\"}", "'u': its type is a table");
+    NOT(HOLDER, "{\"u\": \"a\", \"u_type\": \"Nil\"}",
+        "'u_type': no value of its enum has that name");
+    NOT(HOLDER, "{\"us\": [\"a\"]}", "'us': a list of unions without a type for each");
+    NOT(HOLDER, "{\"us\": [\"a\"], \"us_type\": []}",
+        "'us': a list of unions without a type for each");
+}
+#endif
+
+/* The member of cf_codec that writes is a later one. */
+static void test_written_by(void) {
+#if CF_WITH_REAL
+    cf_error err = CF_ERROR_INIT;
+    cf_codec old;
+
+    memset(&old, 0, sizeof old);
+    check(
+        cf_schema_codec_sized(&old, offsetof(cf_codec, encode_tree), &g_s[ALL], &err) &&
+            (old.caps & CF_CODEC_WRITE) == 0u,
+        "a program of before has a reader");
+    check((g_c[ALL].caps & CF_CODEC_WRITE) != 0u && g_c[ALL].encoder == NULL,
+          "and one of now a writer, of a whole document alone");
+    cf_error_clear(&err);
+#endif
+}
+
+#endif
+
 #else
 
 static void test_without(void) {
@@ -387,6 +536,13 @@ int main(void) {
     test_identifier();
     test_costs();
     test_schemas();
+#if CF_WITH_EMIT && CF_WITH_DOM
+    test_written();
+    test_written_by();
+#if CF_WITH_JSON
+    test_from_json();
+#endif
+#endif
 #if CF_WITH_REAL
     test_config();
 #endif

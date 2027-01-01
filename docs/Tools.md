@@ -501,7 +501,7 @@ capnp compile -o- settings.capnp > settings.bin
 configforge codec convert app.capnp --to json --schema settings.bin --message Settings --as capnp
 ```
 
-`convert` writes Protocol Buffers and Thrift too (D-339). `--schema` and `--message` are
+`convert` writes Protocol Buffers, Thrift and FlatBuffers too (D-339). `--schema` and `--message` are
 then the target's, and the input is any other format, or the same one:
 
 `convert app.yaml --to avro` needs no schema: it is made of the document (D-340). There

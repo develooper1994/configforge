@@ -1406,7 +1406,7 @@ a log.
 | Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed; the file carries its schema, which `cf_dom_write` and `convert --to avro` make of the document (D-340); `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
 | Protocol Buffers | `CF_WITH_PROTOBUF` | read and written by the program's descriptor set (`cf_schema_codec`); written from a document (`cf_dom_write`), not by `cf_emit` (D-339); `bytes` refused by name (D-262) |
 | Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read and written by its compiler's JSON (`cf_schema_codec`); written from a document (`cf_dom_write`) (D-339); `binary` refused by name (D-264) |
-| FlatBuffers | `CF_WITH_FLATBUFFERS` | read only, by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
+| FlatBuffers | `CF_WITH_FLATBUFFERS` | read and written by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
 | Cap'n Proto | `CF_WITH_CAPNP` | read only, plain or packed, by its compiled schema (`cf_schema_codec`); a field that has the schema's default is not there (D-266) |
 | Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read and written; a `.plist` file may be either; dates and data refused by name (D-143) |
 | HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read and written; code is refused by name (D-144) |
