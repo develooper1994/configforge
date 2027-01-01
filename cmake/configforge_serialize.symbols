@@ -126,6 +126,7 @@ cf_sink_puts
 cf_sink_terminate
 cf_sink_write
 cf_text_is_utf8
+cf_text_to_u64
 cf_tlv_codec_sized
 cf_type_json_name
 cf_type_name

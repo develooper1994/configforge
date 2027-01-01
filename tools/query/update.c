@@ -193,7 +193,7 @@ static int value_of(cf_value* out, const q_update* u, const q_set* set,
             ? CF_TRUE
             : CF_FALSE;
     const char* text = (set->as != NULL) ? set->as->text : set->word;
-    cf_i64      i;
+    cf_value    number;
 
     if (set->as != NULL && set->as->kind == QX_NUMBER && set->as->negated) {
         char* minus = (char*)cf_arena_alloc(u->ar, strlen(text) + 2u);
@@ -216,7 +216,9 @@ static int value_of(cf_value* out, const q_update* u, const q_set* set,
         cf_value_text(out, text, strlen(text));
     } else if (set->as == NULL) {
         cf_value_bool(out, (text[0] == 't') ? CF_TRUE : CF_FALSE);
-    } else if (cf_text_to_i64(text, strlen(text), &i, NULL)) {
+    } else if (cf_value_from_text(CF_TYPE_INT, text, strlen(text), &number)) {
+        const cf_i64 i = number.u.i;
+
         /* What `query` shows of a boolean is 0 or 1, and of a real any number. */
         cf_value_int(out, i);
         if (is == Q_BOOL && (i == 0 || i == 1)) {
@@ -228,14 +230,9 @@ static int value_of(cf_value* out, const q_update* u, const q_set* set,
         }
 #endif
     } else {
-#if CF_WITH_REAL
-        double r;
-
-        if (cf_text_to_f64(text, strlen(text), &r, NULL)) {
-            cf_value_real(out, r);
+        if (cf_value_from_text(CF_TYPE_REAL, text, strlen(text), out)) {
             return 0;
         }
-#endif
         (void)cf_fmt(err, cap, "%s: '%s' is no number this build holds", was->path,
                      text);
         return 2;

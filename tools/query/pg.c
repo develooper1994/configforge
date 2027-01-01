@@ -84,6 +84,17 @@ static const pg_type pg_types[] = {
     {"bpchar", 1042u, "TEXT", Q_D_TEXT, Q_PUSH_NULL, Q_T_TEXT},
     {"bytea", 17u, "BLOB", Q_D_BLOB, Q_PUSH_NULL, Q_T_BLOB}};
 
+/* A whole number that the server wrote; `out` stays as it is for any other text. */
+static cf_bool pg_int(const char* text, cf_i64* out) {
+    cf_value v;
+
+    if (!cf_value_from_text(CF_TYPE_INT, text, strlen(text), &v)) {
+        return CF_FALSE;
+    }
+    *out = v.u.i;
+    return CF_TRUE;
+}
+
 static const pg_type* type_of(const char* name) {
     size_t i;
 
@@ -503,7 +514,7 @@ static void pg_takes(const pg_state* s, size_t i, const pg_type* t, q_column* c)
         const char* text = PQgetvalue(s->desc, (int)i, 7);
 
         /* The length of varchar(n) and char(n), and four for its own header. */
-        if (cf_text_to_i64(text, strlen(text), &mod, NULL) && mod > 4) {
+        if (pg_int(text, &mod) && mod > 4) {
             c->width = (unsigned)(mod - 4);
         }
         c->padded = (t->oid == 1042u) ? CF_TRUE : CF_FALSE;
@@ -624,7 +635,7 @@ static int pg_changed(pg_state* s, q_relation_desc* d, char* err, size_t cap) {
         cf_i64      triggers = 0;
         const char* text     = PQgetvalue(keys, 0, 1);
 
-        (void)cf_text_to_i64(text, strlen(text), &triggers, NULL);
+        (void)pg_int(text, &triggers);
         d->triggers = (unsigned long)triggers;
         s->key      = (size_t*)calloc(n, sizeof *s->key);
         if (s->key == NULL) {
@@ -1058,7 +1069,7 @@ static int pg_done(pg_state* s, long* rows, char* err, size_t cap) {
         cf_i64      n    = 0;
         const char* text = (r != NULL) ? PQcmdTuples(r) : "";
 
-        (void)cf_text_to_i64(text, strlen(text), &n, NULL);
+        (void)pg_int(text, &n);
         *rows = (long)n;
         rc    = pg_result(s, &more, err, cap);
         PQclear(more);

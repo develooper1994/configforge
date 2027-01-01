@@ -33,7 +33,6 @@ if(NOT CF_JQ_LITERAL_API)
 endif()
 
 add_executable(configforge_jq main.c limits.c ../args.c)
-target_compile_definitions(configforge_jq PRIVATE CF_INTERNAL_API=1)
 target_include_directories(configforge_jq SYSTEM PRIVATE "${CF_JQ_INCLUDE_DIR}")
 target_link_libraries(configforge_jq PRIVATE configforge_serialize
                                              "${CF_JQ_LIBRARY}")

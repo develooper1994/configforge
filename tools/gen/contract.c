@@ -4381,17 +4381,10 @@ static cf_type sd_type(const sd_walk* w, const cf_value* v) {
     e = cf_ks_find(w->ks, w->at, w->atlen);
     if (e != NULL && e->selected != NULL &&
         (e->selected->flags & CF_CAND_TEXTUAL) != 0) {
-        switch (cf_infer_scalar(v->u.t.p, v->u.t.n)) {
-        case CF_SCALAR_BOOL:
-            return CF_TYPE_BOOL;
-        case CF_SCALAR_INT:
-            return CF_TYPE_INT;
-        case CF_SCALAR_REAL:
-            return CF_TYPE_REAL;
-        case CF_SCALAR_TEXT:
-        default:
-            break;
-        }
+        cf_value is;
+
+        /* Refused is what looks like a real and is past the largest. */
+        return cf_value_infer(v->u.t.p, v->u.t.n, &is) ? is.type : CF_TYPE_REAL;
     }
     return CF_TYPE_TEXT;
 }

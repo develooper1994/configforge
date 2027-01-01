@@ -584,6 +584,7 @@ allocation words (the default where its header says none).
 | `cf_sources` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_store_set` | `cf_source.h` | basic | distinct objects | unsafe | may |
 | `cf_text_is_utf8` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
+| `cf_text_to_u64` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_tlv_codec_sized` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_tracks_misreads` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_tracks_reads` | `configforge.h` | strong | distinct objects | unsafe | may |
@@ -638,7 +639,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 209, strong 157, basic 109, not yet 0
+nothrow 209, strong 158, basic 109, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

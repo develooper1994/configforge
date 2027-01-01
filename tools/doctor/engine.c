@@ -241,7 +241,11 @@ static cf_bool parse(report* r, const cf_blob* blob, cf_error* err) {
             r->src[i].format_how = text_at(&r->doc, "sources.%zu.format_how", i);
             r->src[i].rank       = 0;
             if (rank != NULL) {
-                cf_text_to_i64(rank, strlen(rank), &r->src[i].rank, NULL);
+                cf_value v;
+
+                if (cf_value_from_text(CF_TYPE_INT, rank, strlen(rank), &v)) {
+                    r->src[i].rank = v.u.i;
+                }
             }
         }
         r->nsrc = count;

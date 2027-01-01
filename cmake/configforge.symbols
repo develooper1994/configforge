@@ -424,6 +424,7 @@ cf_source_store_state_size
 cf_sources
 cf_store_set
 cf_text_is_utf8
+cf_text_to_u64
 cf_tlv_codec_sized
 cf_tracks_misreads
 cf_tracks_reads

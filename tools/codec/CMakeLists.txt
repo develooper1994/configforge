@@ -34,7 +34,7 @@ add_executable(
   ../node_path.c
   ../out_file.c)
 set_source_files_properties(
-  edit.c embed.c train.c value_arg.c ../node_path.c
+  edit.c
   ${CMAKE_CURRENT_LIST_DIR}/../../lib/compress/src/gzip.c
   PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)
 # Compressed input (Y-19). The serialization library knows no compression, so

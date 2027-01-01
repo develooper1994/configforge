@@ -2299,27 +2299,27 @@
 - swar_touch 458-480
 - lanes_swar 488-493
 `lib/numeric/include/configforge/cf_numeric.h`
-- #define CONFIGFORGE_CF_NUMERIC_H 22
-- #define CF_NUMBERS_NO_UNDERFLOW 55
-- #define CF_NUMBERS_NONFINITE 56
-- #define CF_NUMBERS_TEXT 57
-- #define CF_F64_DIGITS 63
-- #define CF_F64_UNDERFLOW 95
-- #define CF_F64_OVERFLOW 96
-- enum cf_scalar_kind 128-133
-- #define CF_DATETIME_DATE 150
-- #define CF_DATETIME_TIME 151
-- #define CF_DATETIME_OFFSET 152
-- #define CF_DATETIME_NO_ZONE 153
-- #define CF_DATETIME_TEXT_MAX 157
-- struct cf_datetime 161-171
-- #define CF_UNIT_BASE_DEFAULT 224
-- #define CF_UNIT_BASE_S 225
-- #define CF_UNIT_BASE_US 226
-- struct cf_unit_options 228-236
-- struct cf_unit 242-255
-- struct cf_unit_term 280-283
-- struct cf_unit_table 285-297
+- #define CONFIGFORGE_CF_NUMERIC_H 23
+- #define CF_NUMBERS_NO_UNDERFLOW 62
+- #define CF_NUMBERS_NONFINITE 63
+- #define CF_NUMBERS_TEXT 64
+- #define CF_F64_DIGITS 70
+- #define CF_F64_UNDERFLOW 102
+- #define CF_F64_OVERFLOW 103
+- enum cf_scalar_kind 135-140
+- #define CF_DATETIME_DATE 157
+- #define CF_DATETIME_TIME 158
+- #define CF_DATETIME_OFFSET 159
+- #define CF_DATETIME_NO_ZONE 160
+- #define CF_DATETIME_TEXT_MAX 164
+- struct cf_datetime 168-178
+- #define CF_UNIT_BASE_DEFAULT 231
+- #define CF_UNIT_BASE_S 232
+- #define CF_UNIT_BASE_US 233
+- struct cf_unit_options 235-243
+- struct cf_unit 249-262
+- struct cf_unit_term 287-290
+- struct cf_unit_table 292-304
 `lib/numeric/src/datetime.c`
 - digits_at 18-32
 - leap 34-38
@@ -6408,8 +6408,8 @@
 - codec_train 163-211
 - codec_train 215-220
 `tools/codec/value_arg.c`
-- codec_value_as 13-47
-- codec_reads_as 49-66
+- codec_value_as 10-29
+- codec_reads_as 31-45
 `tools/configforge/alias.c`
 - al_memory 23-26
 - al_line_end 29-33
@@ -6565,129 +6565,129 @@
 - defaults_by_source 130-148
 - key_order 154-158
 - index_keys 161-175
-- parse 177-419
-- doctor_load 424-438
-- doctor_load_text 440-456
-- doctor_release 458-463
-- doctor_find_key 465-490
-- doctor_shown 496-498
-- doctor_reason 510-525
-- doctor_find_source 527-538
-- place_decimal 541-550
-- doctor_place_of 558-603
-- baseline_load 627-662
-- baseline_accepts 666-676
-- doctor_level_known 697-702
-- severity_load 707-764
-- severity_of 766-788
-- doctor_level_rank 790-801
-- found_push 812-833
-- found_reserve 838-863
-- found_release 865-872
-- same_text 884-889
-- same_candidates 891-905
-- source_note 907-918
-- only_prepare 923-970
-- only_done 972-984
-- only_touched 988-1002
-- vfinding 1004-1039
-- finding 1041-1047
-- finding_at 1050-1056
-- doctor_key_name 1099-1103
-- rule_dead_source 1114-1182
-- rule_undefined 1189-1246
-- rule_deprecated 1251-1278
-- rule_empty 1284-1306
-- rule_unreachable 1321-1357
-- rule_sensitive_source 1370-1407
-- rule_secret_in_checked_file 1412-1439
-- rule_inversion 1448-1470
-- rule_required 1473-1485
-- rule_refused 1488-1510
-- rule_policy 1518-1535
-- rule_default_only 1539-1555
-- rule_truncated 1564-1580
-- winner 1587-1596
-- typedef agreement 1598
-- digest_kind_end 1602-1606
-- digests_comparable 1611-1616
-- digests_apart 1620-1628
-- apart_text 1631-1637
-- values_agree 1645-1659
-- told_by_digest 1665-1670
-- origin_kind 1675-1679
-- rule_origin_drift 1686-1712
-- rule_shadow_divergence 1716-1745
-- contract_has 1749-1754
-- contract_wants 1760-1766
-- report_has 1769-1777
-- rule_contract 1781-1828
-- rule_contract_alone 1830-1832
-- rule_parity 1835-1851
-- rule_value_diff 1853-1896
-- default_of 1899-1908
-- rule_default_drift 1916-1969
-- rule_unread 1978-1997
-- rule_fingerprint 2008-2081
-- rule_misread 2085-2102
-- typedef lint_rule 2108
-- typedef diff_rule 2109
-- struct lint_entry 2111-2114
-- doctor_predicted_rule 2127-2138
-- rule_fingerprint_kinds 2143-2160
-- doctor_lint_reports 2166-2181
-- doctor_diff_reports 2183-2193
-- typedef step_result 2207
-- chosen 2209-2211
-- key_step 2219-2281
-- history_step 2284-2301
-- history_pass 2306-2333
-- blame_key 2338-2375
-- typedef drift_kind 2394
-- struct drift_state 2397-2402
-- struct drift_group 2404-2408
-- struct drift_work 2412-2416
-- drift_state_of 2418-2426
-- drift_agree 2431-2446
-- drift_group_text 2451-2484
-- drift_message 2488-2511
-- drift_key 2516-2584
-- drift_pass 2589-2620
-- note_set 2630-2639
-- unread_pass 2641-2702
-- cf_doctor_new 2708-2716
-- cf_doctor_free 2718-2731
-- cf_doctor_contract_file 2733-2754
-- cf_doctor_only_changed_file 2756-2780
-- cf_doctor_unchanged_count 2782-2784
-- cf_doctor_redact_all 2786-2790
-- cf_doctor_drift_by_source 2792-2796
-- cf_doctor_accept 2798-2808
-- cf_doctor_baseline 2810-2816
-- cf_doctor_severity 2818-2839
-- cf_doctor_severity_file 2841-2846
-- doctor_report_of 2850-2872
-- doctor_report_free 2874-2886
-- cf_doctor_lint_report 2888-2902
-- cf_doctor_lint_file 2904-2917
-- cf_doctor_lint 2919-2933
-- cf_doctor_diff_report 2935-2953
-- cf_doctor_diff_files 2955-2971
-- cf_doctor_diff 2973-2988
-- reports_release 2990-2998
-- reports_load 3003-3034
-- key_in_any 3036-3045
-- cf_doctor_history_files 3047-3065
-- cf_doctor_blame_files 3067-3089
-- cf_doctor_count 3091-3093
-- cf_doctor_finding 3095-3108
-- cf_doctor_count_at 3110-3127
-- cf_doctor_stale_count 3129-3141
-- cf_doctor_stale 3143-3162
-- cf_doctor_rule_count 3164-3166
-- cf_doctor_rule_id 3168-3170
-- cf_doctor_rule_text 3172-3181
-- cf_doctor_drift_files 3183-3225
+- parse 177-423
+- doctor_load 428-442
+- doctor_load_text 444-460
+- doctor_release 462-467
+- doctor_find_key 469-494
+- doctor_shown 500-502
+- doctor_reason 514-529
+- doctor_find_source 531-542
+- place_decimal 545-554
+- doctor_place_of 562-607
+- baseline_load 631-666
+- baseline_accepts 670-680
+- doctor_level_known 701-706
+- severity_load 711-768
+- severity_of 770-792
+- doctor_level_rank 794-805
+- found_push 816-837
+- found_reserve 842-867
+- found_release 869-876
+- same_text 888-893
+- same_candidates 895-909
+- source_note 911-922
+- only_prepare 927-974
+- only_done 976-988
+- only_touched 992-1006
+- vfinding 1008-1043
+- finding 1045-1051
+- finding_at 1054-1060
+- doctor_key_name 1103-1107
+- rule_dead_source 1118-1186
+- rule_undefined 1193-1250
+- rule_deprecated 1255-1282
+- rule_empty 1288-1310
+- rule_unreachable 1325-1361
+- rule_sensitive_source 1374-1411
+- rule_secret_in_checked_file 1416-1443
+- rule_inversion 1452-1474
+- rule_required 1477-1489
+- rule_refused 1492-1514
+- rule_policy 1522-1539
+- rule_default_only 1543-1559
+- rule_truncated 1568-1584
+- winner 1591-1600
+- typedef agreement 1602
+- digest_kind_end 1606-1610
+- digests_comparable 1615-1620
+- digests_apart 1624-1632
+- apart_text 1635-1641
+- values_agree 1649-1663
+- told_by_digest 1669-1674
+- origin_kind 1679-1683
+- rule_origin_drift 1690-1716
+- rule_shadow_divergence 1720-1749
+- contract_has 1753-1758
+- contract_wants 1764-1770
+- report_has 1773-1781
+- rule_contract 1785-1832
+- rule_contract_alone 1834-1836
+- rule_parity 1839-1855
+- rule_value_diff 1857-1900
+- default_of 1903-1912
+- rule_default_drift 1920-1973
+- rule_unread 1982-2001
+- rule_fingerprint 2012-2085
+- rule_misread 2089-2106
+- typedef lint_rule 2112
+- typedef diff_rule 2113
+- struct lint_entry 2115-2118
+- doctor_predicted_rule 2131-2142
+- rule_fingerprint_kinds 2147-2164
+- doctor_lint_reports 2170-2185
+- doctor_diff_reports 2187-2197
+- typedef step_result 2211
+- chosen 2213-2215
+- key_step 2223-2285
+- history_step 2288-2305
+- history_pass 2310-2337
+- blame_key 2342-2379
+- typedef drift_kind 2398
+- struct drift_state 2401-2406
+- struct drift_group 2408-2412
+- struct drift_work 2416-2420
+- drift_state_of 2422-2430
+- drift_agree 2435-2450
+- drift_group_text 2455-2488
+- drift_message 2492-2515
+- drift_key 2520-2588
+- drift_pass 2593-2624
+- note_set 2634-2643
+- unread_pass 2645-2706
+- cf_doctor_new 2712-2720
+- cf_doctor_free 2722-2735
+- cf_doctor_contract_file 2737-2758
+- cf_doctor_only_changed_file 2760-2784
+- cf_doctor_unchanged_count 2786-2788
+- cf_doctor_redact_all 2790-2794
+- cf_doctor_drift_by_source 2796-2800
+- cf_doctor_accept 2802-2812
+- cf_doctor_baseline 2814-2820
+- cf_doctor_severity 2822-2843
+- cf_doctor_severity_file 2845-2850
+- doctor_report_of 2854-2876
+- doctor_report_free 2878-2890
+- cf_doctor_lint_report 2892-2906
+- cf_doctor_lint_file 2908-2921
+- cf_doctor_lint 2923-2937
+- cf_doctor_diff_report 2939-2957
+- cf_doctor_diff_files 2959-2975
+- cf_doctor_diff 2977-2992
+- reports_release 2994-3002
+- reports_load 3007-3038
+- key_in_any 3040-3049
+- cf_doctor_history_files 3051-3069
+- cf_doctor_blame_files 3071-3093
+- cf_doctor_count 3095-3097
+- cf_doctor_finding 3099-3112
+- cf_doctor_count_at 3114-3131
+- cf_doctor_stale_count 3133-3145
+- cf_doctor_stale 3147-3166
+- cf_doctor_rule_count 3168-3170
+- cf_doctor_rule_id 3172-3174
+- cf_doctor_rule_text 3176-3185
+- cf_doctor_drift_files 3187-3229
 `tools/doctor/engine.h`
 - struct cand 21-33
 - struct rkey 35-54
@@ -7033,23 +7033,23 @@
 - sd_join 4337-4350
 - sd_name 4353-4363
 - sd_back 4365-4370
-- sd_type 4375-4397
-- sd_meet 4400-4426
-- sd_note 4430-4461
-- sd_begin 4463-4507
-- sd_begin_table 4509-4511
-- sd_begin_array 4513-4515
-- sd_scalar 4517-4551
-- sd_array_done 4554-4580
-- sd_end 4582-4595
-- sd_left_out 4597-4599
-- sd_under_left 4602-4609
-- sd_numbered 4613-4629
-- sd_define 4633-4675
-- sd_title 4678-4705
-- schema_usage 4707-4712
-- sd_write 4715-4747
-- gen_schema 4749-4831
+- sd_type 4375-4390
+- sd_meet 4393-4419
+- sd_note 4423-4454
+- sd_begin 4456-4500
+- sd_begin_table 4502-4504
+- sd_begin_array 4506-4508
+- sd_scalar 4510-4544
+- sd_array_done 4547-4573
+- sd_end 4575-4588
+- sd_left_out 4590-4592
+- sd_under_left 4595-4602
+- sd_numbered 4606-4622
+- sd_define 4626-4668
+- sd_title 4671-4698
+- schema_usage 4700-4705
+- sd_write 4708-4740
+- gen_schema 4742-4824
 `tools/gen/diagnostics.c`
 - struct gen_diagnostic 16-23
 - diagnostics_tail 27-45
@@ -7408,51 +7408,52 @@
 `tools/query/pg.c`
 - struct pg_state 38-60
 - struct pg_type 64-71
-- type_of 87-96
-- env_text 105-136
-- profile_path 141-164
-- profile_read 166-195
-- local_host 198-203
-- left_ms 209-213
-- wait_for 217-247
-- late 249-253
-- said 257-268
-- no_notice 271-274
-- addresses 279-311
-- pg_connect 313-394
-- pg_result 397-432
-- column_type 468-474
-- width_of 477-490
-- pg_takes 493-513
-- describe 515-569
-- pg_ask 572-586
-- pg_changed 590-647
-- pg_begin 651-658
-- pg_open 660-700
-- scan_sql 706-743
-- explain 745-753
-- oid_of 756-765
-- pg_scan 767-817
-- big_endian 821-831
-- is_nan 835-840
-- pg_datum 845-887
-- same_types 891-905
-- count_input 908-923
-- pg_next 925-965
-- pg_close 967-984
-- pg_change_sql 990-1005
-- struct pg_values 1008-1014
-- pg_value 1016-1049
-- pg_done 1052-1068
-- sent_type 1071-1075
-- pg_change_rows 1079-1116
-- pg_change 1118-1172
-- pg_forget 1213-1227
-- pg_table 1231-1291
-- pg_col 1293-1302
-- pg_keyed 1305-1352
-- pg_schema 1355-1409
-- q_pg_whole 1411-1446
+- pg_int 88-96
+- type_of 98-107
+- env_text 116-147
+- profile_path 152-175
+- profile_read 177-206
+- local_host 209-214
+- left_ms 220-224
+- wait_for 228-258
+- late 260-264
+- said 268-279
+- no_notice 282-285
+- addresses 290-322
+- pg_connect 324-405
+- pg_result 408-443
+- column_type 479-485
+- width_of 488-501
+- pg_takes 504-524
+- describe 526-580
+- pg_ask 583-597
+- pg_changed 601-658
+- pg_begin 662-669
+- pg_open 671-711
+- scan_sql 717-754
+- explain 756-764
+- oid_of 767-776
+- pg_scan 778-828
+- big_endian 832-842
+- is_nan 846-851
+- pg_datum 856-898
+- same_types 902-916
+- count_input 919-934
+- pg_next 936-976
+- pg_close 978-995
+- pg_change_sql 1001-1016
+- struct pg_values 1019-1025
+- pg_value 1027-1060
+- pg_done 1063-1079
+- sent_type 1082-1086
+- pg_change_rows 1090-1127
+- pg_change 1129-1183
+- pg_forget 1224-1238
+- pg_table 1242-1302
+- pg_col 1304-1313
+- pg_keyed 1316-1363
+- pg_schema 1366-1420
+- q_pg_whole 1422-1457
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36
@@ -7710,19 +7711,19 @@
 - look 111-141
 - key_of 145-167
 - key_kept 169-184
-- value_of 187-244
-- same 246-267
-- show 269-280
-- target 283-315
-- struct edits 317-323
-- column_type 326-340
-- type_of 342-348
-- types_kept 352-365
-- gather 367-437
-- reads_back 442-484
-- timed_alloc 487-489
-- timed_release 491-494
-- q_update_make 496-556
+- value_of 187-241
+- same 243-264
+- show 266-277
+- target 280-312
+- struct edits 314-320
+- column_type 323-337
+- type_of 339-345
+- types_kept 349-362
+- gather 364-434
+- reads_back 439-481
+- timed_alloc 484-486
+- timed_release 488-491
+- q_update_make 493-553
 `tools/query/update.h`
 - struct q_update 13-19
 `tools/query/update_db.c`
@@ -7730,20 +7731,20 @@
 - no_fit 27-32
 - reads_as_number 35-58
 - real_of 61-76
-- number_of 78-131
-- length_of 133-140
-- datum_of 144-194
-- same 196-210
-- show 212-251
-- struct found 257-263
-- staged_sql 266-286
-- kept 289-325
-- no_room 327-330
-- values_of 333-350
-- find 353-410
-- show_row 413-423
-- blame 427-447
-- q_update_table 449-532
+- number_of 78-133
+- length_of 135-142
+- datum_of 146-196
+- same 198-212
+- show 214-253
+- struct found 259-265
+- staged_sql 268-288
+- kept 291-327
+- no_room 329-332
+- values_of 335-352
+- find 355-412
+- show_row 415-425
+- blame 429-449
+- q_update_table 451-534
 `tools/query/whole.c`
 - enum w_type 18-25
 - enum w_gap 27-35
