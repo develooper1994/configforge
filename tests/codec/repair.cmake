@@ -2,7 +2,7 @@
 # that was meant, or is refused; one that is right comes back byte for byte.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DDATA=<tests/codec/data>
-#   -DJSON=ON|OFF  -DYAML=ON|OFF  -DREAL=ON|OFF
+#   -DJSON=ON|OFF  -DYAML=ON|OFF  -DREAL=ON|OFF  -DDOM=ON|OFF
 
 file(REMOVE_RECURSE ${WORK})
 file(MAKE_DIRECTORY ${WORK})
@@ -132,7 +132,10 @@ if(JSON)
   run(2 "standard input" - --as json --write)
 endif()
 
-if(YAML)
+if(YAML AND NOT DOM)
+  # Whether the widths of a tab are one document is asked of the tree.
+  run(2 "yaml-tab.in:2:1: .*CF_WITH_DOM" ${cases}/yaml-tab.in --as yaml)
+elseif(YAML)
   run(1 "yaml-tab.in:2:1: a tab" ${cases}/yaml-tab.in --as yaml)
   same(${WORK}/out ${cases}/yaml-tab.yaml)
   # Nothing but tabs: any width is the same document.

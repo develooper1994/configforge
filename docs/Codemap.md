@@ -5981,14 +5981,14 @@
 - codec_yaml_level 459-480
 - rp_tabs 483-514
 - rp_first_tab 517-529
-- rp_yaml 533-571
-- rp_line 578-586
-- rp_fence 590-626
-- rp_reads 630-653
-- rp_hint 656-665
-- rp_mend 669-724
-- rp_parse 726-754
-- codec_repair 756-798
+- rp_yaml 533-576
+- rp_line 583-591
+- rp_fence 595-631
+- rp_reads 635-658
+- rp_hint 661-670
+- rp_mend 674-729
+- rp_parse 731-759
+- codec_repair 761-803
 `tools/codec/schema.c`
 - struct sc_kind 14-17
 - codec_schema_flag 26-32

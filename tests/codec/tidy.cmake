@@ -34,6 +34,17 @@ function(same a b)
   endif()
 endfunction()
 
+if(NOT DOM)
+  # What came out is compared as a tree, so without one nothing is written.
+  if(JSON)
+    run(2 "CF_WITH_DOM" ${cases}/app.json5.in --as json5 --out none.json5)
+    if(EXISTS ${WORK}/none.json5)
+      message(FATAL_ERROR "refused, and a file was written")
+    endif()
+  endif()
+  return()
+endif()
+
 set(formats)
 if(JSON)
   list(APPEND formats json5)

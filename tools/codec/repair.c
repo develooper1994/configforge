@@ -547,6 +547,11 @@ static CF_NOINLINE cf_bool rp_yaml(const char* path, const cf_codec* c,
         one.n = rp_untab(in, width, out);
         dom   = cf_dom_read(c, &one, NULL, &err);
         if (dom == NULL) {
+            if (err.code == (int)CF_E_CAPABILITY) {
+                /* A build without the tree cannot tell one document from two. */
+                rp_say(path, rp_first_tab(in), err.message);
+                return CF_FALSE;
+            }
             continue;
         }
         best = (best == 0u || width == like) ? width : best;
