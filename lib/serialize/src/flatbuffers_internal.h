@@ -88,6 +88,9 @@ typedef struct fb_field {
     cf_bool  required;
     cf_bool  wide; /* by an offset of 64 bits */
     cf_bool  is;
+    cf_bool  kinds; /* its union's types are in the field before it */
+    cf_u64   each;  /* the bytes of it where it is */
+    cf_u64   cost;  /* what a value of it is walked as */
 } fb_field;
 
 /* The schema, with what is wrong with it and where when something is. */

@@ -3328,65 +3328,65 @@
 - struct bs_enc 23-30
 - typedef bs_enc_fits 33
 `lib/serialize/src/capnp.c`
-- cp_number 40-49
-- cp_signed 52-55
-- cp_half 57-59
-- cp_head 63-65
-- cp_segment 68-83
-- cp_open 86-123
-- cp_place 127-144
-- cp_follow 147-206
-- cp_sized 209-213
-- cp_struct_at 215-221
-- cp_list_at 223-252
-- cp_element 255-260
-- cp_ptr_at 263-265
-- cp_bits 269-280
-- cp_text_at 283-299
-- cp_tagged 302-308
-- cp_unpacked 314-345
-- cp_unpack 348-389
-- cfi_capnp_bad 399-405
-- cp_get 408-416
-- cp_get_struct 418-431
-- cp_get_list 434-453
-- cp_get_name 455-468
-- cfi_capnp_width 472-478
-- cp_find 481-499
-- cfi_capnp_type 502-521
-- cp_get_field 524-560
-- cp_get_node 563-596
-- cp_get_each 600-605
-- cp_open_schema 608-640
-- cp_is 642-645
-- cp_named 648-653
-- cp_check_field 656-683
-- cp_check 687-722
-- cfi_capnp_check 724-742
-- cp_where 749-751
-- cp_wrong 753-755
-- cfi_capnp_senseless 758-761
-- cp_walk 765-773
-- cp_tell 781-800
-- cp_push 802-816
-- cfi_capnp_ready 819-843
-- cp_later 847-862
-- cp_enter 865-898
-- cp_emit 900-905
-- cfi_capnp_symbol 908-925
-- cp_scalar 928-977
-- cp_text 979-1001
-- cp_reads 1005-1020
-- cp_enter_list 1022-1060
-- cp_pointer 1064-1098
-- cp_member 1101-1166
-- cp_row 1170-1193
-- cp_item 1196-1222
-- cp_step 1225-1260
-- cfi_capnp_load 1263-1296
-- cp_bytes 1299-1327
-- cp_starts 1331-1351
-- cfi_capnp_decode 1353-1405
+- cp_number 40-42
+- cp_signed 45-48
+- cp_half 50-52
+- cp_head 56-58
+- cp_segment 61-76
+- cp_open 79-116
+- cp_place 120-137
+- cp_follow 140-199
+- cp_sized 202-206
+- cp_struct_at 208-214
+- cp_list_at 216-245
+- cp_element 248-253
+- cp_ptr_at 256-258
+- cp_bits 262-273
+- cp_text_at 276-292
+- cp_tagged 295-301
+- cp_unpacked 307-338
+- cp_unpack 341-382
+- cfi_capnp_bad 392-398
+- cp_get 401-409
+- cp_get_struct 411-424
+- cp_get_list 427-446
+- cp_get_name 448-461
+- cfi_capnp_width 465-471
+- cp_find 474-492
+- cfi_capnp_type 495-514
+- cp_get_field 517-553
+- cp_get_node 556-589
+- cp_get_each 593-598
+- cp_open_schema 601-633
+- cp_is 635-638
+- cp_named 641-646
+- cp_check_field 649-676
+- cp_check 680-715
+- cfi_capnp_check 717-735
+- cp_where 742-744
+- cp_wrong 746-748
+- cfi_capnp_senseless 751-754
+- cp_walk 758-766
+- cp_tell 774-793
+- cp_push 795-809
+- cfi_capnp_ready 812-836
+- cp_later 840-855
+- cp_enter 858-891
+- cp_emit 893-898
+- cfi_capnp_symbol 901-918
+- cp_scalar 921-970
+- cp_text 972-994
+- cp_reads 998-1013
+- cp_enter_list 1015-1053
+- cp_pointer 1057-1091
+- cp_member 1094-1159
+- cp_row 1163-1186
+- cp_item 1189-1215
+- cp_step 1218-1253
+- cfi_capnp_load 1256-1289
+- cp_bytes 1292-1320
+- cp_starts 1324-1344
+- cfi_capnp_decode 1346-1398
 `lib/serialize/src/capnp_emit.c`
 - struct cw_place 37-41
 - struct cw_wait 44-50
@@ -3822,59 +3822,59 @@
 - escapes_unicode 82-107
 - escapes_run 114-165
 `lib/serialize/src/flatbuffers.c`
-- fb_number 36-45
-- fb_fits 47-49
-- fb_follow 53-62
-- fb_table_at 64-101
-- fb_field_at 104-120
-- fb_vector_at 123-135
-- fb_text_at 138-154
-- fb_bad 187-193
-- fb_get 196-205
-- fb_get_offset 208-220
-- fb_get_table 222-226
-- fb_get_nth 229-236
-- fb_get_name 239-249
-- fb_get_list 251-262
-- fb_get_type 265-301
-- fb_width 304-309
-- fb_sound 312-331
-- fb_get_each 335-340
-- fb_check_field 342-365
-- fb_get_object 368-392
-- fb_get_enum 394-400
-- fb_ordered 404-406
-- fb_check_enum 408-447
-- fb_open_schema 450-466
-- fb_is 468-471
-- fb_check 474-504
-- cfi_flatbuffers_check 506-521
-- fb_wrong 527-529
-- cfi_flatbuffers_senseless 532-537
-- fb_walk 541-549
-- fb_cost 552-554
-- cfi_flatbuffers_each 557-568
-- fb_check_struct 572-590
-- cfi_flatbuffers_ready 593-632
-- cfi_flatbuffers_named 635-675
-- cfi_flatbuffers_symbols 678-685
-- cfi_flatbuffers_symbol 687-700
-- fb_push 704-724
-- fb_enter 727-765
-- fb_text 767-783
-- fb_real 785-799
-- fb_widened 802-808
-- fb_scalar 811-844
-- fb_list 847-865
-- fb_union 869-903
-- fb_value 907-970
-- fb_member 973-1031
-- fb_row 1035-1059
-- fb_step 1063-1104
-- cfi_flatbuffers_mark 1106-1118
-- fb_identified 1121-1133
-- cfi_flatbuffers_load 1136-1161
-- cfi_flatbuffers_decode 1163-1206
+- fb_number 36-38
+- fb_fits 40-42
+- fb_follow 46-55
+- fb_table_at 57-94
+- fb_field_at 97-113
+- fb_vector_at 116-128
+- fb_text_at 131-147
+- fb_bad 180-186
+- fb_get 189-198
+- fb_get_offset 201-213
+- fb_get_table 215-219
+- fb_get_nth 222-229
+- fb_get_name 232-242
+- fb_get_list 244-255
+- fb_get_type 258-294
+- fb_width 297-302
+- fb_sound 305-324
+- fb_get_each 328-333
+- fb_check_field 335-358
+- fb_get_object 361-385
+- fb_get_enum 387-393
+- fb_ordered 397-399
+- fb_check_enum 401-440
+- fb_open_schema 443-459
+- fb_is 461-464
+- fb_check 467-497
+- cfi_flatbuffers_check 499-514
+- fb_wrong 520-522
+- cfi_flatbuffers_senseless 525-530
+- fb_walk 534-542
+- fb_cost 545-547
+- cfi_flatbuffers_each 550-561
+- fb_check_struct 565-583
+- cfi_flatbuffers_ready 586-636
+- cfi_flatbuffers_named 639-679
+- cfi_flatbuffers_symbols 682-689
+- cfi_flatbuffers_symbol 691-704
+- fb_push 708-728
+- fb_enter 731-769
+- fb_text 771-787
+- fb_real 789-803
+- fb_widened 806-812
+- fb_scalar 815-848
+- fb_list 851-869
+- fb_union 873-907
+- fb_value 911-974
+- fb_member 977-1028
+- fb_row 1032-1056
+- fb_step 1060-1101
+- cfi_flatbuffers_mark 1103-1115
+- fb_identified 1118-1130
+- cfi_flatbuffers_load 1133-1158
+- cfi_flatbuffers_decode 1160-1203
 `lib/serialize/src/flatbuffers_emit.c`
 - struct fw_wait 35-41
 - struct fw_out 43-52
@@ -3910,10 +3910,10 @@
 - enum fb_base 40-60
 - struct fb_type 65-70
 - struct fb_def 73-82
-- struct fb_field 84-91
-- struct fb_schema 94-104
-- enum fb_in 106-120
-- struct fb_scan 122-131
+- struct fb_field 84-94
+- struct fb_schema 97-107
+- enum fb_in 109-123
+- struct fb_scan 125-134
 `lib/serialize/src/hcl.c`
 - struct hc_scan 44-49
 - hc_is_digit 63-65
@@ -5255,19 +5255,20 @@
 - cfi_view_utf8 76-88
 - cfi_big_at 99-114
 - cfi_little_at 117-132
-- struct cfi_place 135-145
-- cfi_place_none 149-157
-- place_store 166-177
-- place_digits 181-189
-- cfi_place_at 195-213
-- struct cfi_text 217-230
-- cfi_text_open 236-246
-- cfi_text_offset 252-254
-- cfi_text_col 256-260
-- cfi_text_failed 263-265
-- cfi_text_short 268-272
-- typedef cfi_text_ends 280
-- cfi_text_skip 294-299
+- cfi_little_of 136-159
+- struct cfi_place 162-172
+- cfi_place_none 176-184
+- place_store 193-204
+- place_digits 208-216
+- cfi_place_at 222-240
+- struct cfi_text 244-257
+- cfi_text_open 263-273
+- cfi_text_offset 279-281
+- cfi_text_col 283-287
+- cfi_text_failed 290-292
+- cfi_text_short 295-299
+- typedef cfi_text_ends 307
+- cfi_text_skip 321-326
 `lib/serialize/src/xml.c`
 - struct xml_name 93-96
 - struct xml_slot 102-106

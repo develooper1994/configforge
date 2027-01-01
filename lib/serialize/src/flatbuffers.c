@@ -33,15 +33,8 @@
  * ------------------------------------------------------------------ */
 
 /* `width` bytes, the low one first. They are there. */
-static cf_u64 fb_number(const fb_bytes* b, size_t at, unsigned width) {
-    cf_u64   x = 0u;
-    unsigned i = width;
-
-    while (i != 0u) {
-        --i;
-        x = (x << 8) | (cf_u64)b->p[at + i];
-    }
-    return x;
+CF_INLINE cf_u64 fb_number(const fb_bytes* b, size_t at, unsigned width) {
+    return cfi_little_of(&b->p[at], width);
 }
 
 static cf_bool fb_fits(const fb_bytes* b, size_t at, cf_u64 n) {
@@ -627,6 +620,17 @@ cf_bool cfi_flatbuffers_ready(fb_scan* s, fb_def* d) {
         if ((f->required != CF_FALSE) && (id >= d->most)) {
             d->most = id + 1u;
         }
+        f->each = cfi_flatbuffers_each(s, f->type.base, &f->type);
+        f->cost = fb_cost(&f->name);
+    }
+    for (i = 1u; i < d->n; ++i) {
+        fb_field* const      f      = &d->fields[i];
+        const fb_type* const before = &d->fields[i - 1u].type;
+
+        f->kinds = (((f->type.base == FB_UNION) || (f->type.elem == FB_UNION)) &&
+                    ((before->base == FB_UTYPE) || (before->elem == FB_UTYPE)))
+                       ? CF_TRUE
+                       : CF_FALSE;
     }
     return (d->is_struct != CF_FALSE) ? fb_check_struct(s, d) : CF_TRUE;
 }
@@ -993,17 +997,11 @@ static cf_bool fb_member(fb_scan* s, const fb_open* o, unsigned id) {
         return CF_FALSE;
     }
     f     = &d->fields[id];
-    wrong = fb_field_at(&s->doc, &o->table, id,
-                        cfi_flatbuffers_each(s, f->type.base, &f->type), &at);
-    if ((wrong == NULL) && (id != 0u) &&
-        ((f->type.base == FB_UNION) || (f->type.elem == FB_UNION))) {
-        /* The field before a union is its type. */
-        const fb_type* const before = &d->fields[id - 1u].type;
-
-        if ((before->base == FB_UTYPE) || (before->elem == FB_UTYPE)) {
-            wrong = fb_field_at(&s->doc, &o->table, id - 1u,
-                                (before->base == FB_UTYPE) ? 1u : 4u, &which);
-        }
+    wrong = fb_field_at(&s->doc, &o->table, id, f->each, &at);
+    if ((wrong == NULL) && (f->kinds != CF_FALSE)) {
+        wrong =
+            fb_field_at(&s->doc, &o->table, id - 1u,
+                        (d->fields[id - 1u].type.base == FB_UTYPE) ? 1u : 4u, &which);
     }
     if (wrong != NULL) {
         return fb_wrong(s, o->table.at, wrong);
@@ -1024,8 +1022,7 @@ static cf_bool fb_member(fb_scan* s, const fb_open* o, unsigned id) {
         return cfi_bin_fail(&s->b, at, CF_REASON_UNSUPPORTED,
                             "a value past an offset of 64 bits, which is not read");
     }
-    return (fb_walk(s, at, fb_cost(&f->name)) &&
-            fb_value(s, at, &f->type, which, &f->name))
+    return (fb_walk(s, at, f->cost) && fb_value(s, at, &f->type, which, &f->name))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -1083,7 +1080,7 @@ static cf_bool fb_step(fb_scan* s) {
         const fb_field* const f = &s->defs[o->of - 1u].fields[(size_t)o->next];
 
         ++o->next;
-        good = (fb_walk(s, o->at, fb_cost(&f->name)) &&
+        good = (fb_walk(s, o->at, f->cost) &&
                 fb_value(s, o->at + f->at, &f->type, 0u, &f->name))
                    ? CF_TRUE
                    : CF_FALSE;

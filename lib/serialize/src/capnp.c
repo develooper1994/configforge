@@ -37,15 +37,8 @@
 #define CP_SEGMENTS 512u
 
 /* `width` bytes, the low one first. They are there. */
-static cf_u64 cp_number(const cp_msg* m, size_t at, unsigned width) {
-    cf_u64   x = 0u;
-    unsigned i = width;
-
-    while (i != 0u) {
-        --i;
-        x = (x << 8) | (cf_u64)m->p[at + i];
-    }
-    return x;
+CF_INLINE cf_u64 cp_number(const cp_msg* m, size_t at, unsigned width) {
+    return cfi_little_of(&m->p[at], width);
 }
 
 /* The number that 64 bits are with a sign. */
