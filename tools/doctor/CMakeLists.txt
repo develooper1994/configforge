@@ -1,6 +1,5 @@
-# Doctor's program: the rules are the library's (doctor/, cf_doctor.h). It sees
-# the internal tier while it reads the library's own engine.h (D-345).
-add_definitions(-DCF_INTERNAL_API=1)
+# Doctor's program: the rules are the library's (doctor/, cf_doctor.h), and this is
+# a command line around it, with nothing of the library's internal tier (D-345).
 add_executable(
   doctor
   doctor.c

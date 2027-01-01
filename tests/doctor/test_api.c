@@ -630,6 +630,97 @@ static cf_bool secret_shown(cf_doctor* d) {
     return CF_FALSE;
 }
 
+/* A report read by a program that shows it its own way (D-345). */
+static void test_report_read(void) {
+    static const char text[] = "cf_doctor_read.json";
+    cf_error          err    = CF_ERROR_INIT;
+    cf_report_info    info   = CF_REPORT_INFO_INIT;
+    cf_config*        c      = build("--server.port=9000");
+    cf_doctor*        d      = cf_doctor_new();
+    cf_doctor_report* r;
+    cf_doctor_about   about;
+    cf_doctor_key     k;
+    cf_doctor_value   v;
+    const cf_finding* f;
+    size_t            n, i, len = 0;
+    long              line = 0, column = 0;
+    char*             buf;
+    FILE*             out;
+
+    info.mode    = CF_REPORT_FULL;
+    info.profile = "staging";
+    n            = cf_report(c, &info, NULL, 0);
+    buf          = (char*)malloc(n + 1u);
+    out          = fopen(text, "wb");
+    if (buf == NULL || out == NULL || cf_report(c, &info, buf, n + 1u) != n) {
+        check(0, "the report to read is written");
+        free(buf);
+        return;
+    }
+    (void)fputs(buf, out);
+    (void)fclose(out);
+    free(buf);
+    cf_config_free(c);
+
+    check(cf_doctor_report_open(d, "nowhere.json", &err) == NULL && err.message[0],
+          "a report that is not there is refused, with a reason");
+    check(cf_doctor_report_open(NULL, text, &err) == NULL, "and one with no context");
+    cf_error_clear(&err);
+    r = cf_doctor_report_open(d, text, &err);
+    check(r != NULL, err.message);
+    check(cf_doctor_report_about(r, &about) && about.keys == 3u && !about.predicted,
+          "the report says how many keys it has");
+    check(about.mode != NULL && strcmp(about.mode, "full") == 0, "and its mode");
+    check(about.profile != NULL && strcmp(about.profile, "staging") == 0,
+          "and its profile");
+    for (i = 0; cf_doctor_report_key(r, i, &k); ++i) {
+        check(k.index == i && k.n > 0u && k.values > 0u, "a key and its values");
+    }
+    check(i == about.keys, "each key is there once");
+    check(cf_doctor_report_find(r, "db.password", 11, &k) && k.sensitive,
+          "a key by its name");
+    for (i = 0; cf_doctor_report_value(r, &k, i, &v); ++i) {
+        check(strcmp(v.text, "<redacted>") == 0, "whose value is never shown");
+    }
+    check(i == k.values, "each value is there once");
+    check(cf_doctor_report_find(r, "server.port", 11, &k) &&
+              cf_doctor_report_value(r, &k, 0, &v) && strcmp(v.text, "9000") == 0 &&
+              v.outcome == NULL && strcmp(v.source, "cli") == 0,
+          "a plain value, the one that won first");
+    check(cf_doctor_report_value(r, &k, 1, &v) && v.is_default && v.outcome != NULL,
+          "and the default that it won over");
+    check(!cf_doctor_report_find(r, "server.prt", 10, &k), "no key of another name");
+
+    check(cf_doctor_report_lint(r) && cf_doctor_count(d) > 0u, "it is linted");
+    f = find(d, "CFD007", "db.password");
+    check(f != NULL && cf_doctor_place(f->at, &len, &line, &column) && len == 4u &&
+              line == 1,
+          "and a finding's place is taken apart");
+    check(cf_doctor_report_diff(r, r), "and compared with itself");
+    check(!cf_doctor_report_lint(NULL) && !cf_doctor_report_diff(r, NULL) &&
+              !cf_doctor_report_about(NULL, &about) &&
+              !cf_doctor_report_key(NULL, 0, &k) &&
+              !cf_doctor_report_value(NULL, &k, 0, &v) &&
+              !cf_doctor_report_find(r, NULL, 0, &k),
+          "nothing is read of no report");
+    cf_doctor_report_close(r);
+    cf_doctor_report_close(NULL);
+
+    check(cf_doctor_place("a.ini:14:3", &len, &line, &column) && len == 5u &&
+              line == 14 && column == 3 && !cf_doctor_place("env", &len, &line, NULL),
+          "a place with a line and a column, and one with neither");
+    check(cf_doctor_level_rank("error") == 3 && cf_doctor_level_rank("info") == 1 &&
+              cf_doctor_level_rank("never") == 0 && cf_doctor_level_rank("off") == 0 &&
+              cf_doctor_level_rank("loud") == -1 && cf_doctor_level_rank(NULL) == -1,
+          "a level as a threshold");
+    check(cf_doctor_note(d) == NULL && cf_doctor_note(NULL) == NULL, "no note");
+    check(cf_doctor_predicted_rule(0) != NULL && cf_doctor_predicted_rule(999) == NULL,
+          "the rules that a prediction turns off, and their end");
+    cf_doctor_drift_min_reports(d, 2);
+    cf_doctor_free(d);
+    (void)remove(text);
+}
+
 /* In process, Doctor reads a full report - cf_doctor_lint and
    cf_doctor_diff write one with every value - and a secret in it is
    still compared by its digest and never shown: not in a finding, and
@@ -1598,6 +1689,7 @@ int main(int argc, char** argv) {
         test_gate();
     }
     test_secret_unshown();
+    test_report_read();
     test_baseline_and_severity();
     test_diff();
     test_redact_all();

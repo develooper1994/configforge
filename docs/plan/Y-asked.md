@@ -33,7 +33,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
   * `jq` and the front door: `CF_TEXTUAL_NUMBER`; `tools/node_path.c` needed `cf_text_to_u64`. Done: it is public, and every program reads other numbers with `cf_value_from_text` and `cf_value_infer`.
   * `codec`, 8 and four more that no fence held: done. `cf_docedit_bytes` for the editor; public now: `cf_dom_textual`, `cf_encoder_room`, `cf_encoder_deepen`, `CF_ENCODE_BARE_TEXT`, `CF_TEXTUAL_NUMBER`, `cf_encoding_mark`, `cf_text_hash`, `cf_text_seed`. Left for step 3: the program compiles `lib/compress` from its sources. `CF_CODEC_VALIDATION_ONLY_EXPERIMENT` is an experiment of the repository's and stays one.
   * `query`, 13: done. `cf_encoding_check` for UTF-8; public now: `cf_file_replace_if`, `cf_platform_fopen`, `cf_platform_dir_list`, `cf_platform_now_ms`.
-  * `doctor`, 27: the adapters and `pull.c` are done, over `cf_provenance.h`. The rules are a library of the SDK in `doctor/`, with `CF_BUILD_DOCTOR`. Left: `doctor.c` and `gen`'s `hover.c` read its private `engine.h`; what they need of a report becomes public in `cf_doctor.h`.
+  * `doctor`, 27: done. The adapters are over `cf_provenance.h`; the rules are a library of the SDK in `doctor/`, with `CF_BUILD_DOCTOR`; `doctor.c` and `gen`'s `hover.c` read a report with `cf_doctor_report_open`.
   * `gen`, 42: the definition set, the key space, the commands (`cfi_command_*`), the tables' texts, SHA-256, `cf_platform_*`.
 
 <a id="y-87"></a>
