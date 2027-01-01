@@ -485,6 +485,9 @@
 - enum cf_log_level 35-40
 - struct cf_log_event 45-67
 - typedef cf_log_fn 69
+`lib/config/include/configforge/cf_provenance.h`
+- #define CONFIGFORGE_CF_PROVENANCE_H 25
+- typedef cf_provenance 36
 `lib/config/include/configforge/cf_report.h`
 - #define CONFIGFORGE_CF_REPORT_H 13
 - #define CF_REPORT_SCHEMA 24
@@ -530,60 +533,60 @@
 - #define CF_VERSION_NUMBER 46
 `lib/config/include/configforge/configforge.h`
 - #define CONFIGFORGE_H 18
-- typedef cf_builder 58
-- typedef cf_config 59
-- cf_builder_read 259-261
-- #define CF_EXT_REF 270
-- #define CF_EXT_INCLUDE 271
-- #define CF_EXT_IMPORT 272
-- #define CF_EXT_EXPR 273
-- struct cf_include_loader 285-290
-- struct cf_file_source_options 342-358
-- #define cf_file_source_options_init 369
-- #define CF_BUILDER_CODECS 480
-- struct cf_limit_options 701-705
-- cf_define_b_ 782-784
-- cf_define_i_ 785-787
-- cf_define_t_ 788-790
-- cf_define_r_ 792-794
-- #define CF_DEFINE_REAL_ 795
-- #define CF_DEFINE_REAL_ 797
-- #define CF_DEFINE 799
-- cf_define_tl_ 822-832
-- #define CF_C11_KEY_ 841
-- #define CF_C11_RANGE_ 844
-- #define CF_C11_LEN_ 850
-- #define CF_C11_DEFAULTED_ 857
-- #define CF_C11_CHECKED_ 860
-- #define CF_DEFINE_INT 867
-- #define CF_DEFINE_TEXT 872
-- #define CF_MISSING_SILENT 900
-- typedef cf_ask_fn 922
-- typedef cf_error_handler 933
-- struct cf_error_options 937-945
-- enum cf_sizing 1005-1009
-- struct cf_sizing_options 1011-1016
-- #define CF_UNDERFLOW_ZERO 1042
-- #define CF_UNDERFLOW_REFUSE 1043
-- #define CF_NONFINITE_REFUSE 1044
-- #define CF_NONFINITE_ACCEPT 1045
-- #define CF_OVERFLOW_REFUSE 1048
-- #define CF_OVERFLOW_TEXT 1049
-- struct cf_number_options 1055-1062
-- cf_get_int_ 1180-1190
-- cf_get_long_ 1191-1201
-- cf_get_llong_ 1202-1209
-- cf_get_bool_ 1210-1217
-- cf_get_text_ 1218-1221
-- #define CF_GET_REAL_ 1223
-- #define CF_GET_REAL_ 1225
-- #define cf_get 1227
-- enum cf_misread_kind 1254-1257
-- enum cf_change 1327-1332
-- typedef cf_diff_fn 1339
-- struct cf_serve_options 1462-1466
-- #define CF_SERVE_OPTIONS_INIT 1469
-- typedef cf_watcher 1711
+- typedef cf_builder 59
+- typedef cf_config 60
+- cf_builder_read 260-262
+- #define CF_EXT_REF 271
+- #define CF_EXT_INCLUDE 272
+- #define CF_EXT_IMPORT 273
+- #define CF_EXT_EXPR 274
+- struct cf_include_loader 286-291
+- struct cf_file_source_options 343-359
+- #define cf_file_source_options_init 370
+- #define CF_BUILDER_CODECS 481
+- struct cf_limit_options 702-706
+- cf_define_b_ 783-785
+- cf_define_i_ 786-788
+- cf_define_t_ 789-791
+- cf_define_r_ 793-795
+- #define CF_DEFINE_REAL_ 796
+- #define CF_DEFINE_REAL_ 798
+- #define CF_DEFINE 800
+- cf_define_tl_ 823-833
+- #define CF_C11_KEY_ 842
+- #define CF_C11_RANGE_ 845
+- #define CF_C11_LEN_ 851
+- #define CF_C11_DEFAULTED_ 858
+- #define CF_C11_CHECKED_ 861
+- #define CF_DEFINE_INT 868
+- #define CF_DEFINE_TEXT 873
+- #define CF_MISSING_SILENT 901
+- typedef cf_ask_fn 923
+- typedef cf_error_handler 934
+- struct cf_error_options 938-946
+- enum cf_sizing 1006-1010
+- struct cf_sizing_options 1012-1017
+- #define CF_UNDERFLOW_ZERO 1043
+- #define CF_UNDERFLOW_REFUSE 1044
+- #define CF_NONFINITE_REFUSE 1045
+- #define CF_NONFINITE_ACCEPT 1046
+- #define CF_OVERFLOW_REFUSE 1049
+- #define CF_OVERFLOW_TEXT 1050
+- struct cf_number_options 1056-1063
+- cf_get_int_ 1181-1191
+- cf_get_long_ 1192-1202
+- cf_get_llong_ 1203-1210
+- cf_get_bool_ 1211-1218
+- cf_get_text_ 1219-1222
+- #define CF_GET_REAL_ 1224
+- #define CF_GET_REAL_ 1226
+- #define cf_get 1228
+- enum cf_misread_kind 1255-1258
+- enum cf_change 1328-1333
+- typedef cf_diff_fn 1340
+- struct cf_serve_options 1463-1467
+- #define CF_SERVE_OPTIONS_INIT 1470
+- typedef cf_watcher 1712
 `lib/config/src/bridge/dir.c`
 - struct dir_state 37-51
 - typedef dir_name 64
@@ -2033,6 +2036,18 @@
 - cf_ks_inspect 193-196
 - cf_ks_explain_redacted 198-219
 - cf_ks_inspect_redacted 221-316
+`lib/config/src/diag/provenance.c`
+- struct prov_source 21-25
+- struct cf_provenance 27-36
+- cf_provenance_new 38-52
+- cf_provenance_free 54-58
+- prov_has_rank 60-67
+- cf_provenance_source 69-97
+- cf_provenance_add 99-108
+- prov_define 111-125
+- cf_provenance_secret 127-136
+- prov_close 139-173
+- cf_provenance_report 175-188
 `lib/config/src/diag/report.c`
 - report_quote_z 43-49
 - report_z_field 51-54
@@ -2437,13 +2452,13 @@
 - struct cf_lock 24-27
 - struct cf_locker 29-42
 `lib/platform/include/configforge/cf_platform.h`
-- #define CONFIGFORGE_CF_PLATFORM_H 30
-- #define CF_PLATFORM_NAME_MAX 139
-- struct cf_platform_reg_value 202-210
-- typedef cf_platform_reg_fn 214
-- struct cf_platform_pref_event 249-262
-- typedef cf_platform_pref_fn 266
-- typedef cf_platform_wake 428
+- #define CONFIGFORGE_CF_PLATFORM_H 31
+- #define CF_PLATFORM_NAME_MAX 140
+- struct cf_platform_reg_value 203-211
+- typedef cf_platform_reg_fn 215
+- struct cf_platform_pref_event 250-263
+- typedef cf_platform_pref_fn 267
+- typedef cf_platform_wake 429
 `lib/platform/include/configforge/cf_platform_file.h`
 - #define CONFIGFORGE_CF_PLATFORM_FILE_H 19
 - #define CF_PLATFORM_WIN32 41
@@ -6526,6 +6541,8 @@
 - read_contract 910-920
 - run_all 922-957
 - tool_main 959-1032
+`tools/doctor/adapters.c`
+- doctor_write_report 11-31
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
 - text_field 51-79
@@ -6551,10 +6568,10 @@
 - tool_main 635-637
 - run 639-891
 `tools/doctor/dotnet.c`
-- dotnet_usage 50-59
-- dotnet_kind 62-81
-- dotnet_provider 87-111
-- doctor_import_dotnet 113-334
+- dotnet_usage 49-58
+- dotnet_kind 61-80
+- dotnet_provider 86-110
+- doctor_import_dotnet 112-295
 `tools/doctor/engine.c`
 - text_at 30-62
 - flag_at 68-79
@@ -6701,10 +6718,10 @@
 - gate_stops 21-26
 - cf_doctor_live_check 35-78
 `tools/doctor/git.c`
-- git_scope 48-56
-- git_origin 62-79
-- git_usage 81-90
-- doctor_import_git 92-267
+- git_scope 44-52
+- git_origin 58-75
+- git_usage 77-86
+- doctor_import_git 88-212
 `tools/doctor/include/configforge/cf_doctor.h`
 - #define CONFIGFORGE_CF_DOCTOR_H 31
 - #define CF_DOCTOR_API 42
@@ -6748,24 +6765,24 @@
 - pull_network 711-758
 - doctor_pull 763-805
 `tools/doctor/spring.c`
-- struct spring_scan 40-61
-- spring_note_skip 63-69
-- spring_origin 74-86
-- spring_property 89-107
-- spring_table 109-138
-- spring_array 140-152
-- spring_scalar 154-187
-- spring_end 189-205
-- spring_kind 210-225
-- spring_read_all 227-253
-- spring_reserve_text 255-257
-- spring_usage 259-268
-- doctor_import_spring 270-376
+- struct spring_scan 40-60
+- spring_note_skip 62-68
+- spring_origin 73-85
+- spring_property 88-104
+- spring_table 106-135
+- spring_array 137-149
+- spring_scalar 151-184
+- spring_end 186-202
+- spring_kind 207-222
+- spring_read_all 224-250
+- spring_reserve_text 252-254
+- spring_usage 256-265
+- doctor_import_spring 267-350
 `tools/doctor/systemd.c`
-- systemd_usage 58-67
-- systemd_space 69-71
-- systemd_key 74-90
-- doctor_import_systemd 92-318
+- systemd_usage 54-63
+- systemd_space 65-67
+- systemd_key 70-86
+- doctor_import_systemd 88-288
 `tools/gen/build.c`
 - build_usage 36-46
 - gen_error_print 48-56

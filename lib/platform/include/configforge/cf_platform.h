@@ -6,8 +6,9 @@
  * are declared only under CF_INTERNAL_API (D-51, D-88), but
  * cf_platform_name and the cf_platform_has_ queries, which are promised:
  * a program may ask what the build can do. So are cf_platform_dir_list,
- * cf_platform_fopen and cf_platform_now_ms (D-345), for which C has no
- * answer either. A program uses the configforge.h functions for the rest.
+ * cf_platform_fopen, cf_platform_now_ms and cf_platform_fd_read, _write
+ * and _nonblock (D-345), for which C has no answer either. A program uses the
+ * configforge.h functions for the rest.
  *
  * Three things a configuration library needs that C89 has no answer
  * for: the process environment, the command line as UTF-8, and a
@@ -95,24 +96,24 @@ CF_NODISCARD CF_API cf_bool cf_platform_has_fd_io(void);
 #if CF_INTERNAL_API
 /* Guarantee: strong. A query on the descriptor; it changes nothing. */
 CF_NODISCARD CF_API cf_bool cf_platform_fd_is_socket(int fd);
+#endif /* CF_INTERNAL_API */
 
 /* Set (`on` true) or clear O_NONBLOCK; returns the flag as it was, 1 or 0, or
-   -1 on failure.
+   -1 on failure. (2.18)
    Guarantee: basic. The flag may be left as it was found when -1 is returned. */
 CF_API int cf_platform_fd_nonblock(int fd, int on);
 
 /* Bytes read (at most `cap`), 0 at end of stream, -1 on failure, -2 when
-   `timeout_ms` passed with nothing to read; negative: no limit.
+   `timeout_ms` passed with nothing to read; negative: no limit. (2.18)
    Guarantee: basic. Nothing but `buf` is written; the descriptor's position is
    the stream's. */
 CF_API long cf_platform_fd_read(int fd, void* buf, size_t cap, long timeout_ms);
 
 /* Every byte of `buf`, or false: each wait is at most `timeout_ms` (negative:
-   no limit). A peer that went away is a false return and never a signal.
+   no limit). A peer that went away is a false return and never a signal. (2.18)
    Guarantee: basic. Some of the bytes may have been written when false is returned. */
 CF_NODISCARD CF_API cf_bool cf_platform_fd_write(int fd, const void* buf, size_t n,
                                                  long timeout_ms);
-#endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *
  * The command line in UTF-8

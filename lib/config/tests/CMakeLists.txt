@@ -29,6 +29,7 @@ set(CF_UNIT_TESTS
     test_read_once
     test_stable
     test_report
+    test_provenance
     test_image
     test_share
     test_iterate

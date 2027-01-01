@@ -36,6 +36,7 @@ endif()
 add_executable(
   doctor
   doctor.c
+  adapters.c
   git.c
   spring.c
   dotnet.c

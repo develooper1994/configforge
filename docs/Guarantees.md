@@ -499,6 +499,9 @@ allocation words (the default where its header says none).
 | `cf_pack_options_init` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_pack_write` | `cf_compress.h` | basic | distinct objects | unsafe | may |
 | `cf_platform_dir_list` | `cf_platform.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_fd_nonblock` | `cf_platform.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_fd_read` | `cf_platform.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_fd_write` | `cf_platform.h` | basic | distinct objects | unsafe | may |
 | `cf_platform_fopen` | `cf_platform_file.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_dir_list` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_environ` | `cf_platform.h` | strong | distinct objects | unsafe | may |
@@ -514,6 +517,12 @@ allocation words (the default where its header says none).
 | `cf_policy_text` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_port_description` | `cf_port.h` | nothrow | distinct objects | unsafe | may |
 | `cf_profile` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_provenance_add` | `cf_provenance.h` | strong | distinct objects | unsafe | may |
+| `cf_provenance_free` | `cf_provenance.h` | nothrow | distinct objects | unsafe | may |
+| `cf_provenance_new` | `cf_provenance.h` | strong | distinct objects | unsafe | may |
+| `cf_provenance_report` | `cf_provenance.h` | basic | distinct objects | unsafe | may |
+| `cf_provenance_secret` | `cf_provenance.h` | strong | distinct objects | unsafe | may |
+| `cf_provenance_source` | `cf_provenance.h` | strong | distinct objects | unsafe | may |
 | `cf_read_count` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_reason_description` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
 | `cf_reason_name` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
@@ -649,7 +658,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 212, strong 164, basic 110, not yet 0
+nothrow 213, strong 168, basic 114, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

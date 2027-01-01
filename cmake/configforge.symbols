@@ -339,6 +339,9 @@ cf_pack_open compress
 cf_pack_options_init compress
 cf_pack_write compress
 cf_platform_dir_list
+cf_platform_fd_nonblock
+cf_platform_fd_read
+cf_platform_fd_write
 cf_platform_fopen
 cf_platform_has_dir_list
 cf_platform_has_environ
@@ -354,6 +357,12 @@ cf_platform_now_ms
 cf_policy_text
 cf_port_description
 cf_profile
+cf_provenance_add
+cf_provenance_free
+cf_provenance_new
+cf_provenance_report
+cf_provenance_secret
+cf_provenance_source
 cf_read_count
 cf_reason_description
 cf_reason_name

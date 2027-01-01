@@ -35,15 +35,11 @@
 #include <string.h>
 
 #include "adapters.h"
-#include "../say.h"
 
 #define GIT_SCOPES 5
 
 static const char* const git_scope_names[GIT_SCOPES] = {"command", "worktree", "local",
                                                         "global", "system"};
-
-static const cf_source_vtable git_vt = {
-    sizeof(cf_source_vtable), "git", NULL, NULL, NULL, NULL, NULL};
 
 static int git_scope(const char* s, size_t n) {
     int i;
@@ -90,24 +86,17 @@ static int git_usage(void) {
 }
 
 int doctor_import_git(int argc, char** argv) {
-    static char      line[8192];
-    static char      where[1024];
-    cf_arena*        ar = cf_arena_new(NULL, 1 << 16);
-    cf_keyspace      ks;
-    cf_defset        ds;
-    cf_source        src[GIT_SCOPES];
-    const cf_source* view[GIT_SCOPES];
-    cf_source_view   sv;
-    cf_report_info   info    = CF_REPORT_INFO_INIT;
-    cf_bool          full    = CF_FALSE;
-    const char*      profile = NULL;
-    int              lineno  = 0;
-    unsigned long    skipped = 0;
-    char             first_skipped[CF_KEY_MAX];
-    int              i;
-    size_t           n;
-    char*            out;
-    cf_bool          seen[GIT_SCOPES];
+    static char    line[8192];
+    static char    where[1024];
+    cf_provenance* pv      = cf_provenance_new(NULL);
+    cf_report_info info    = CF_REPORT_INFO_INIT;
+    cf_bool        full    = CF_FALSE;
+    const char*    profile = NULL;
+    int            lineno  = 0;
+    unsigned long  skipped = 0;
+    char           first_skipped[CF_KEY_MAX];
+    int            i;
+    cf_bool        seen[GIT_SCOPES];
 
     for (i = 0; i < argc; ++i) {
         if (strcmp(argv[i], "--full") == 0) {
@@ -115,13 +104,16 @@ int doctor_import_git(int argc, char** argv) {
         } else if (strcmp(argv[i], "--profile") == 0 && i + 1 < argc) {
             profile = argv[++i];
         } else {
-            cf_arena_free(ar);
+            cf_provenance_free(pv);
             return git_usage();
         }
     }
-    if (ar == NULL || !cf_ks_init(&ks, ar, 256) || !cf_defset_init(&ds, ar, 256)) {
+    /* Blind: every key a secret, so the report has presence, origin, length and
+       digest - everything Doctor's rules need and nothing a credential would
+       want. */
+    if (pv == NULL || (!full && !cf_provenance_secret(pv, NULL, 0))) {
         fprintf(stderr, "doctor: cannot start\n");
-        cf_arena_free(ar);
+        cf_provenance_free(pv);
         return 3;
     }
     first_skipped[0] = '\0';
@@ -143,7 +135,7 @@ int doctor_import_git(int argc, char** argv) {
         if (len > 0 && line[len - 1] != '\n' && !feof(stdin)) {
             fprintf(stderr, "doctor: stdin:%d: longer than %u bytes\n", lineno,
                     (unsigned)sizeof line);
-            cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
         while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
@@ -162,14 +154,14 @@ int doctor_import_git(int argc, char** argv) {
                     "doctor: stdin:%d: expected scope, origin and key; run git "
                     "config --list --show-origin --show-scope\n",
                     lineno);
-            cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
         scope = git_scope(p, (size_t)(tab1 - p));
         if (scope < 0) {
             fprintf(stderr, "doctor: stdin:%d: unknown scope '%.*s'\n", lineno,
                     (int)(tab1 - p), p);
-            cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
         git_origin(tab1 + 1, tab2, where, sizeof where);
@@ -192,76 +184,29 @@ int doctor_import_git(int argc, char** argv) {
             continue;
         }
         cf_value_text(&v, value, strlen(value));
-        if (!cf_ks_add(&ks, p, klen, scope * 10, &v, where)) {
+        if (!cf_provenance_add(pv, scope * 10, p, klen, &v, CF_FALSE, where)) {
             fprintf(stderr, "doctor: stdin:%d: cannot record it\n", lineno);
-            cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 3;
         }
         seen[scope] = CF_TRUE;
     }
     if (ferror(stdin)) {
         fprintf(stderr, "doctor: cannot read standard input\n");
-        cf_arena_free(ar);
+        cf_provenance_free(pv);
         return 2;
     }
-    if (!cf_ks_resolve(&ks)) {
-        fprintf(stderr, "doctor: out of memory resolving\n");
-        cf_arena_free(ar);
-        return 3;
-    }
-
-    /* Blind: every key a sensitive one, so the writer records presence,
-       origin, length and digest - everything Doctor's rules need and
-       nothing a credential would want. */
-    if (!full) {
-        size_t k;
-        for (k = 0; k < cf_ks_count(&ks); ++k) {
-            const cf_entry* e   = cf_ks_at(&ks, k);
-            cf_error        err = CF_ERROR_INIT;
-            /* In the arena, because a definition keeps its key. */
-            const char* key = cf_arena_dup(ar, e->key, e->keylen);
-            if (key == NULL || !cf_def_text(&ds, key, NULL, CF_SENSITIVE, &err)) {
-                fputs("doctor: ", stderr);
-                tool_line(stderr, err.message);
-                cf_arena_free(ar);
-                return 3;
-            }
-        }
-    }
-
-    sv.count = 0;
     for (i = 0; i < GIT_SCOPES; ++i) {
-        if (!seen[i]) {
-            continue;
+        if (seen[i] && !cf_provenance_source(pv, git_scope_names[i], "git", i * 10)) {
+            fprintf(stderr, "doctor: out of memory\n");
+            cf_provenance_free(pv);
+            return 3;
         }
-        memset(&src[i], 0, sizeof src[i]);
-        src[i].vt        = &git_vt;
-        src[i].name      = git_scope_names[i];
-        src[i].rank      = i * 10;
-        view[sv.count++] = &src[i];
     }
-    sv.items = view;
-
     info.mode        = full ? CF_REPORT_FULL : CF_REPORT_BLIND;
     info.profile     = profile;
     info.application = "git";
-
-    n   = cf_report_write(&ks, full ? NULL : &ds, &sv, &info, NULL, 0);
-    out = (char*)cf_arena_alloc(ar, n + 1);
-    if (out == NULL) {
-        fprintf(stderr, "doctor: out of memory writing\n");
-        cf_arena_free(ar);
-        return 3;
-    }
-    cf_report_write(&ks, full ? NULL : &ds, &sv, &info, out, n + 1);
-    fwrite(out, 1, n, stdout);
-    if (skipped > 0) {
-        /* Said, not hidden: a key left out is a key no rule looked at. */
-        fprintf(stderr,
-                "doctor: %lu key(s) left out because a report key cannot carry "
-                "them, e.g. %s\n",
-                skipped, first_skipped);
-    }
-    cf_arena_free(ar);
-    return 0;
+    i                = doctor_write_report(pv, &info, skipped, first_skipped);
+    cf_provenance_free(pv);
+    return i;
 }

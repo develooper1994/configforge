@@ -118,6 +118,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_platform.h`](#cf_platformh) - 38
 - [`cf_platform_file.h`](#cf_platform_fileh) - 13
 - [`cf_port.h`](#cf_porth) - 14
+- [`cf_provenance.h`](#cf_provenanceh) - 6
 - [`cf_report.h`](#cf_reporth) - 7
 - [`cf_serialize.h`](#cf_serializeh) - 60
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
@@ -6429,8 +6430,9 @@ outside the 1.x promise - a minor release may change it. Its functions
 are declared only under CF_INTERNAL_API (D-51, D-88), but
 cf_platform_name and the cf_platform_has_ queries, which are promised:
 a program may ask what the build can do. So are cf_platform_dir_list,
-cf_platform_fopen and cf_platform_now_ms (D-345), for which C has no
-answer either. A program uses the configforge.h functions for the rest.
+cf_platform_fopen, cf_platform_now_ms and cf_platform_fd_read, _write
+and _nonblock (D-345), for which C has no answer either. A program uses the
+configforge.h functions for the rest.
 
 Three things a configuration library needs that C89 has no answer
 for: the process environment, the command line as UTF-8, and a
@@ -6540,24 +6542,20 @@ Guarantee: strong. A query on the descriptor; it changes nothing.
 CF_API int cf_platform_fd_nonblock(int fd, int on);
 ```
 
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
 Implementation: [`cf_platform_fd_nonblock` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L43), [`cf_platform_fd_nonblock` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L129), [`cf_platform_fd_nonblock` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1062).
 
 Set (`on` true) or clear O_NONBLOCK; returns the flag as it was, 1 or 0, or
--1 on failure.
+-1 on failure. (2.18)
 Guarantee: basic. The flag may be left as it was found when -1 is returned.
 
 ```c
 CF_API long cf_platform_fd_read(int fd, void* buf, size_t cap, long timeout_ms);
 ```
 
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
 Implementation: [`cf_platform_fd_read` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L49), [`cf_platform_fd_read` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L170), [`cf_platform_fd_read` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1070).
 
 Bytes read (at most `cap`), 0 at end of stream, -1 on failure, -2 when
-`timeout_ms` passed with nothing to read; negative: no limit.
+`timeout_ms` passed with nothing to read; negative: no limit. (2.18)
 Guarantee: basic. Nothing but `buf` is written; the descriptor's position is
 the stream's.
 
@@ -6565,12 +6563,10 @@ the stream's.
 CF_NODISCARD CF_API cf_bool cf_platform_fd_write(int fd, const void* buf, size_t n, long timeout_ms);
 ```
 
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
 Implementation: [`cf_platform_fd_write` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L57), [`cf_platform_fd_write` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L190), [`cf_platform_fd_write` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1109).
 
 Every byte of `buf`, or false: each wait is at most `timeout_ms` (negative:
-no limit). A peer that went away is a false return and never a signal.
+no limit). A peer that went away is a false return and never a signal. (2.18)
 Guarantee: basic. Some of the bytes may have been written when false is returned.
 
 ### The command line in UTF-8
@@ -7375,6 +7371,95 @@ CF_API const char* cf_port_description(void);
 Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L594).
 
 Guarantee: nothrow.
+
+## cf_provenance.h
+
+cf_provenance.h - a provenance report of a configuration that somebody else
+resolved.
+
+cf_report writes the report of a cf_config. An adapter has none: git, Spring or
+systemd has decided, and says which file gave what. It records here what it was
+told, and what comes out is a report that Doctor reads as any other.
+
+    cf_provenance* p    = cf_provenance_new(NULL);
+    cf_report_info info = CF_REPORT_INFO_INIT;
+
+    cf_provenance_source(p, "global", "git", 10);
+    cf_provenance_source(p, "local", "git", 0);
+    cf_provenance_add(p, 10, "user.name", 9, &v, CF_FALSE, "/etc/gitconfig");
+    cf_provenance_secret(p, NULL, 0);
+    n = cf_provenance_report(p, &info, NULL, 0);
+    ... cf_provenance_report(p, &info, buf, n + 1) ...
+    cf_provenance_free(p);
+
+Nothing is read and nothing is decided but what wins: of a key's values, the one
+of the lowest rank, and of two of one source the later.
+
+```c
+CF_NODISCARD CF_API cf_provenance* cf_provenance_new(const cf_allocator* a);
+```
+
+Implementation: [`cf_provenance_new` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L38).
+
+An empty record, its memory from `a`, or from malloc for NULL. NULL for no
+memory. (2.18)
+Guarantee: strong.
+
+```c
+CF_API void cf_provenance_free(cf_provenance* p);
+```
+
+Implementation: [`cf_provenance_free` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L54).
+
+Guarantee: nothrow. NULL is nothing.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_provenance_source(cf_provenance* p, const char* name, const char* kind, int rank);
+```
+
+Implementation: [`cf_provenance_source` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L69).
+
+A source, which the report lists in the order of these calls: its name, what kind it
+is ("file", "env", "git") and its rank, which no other source has; the lower wins.
+Both texts are copied. It may come before or after its values. (2.18)
+Guarantee: strong. CF_FALSE for a NULL argument, a rank that is taken, no room, and
+once a report was written.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_provenance_add(cf_provenance* p, int rank, const char* key, size_t n, const cf_value* v, cf_bool as_text, const char* at);
+```
+
+Implementation: [`cf_provenance_add` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L99).
+
+A value that the source of `rank` gives key[0..n), and where: "app.ini:14:3", or
+NULL. `as_text` is CF_TRUE for a source without types, whose `8080` may be a number.
+All of it is copied. (2.18)
+Guarantee: strong. CF_FALSE for a key that is none (cf_key_valid), no room, and once
+a report was written.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_provenance_secret(cf_provenance* p, const char* key, size_t n);
+```
+
+Implementation: [`cf_provenance_secret` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L127).
+
+The key is a secret: a blind report has the length and a digest of its values and
+not the values. A NULL `key` is every key, for a source that may hold credentials
+anywhere. (2.18)
+Guarantee: strong. CF_FALSE for a key that is none, no room, and once a report was
+written.
+
+```c
+CF_API size_t cf_provenance_report(cf_provenance* p, const cf_report_info* info, char* buf, size_t cap);
+```
+
+Implementation: [`cf_provenance_report` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L175).
+
+The report, as cf_report_write writes one: with a NULL `buf` only the length. The
+record is closed by the first call, and may be written again. 0 and an empty `buf`
+for no room, a value whose source was not given, what cf_report_write refuses, and a
+build without CF_WITH_REPORT. (2.18)
+Guarantee: basic. The record may be closed when it fails.
 
 ## cf_report.h
 

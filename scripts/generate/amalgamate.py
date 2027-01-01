@@ -55,6 +55,7 @@ HEADERS = [
     "cf_image.h",
     "cf_image_share.h",
     "cf_report.h",
+    "cf_provenance.h",
     "cf_live.h",
     "cf_edit.h",
     "configforge.h",
@@ -122,7 +123,7 @@ SOURCES = [
     "config/src/sources/entry.c", "config/src/sources/memory.c", "config/src/sources/defaults.c", "config/src/sources/env.c",
     "config/src/sources/cli.c", "config/src/sources/compat.c", "config/src/sources/snapshot.c", "config/src/sources/appfiles.c", "config/src/sources/search.c",
     "config/src/bridge/flatten.c", "config/src/bridge/include.c", "config/src/bridge/part.c", "config/src/bridge/expr.c", "config/src/bridge/unpack.c", "config/src/bridge/file.c", "config/src/bridge/dotenv.c", "config/src/bridge/dir.c", "config/src/bridge/emit.c", "config/src/bridge/image.c", "config/src/bridge/image_share.c", "config/src/bridge/store.c", "config/src/bridge/secrets.c", "config/src/bridge/registry.c", "config/src/bridge/preferences.c","config/src/bridge/schema.c",
-    "config/src/diag/explain.c", "config/src/diag/report.c", "config/src/diag/diff.c", "config/src/diag/usage.c", "config/src/diag/serve.c",
+    "config/src/diag/explain.c", "config/src/diag/report.c", "config/src/diag/provenance.c", "config/src/diag/diff.c", "config/src/diag/usage.c", "config/src/diag/serve.c",
 ]
 
 # The components, in D-100's order: the public headers of each are in

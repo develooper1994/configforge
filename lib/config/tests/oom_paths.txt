@@ -48,6 +48,12 @@ cf_live_reload|test_oom.c:test_list_reload_sweep
 cf_load|-|its builder is cf_app_builder's, whose allocator is the default one, which a sweep cannot fail; the rest is cf_fields_define and cf_fields_read, swept in lib/config/tests/test_oom_paths.c (try_fields)
 cf_platform_has_private_create|-|a query of the platform: allocates nothing
 cf_report_key_write|-|renders into the caller's buffer, and has no allocator argument
+cf_platform_fd_write|-|allocates nothing: it hands the caller's bytes to the descriptor
+cf_provenance_add|test_provenance.c:test_no_room
+cf_provenance_new|test_provenance.c:test_no_room
+cf_provenance_report|test_provenance.c:test_no_room
+cf_provenance_secret|test_provenance.c:test_no_room
+cf_provenance_source|test_provenance.c:test_no_room
 cf_report_write|-|renders into the caller's buffer, and has no allocator argument
 cf_schema_write|-|renders into the caller's buffer, and has no allocator argument
 cf_sink_write|-|writes into the caller's buffer through a cf_sink: allocates nothing
