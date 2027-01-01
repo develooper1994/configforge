@@ -1192,6 +1192,45 @@ of one reading under callgrind, which has no AVX-512.
 simdjson is ahead of us in `many-tiny` by reading on demand: it hands out what is
 asked for, and gives no events.
 
+## Thrift, FlatBuffers and Cap'n Proto against their own libraries
+
+Measured 2027-01-01 for the first time, MiB of document a second, medians of 41, about
+1 MB each: 9000 records of eight fields, 130,000 integers, as many reals, 18,000 texts.
+Both sides give every value to the program; ours reads the schema at run time and has
+`CF_SINK_NO_PLACES`. The rivals are the distribution's: Thrift 0.19.0, FlatBuffers 2.0.8,
+Cap'n Proto 1.0.1. Not among the comparison's programs.
+
+| Format | The rival's way | Document | ours | rival | ours for one of theirs, GCC and Clang |
+| --- | --- | --- | ---: | ---: | ---: |
+| Thrift, binary | generated C++ | records | 310 | 600 | 0.52, 0.73 |
+| | | integers | 763 | 2172 | 0.35, 0.18 |
+| | | reals | 644 | 2942 | 0.22, 0.20 |
+| | | texts | 2256 | 996 | 2.27, 2.62 |
+| Thrift, compact | generated C++ | records | 340 | 295 | 1.15, 0.95 |
+| | | integers | 232 | 197 | 1.17, 1.12 |
+| | | reals | 514 | 2730 | 0.19, 0.20 |
+| | | texts | 1827 | 784 | 2.33, 2.17 |
+| FlatBuffers | by reflection, verified first | records | 311 | 602 | 0.52, 0.60 |
+| | | integers | 341 | 2247 | 0.15, 0.23 |
+| | | reals | 601 | 3030 | 0.20, 0.23 |
+| | | texts | 1577 | 20973 | 0.08, 0.09 |
+| Cap'n Proto | `DynamicStruct`, a schema at run time | records | 329 | 105 | 3.14, 3.55 |
+| | | integers | 484 | 484 | 1.00, 0.78 |
+| | | reals | 424 | 487 | 0.87, 0.71 |
+| | | texts | 1662 | 1505 | 1.10, 1.14 |
+| Cap'n Proto, packed | the same | records | 146 | 81 | 1.80, 1.72 |
+| | | integers | 53 | 144 | 0.37, 0.57 |
+| | | reals | 404 | 425 | 0.95, 1.07 |
+| | | texts | 375 | 577 | 0.65, 0.87 |
+
+- FlatBuffers' generated code, which checks the buffer and then takes each value from where
+  it lies, is 7 to 80 times as fast as ours. That format is made to be read in place, and a
+  reader that gives every value away does not compete with it.
+- FlatBuffers' checks do not ask whether a text is UTF-8; ours do.
+- Ours is weakest in lists of numbers. By callgrind an element there goes through all that a
+  field of any type does (`th_value`, `fb_value`, `cp_scalar`), which Protocol Buffers' and
+  CBOR's lists no longer do; and a packed message is unpacked byte by byte, twice.
+
 ## Writing against other libraries
 
 Measured 2027-01-01, `cfb_compare --mode write`: JSON without blanks, MiB of output
