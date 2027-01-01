@@ -6,16 +6,16 @@ State of 2026-12-26, by Claude-Platform. Check each line against the tree and th
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
 
-## 0. Where it stopped, 2026-12-31
+## 0. Where it stopped, 2027-01-01
 
-Released and tagged up to 2.14.0. 2.15.0 is dated and on its way: `claude/bold-bell-vnym56`
-to `dev`, then `dev` to `main`; the tag on `main`'s commit is the maintainer's. After it is
-published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` and `hard.py`.
+Released and tagged up to 2.14.0. 2.15.0 is in `main` (`2f743462`); its tag `v2.15.0` on that
+commit is the maintainer's. After it is published: the recipes (docs/Maintaining.md),
+bench.yml from `main`, `page.py` and `hard.py`.
 
-2.16.0 is `claude/batch-19`: every card that was parked (the maintainer, 2026-12-31), in the
-order of `docs/plan/Layout.md` there. The features are done (Q-14-m, Q-17-m, Q-18-m, Q-19-m).
-The speed (P-20, P-21-m) is done too: no card is open, and its review, full CI and release
-are left.
+2.16.0 is dated and on its way: `claude/batch-19` to `dev`, then `dev` to `main`. Every card
+of it is done, and its code was reviewed by its author alone.
+
+2.17.0 is the writers that need a schema: W-6 to W-9 (docs/plan/W-writers.md).
 
 What is below this section is older.
 
