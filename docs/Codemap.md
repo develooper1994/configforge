@@ -5645,10 +5645,10 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 39-47
-- help 49-162
-- usage 164-167
-- codec_command 169-247
-- tool_main 249-251
+- help 49-161
+- usage 163-166
+- codec_command 168-246
+- tool_main 248-250
 `tools/codec/codec.h`
 - struct codec_schema 95-104
 - enum codec_missing 113-117
@@ -6142,13 +6142,13 @@
 - ty_comment 628-653
 - ty_node 656-740
 - ty_lines 742-775
-- td_yaml 777-788
-- td_space 794-796
-- td_bytes 799-819
-- td_run 822-834
-- td_tidy 837-884
-- td_usage 886-891
-- codec_tidy 893-958
+- td_yaml 777-789
+- td_space 795-797
+- td_bytes 800-820
+- td_run 823-835
+- td_tidy 838-885
+- td_usage 887-892
+- codec_tidy 894-959
 `tools/codec/train.c`
 - struct tr_set 31-37
 - tr_usage 39-42

@@ -784,6 +784,7 @@ static const char* td_yaml(const cf_blob* in, td_text* out) {
     s.unit = codec_yaml_level(in);
     s.out  = out;
     ty_lines(&s);
+    s.out = NULL; /* the caller's, and s stays */
     return s.fault;
 }
 

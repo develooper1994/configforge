@@ -76,8 +76,8 @@ static void help(FILE* to) {
         "                                 [--compact] [--compress gzip|zstd]\n",
         "                                 the document rewritten in its own format\n",
         "  configforge codec format <file> --keep-comments\n",
-        "                                 [--as json|json5|toml|yaml] [--write | --out "
-        "<file>]\n",
+        "                                 [--as json|json5|toml|yaml]\n",
+        "                                 [--write | --out <file>]\n",
         "                                 its white space set right, nothing else\n",
         "  configforge codec get <file> <key> [--as <format>]\n",
         "                                 the value of one key\n",
@@ -145,9 +145,8 @@ static void help(FILE* to) {
         "                                 it may be\n",
         "  configforge codec repair <file> [--as json|yaml] [--truncated]\n",
         "                                 [--write | --out <file>]\n",
-        "                                 a document that does not read, mended "
-        "where\n",
-        "                                 the fault has one meaning\n",
+        "                                 a document that does not read, mended\n",
+        "                                 where the fault has one meaning\n",
         "  configforge codec train <file>... --out <file> [--size <bytes>]\n",
         "                                 a zstd dictionary from files of one kind\n",
         "  configforge codec --version\n",
