@@ -29,7 +29,7 @@ static void test_steps(void) {
     size_t   step;
 
     for (step = 0u; step < 100000u; ++step) {
-        cfi_place_none(&place, NULL, "x");
+        cfi_place_none(&place, 0u, "x");
         bad += wrong("f", 100000000u);
         bad += wrong("f", 100000000u + step);
         bad += wrong("f", 100000000u + step + (step * 997u));
@@ -49,7 +49,7 @@ static void test_ways(void) {
 
     for (i = 0; i < sizeof off / sizeof off[0]; ++i) {
         for (k = 0; k < sizeof off / sizeof off[0]; ++k) {
-            cfi_place_none(&place, NULL, "x");
+            cfi_place_none(&place, 0u, "x");
             bad += wrong("name", off[i]);
             bad += wrong("name", off[k]);
             bad += wrong("name", off[k] - ((off[k] != 0u) ? 1u : 0u));

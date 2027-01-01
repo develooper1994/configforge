@@ -369,7 +369,7 @@ static cf_bool rp_cut_off(rp_scan* s, cf_bool truncated) {
 
 /* `s->p` mended into `s->out`, which has room for a comma a byte and for all the ends:
    false when it was refused, with the reason on stderr. */
-static cf_bool rp_json(rp_scan* s, cf_bool truncated) {
+static CF_NOINLINE cf_bool rp_json(rp_scan* s, cf_bool truncated) {
     cf_bool ok = CF_TRUE;
 
     s->state = RP_VALUE;
@@ -530,8 +530,8 @@ static rp_place rp_first_tab(const cf_blob* in) {
 
 /* `in` with its tabs as spaces, `n` bytes in `out`: the widths a tab may have are all
    tried, and those that read have to be one document. */
-static cf_bool rp_yaml(const char* path, const cf_codec* c, const cf_blob* in,
-                       char* out, size_t* n) {
+static CF_NOINLINE cf_bool rp_yaml(const char* path, const cf_codec* c,
+                                   const cf_blob* in, char* out, size_t* n) {
     static cf_error err  = CF_ERROR_INIT;
     const size_t    like = codec_yaml_level(in);
     cf_dom*         kept = NULL;
@@ -665,8 +665,10 @@ static void rp_hint(const char* path, const cf_blob* in, cf_arena* ar) {
 }
 
 /* `in` mended into *p, *n; *changes says whether it was: the exit code. */
-static int rp_mend(const rp_args* a, const cf_codec* c, cf_arena* ar, cf_blob* in,
-                   const char** p, size_t* n, cf_bool* changed) {
+/* Apart, as rp_json and rp_yaml are: their texts are not one frame. */
+static CF_NOINLINE int rp_mend(const rp_args* a, const cf_codec* c, cf_arena* ar,
+                               cf_blob* in, const char** p, size_t* n,
+                               cf_bool* changed) {
     static rp_scan  s;
     static cf_error err  = CF_ERROR_INIT;
     const cf_bool   json = (strcmp(c->name, "json") == 0) ? CF_TRUE : CF_FALSE;

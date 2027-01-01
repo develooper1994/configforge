@@ -1810,6 +1810,7 @@ with a number, or order text by its own collation, and so does SQLite where
 a relation is bound to a column that declares one. A `SELECT` without
 `FROM` has no standard spelling and is not exported.
 
+<a id="emit-c"></a>
 ### --emit-c
 
 `--emit-c <name>` runs no statement either. It prints a C file with one

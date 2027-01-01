@@ -31,7 +31,7 @@ void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
     s->out    = out;
     s->err    = err;
     s->most   = CF_MAX_DEPTH;
-    cfi_place_none(&s->place, out, s->name);
+    cfi_place_none(&s->place, cfi_sink_numbers(out), s->name);
 }
 
 #if CF_WITH_STREAM
@@ -50,7 +50,7 @@ cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* 
     s->out    = out;
     s->err    = err;
     s->most   = CF_MAX_DEPTH;
-    cfi_place_none(&s->place, out, s->name);
+    cfi_place_none(&s->place, cfi_sink_numbers(out), s->name);
     return CF_TRUE;
 }
 #endif

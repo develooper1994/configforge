@@ -144,11 +144,13 @@ typedef struct cfi_place {
     cf_bool none; /* the sink reads no place: `loc` is the name alone */
 } cfi_place;
 
-CF_INLINE void cfi_place_none(cfi_place* at, const cf_doc_sink* out, const char* name) {
-    at->n     = 0;
-    at->off   = 0;
-    at->until = 0;
-    at->none = ((cfi_sink_numbers(out) & CF_SINK_NO_PLACES) != 0u) ? CF_TRUE : CF_FALSE;
+/* `numbers` is the sink's (cfi_sink_numbers), asked by the caller: a test that holds
+   window.c itself links a library that does not export it. */
+CF_INLINE void cfi_place_none(cfi_place* at, unsigned numbers, const char* name) {
+    at->n        = 0;
+    at->off      = 0;
+    at->until    = 0;
+    at->none     = ((numbers & CF_SINK_NO_PLACES) != 0u) ? CF_TRUE : CF_FALSE;
     at->loc.file = name;
     at->loc.line = 0u;
     at->loc.col  = 0u;

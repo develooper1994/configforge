@@ -5060,18 +5060,18 @@
 - cfi_big_at 99-114
 - cfi_little_at 117-132
 - struct cfi_place 135-145
-- cfi_place_none 147-155
-- place_store 164-175
-- place_digits 179-187
-- cfi_place_at 193-211
-- struct cfi_text 215-228
-- cfi_text_open 234-244
-- cfi_text_offset 250-252
-- cfi_text_col 254-258
-- cfi_text_failed 261-263
-- cfi_text_short 266-270
-- typedef cfi_text_ends 278
-- cfi_text_skip 292-297
+- cfi_place_none 149-157
+- place_store 166-177
+- place_digits 181-189
+- cfi_place_at 195-213
+- struct cfi_text 217-230
+- cfi_text_open 236-246
+- cfi_text_offset 252-254
+- cfi_text_col 256-260
+- cfi_text_failed 263-265
+- cfi_text_short 268-272
+- typedef cfi_text_ends 280
+- cfi_text_skip 294-299
 `lib/serialize/src/xml.c`
 - struct xml_name 93-96
 - struct xml_slot 102-106
@@ -5986,9 +5986,9 @@
 - rp_fence 590-626
 - rp_reads 630-653
 - rp_hint 656-665
-- rp_mend 668-722
-- rp_parse 724-752
-- codec_repair 754-796
+- rp_mend 669-724
+- rp_parse 726-754
+- codec_repair 756-798
 `tools/codec/schema.c`
 - struct sc_kind 14-17
 - codec_schema_flag 26-32

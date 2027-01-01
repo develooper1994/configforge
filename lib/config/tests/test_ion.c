@@ -515,7 +515,8 @@ static void test_many_names(void) {
     cf_sink_terminate(&sink);
     cf_dom_free(d);
     cf_error_clear(&err);
-    for (i = 0u, k = 0u; back[i] != '\0'; ++i) { /* without the blanks */
+    k = 0u;
+    for (i = 0u; back[i] != '\0'; ++i) { /* without the blanks */
         if ((back[i] != ' ') && (back[i] != '\n')) {
             back[k++] = back[i];
         }

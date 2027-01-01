@@ -995,7 +995,7 @@ static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
     s.v.p    = s.v.base;
     s.v.end  = s.v.base + ((in->p != NULL) ? in->n : 0);
     s.name   = (in->name != NULL) ? in->name : "<cbor>";
-    cfi_place_none(&s.place, out, s.name);
+    cfi_place_none(&s.place, cfi_sink_numbers(out), s.name);
     s.out       = out;
     s.err       = err;
     s.depth     = 0;
@@ -1080,7 +1080,7 @@ static void cbor_lazy_scan(cbor_scan* s, const cf_blob* in, size_t at, cf_error*
     s->v.end  = s->v.base + ((in->p != NULL) ? in->n : 0);
     s->v.p    = s->v.base + at;
     s->name   = (in->name != NULL) ? in->name : "<cbor>";
-    cfi_place_none(&s->place, NULL, s->name);
+    cfi_place_none(&s->place, 0u, s->name);
     s->err  = err;
     s->most = CF_MAX_DEPTH; /* an index keeps the build's levels */
 }

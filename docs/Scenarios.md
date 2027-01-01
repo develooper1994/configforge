@@ -167,7 +167,7 @@ configforge query "SELECT name, port FROM s WHERE port > 8000" \
 ```
 
 `big_ports(&doc, each_row, ctx, &err)` calls `each_row` for every row
-([Tools.md](Tools.md#--emit-c)).
+([Tools.md](Tools.md#emit-c)).
 
 ### Ask a log a question
 
