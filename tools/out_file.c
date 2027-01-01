@@ -105,6 +105,13 @@ int out_file_regular(const char* path) {
     return stat(path, &st) == 0 && S_ISREG(st.st_mode);
 }
 
+int out_file_small(const char* path, unsigned long most) {
+    struct stat st;
+
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size >= 0 &&
+           (unsigned long)st.st_size <= most;
+}
+
 /* A link that leads nowhere is there. */
 int out_file_there(const char* path) {
     struct stat st;
@@ -201,6 +208,17 @@ int out_file_regular(const char* path) {
     return 1;
 }
 
+int out_file_small(const char* path, unsigned long most) {
+    WIN32_FILE_ATTRIBUTE_DATA is;
+    wchar_t                   wide[CF_PATH_MAX];
+
+    return MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, CF_PATH_MAX) != 0 &&
+           GetFileAttributesExW(wide, GetFileExInfoStandard, &is) != 0 &&
+           (is.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_DEVICE)) ==
+               0 &&
+           is.nFileSizeHigh == 0 && is.nFileSizeLow <= most;
+}
+
 int out_file_there(const char* path) {
     return out_attributes(path) != INVALID_FILE_ATTRIBUTES;
 }
@@ -225,6 +243,12 @@ int out_file_same(const char* a, const char* b) {
 int out_file_regular(const char* path) {
     (void)path;
     return 1;
+}
+
+int out_file_small(const char* path, unsigned long most) {
+    (void)path;
+    (void)most;
+    return 0;
 }
 
 int out_file_there(const char* path) {

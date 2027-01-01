@@ -40,6 +40,10 @@ int out_file_there(const char* path);
    be read again and put back. */
 int out_file_regular(const char* path);
 
+/* Whether `path` is a regular file of at most `most` bytes; 0 where the system does not
+   say. */
+int out_file_small(const char* path, unsigned long most);
+
 /* A file a tool has made and takes back. Nonzero when it is gone. */
 int out_file_remove(const char* path);
 

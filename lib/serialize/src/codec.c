@@ -13,11 +13,17 @@
 #include "configforge/cf_encoding.h"
 #include "codecs_internal.h"
 #include "bson_internal.h"
+#include "braces_internal.h"
 #include "cbor_internal.h"
 #include "csv_internal.h"
 #include "ini_internal.h"
+#include "properties_internal.h"
 #include "json_internal.h"
+#include "kdl_internal.h"
 #include "msgpack_internal.h"
+#include "plist_internal.h"
+#include "ion_internal.h"
+#include "bencode_internal.h"
 #include "smile_internal.h"
 #include "toml_internal.h"
 #include "ubjson_internal.h"
@@ -501,6 +507,12 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
         !cf_encoding_check(in->name, in->p, in->n, err)) {
         return CF_FALSE;
     }
+    /* Most sinks ask for no levels of their own, and are given as they are. */
+    if ((out == NULL) ||
+        (out->size < (offsetof(cf_doc_sink, max_depth) + sizeof out->max_depth)) ||
+        (out->max_depth == 0u)) {
+        return cfi_codec_decode_raw(c, in, out, err);
+    }
     if (!guard_sink(&g, out, (in != NULL) ? in->name : NULL, err, &to)) {
         return CF_FALSE;
     }
@@ -699,7 +711,9 @@ static const cf_format_info cf_formats[] = {
      CF_HOLDS_NULL | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
          CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
      READS_STREAM, NO_LIMIT, DEPTH_MAX},
-    {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, READS_STREAM, NO_LIMIT, 0u},
+    {"properties", ".properties", "CF_WITH_PROPERTIES",
+     CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL, READS_STREAM, (size_t)CF_KEY_MAX - 2u,
+     DEPTH_MAX},
     /* CSV and TSV: a list of tables, and only as "rows" at the top (csv_emit.c) */
     {"csv", ".csv", "CF_WITH_CSV", HOLDS_TABLE, READS_STREAM, NO_LIMIT, 2u},
     {"tsv", ".tsv;.tab", "CF_WITH_CSV", HOLDS_TABLE, READS_STREAM, NO_LIMIT, 2u},
@@ -714,16 +728,28 @@ static const cf_format_info cf_formats[] = {
      DEPTH_MAX},
     {"smile", ".smile;.sml", "CF_WITH_SMILE", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
      DEPTH_MAX},
-    {"ion", ".ion;.10n", "CF_WITH_ION", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
-    {"bencode", ".torrent;.bencode", "CF_WITH_BENCODE", 0u, READS_STREAM, NO_LIMIT,
+    {"ion", ".ion;.10n", "CF_WITH_ION", CF_HOLDS_ALL, READS_STREAM, NO_LIMIT,
      DEPTH_MAX},
+    {"bencode", ".torrent;.bencode", "CF_WITH_BENCODE",
+     CF_HOLDS_INT | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
+         CF_HOLDS_EMPTY_NAME | CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
+     READS_STREAM, NO_LIMIT, DEPTH_MAX},
     {"avro", ".avro", "CF_WITH_AVRO", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
-    {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
-    {"hocon", ".hocon", "CF_WITH_HOCON", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
-    {"kdl", ".kdl", "CF_WITH_KDL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", CF_HOLDS_ALL, READS_WHOLE, NO_LIMIT,
+     DEPTH_MAX},
+    {"hocon", ".hocon", "CF_WITH_HOCON", CF_HOLDS_ALL, READS_WHOLE, NO_LIMIT,
+     DEPTH_MAX},
+    {"kdl", ".kdl", "CF_WITH_KDL",
+     HOLDS_SCALARS | CF_HOLDS_NULL | CF_HOLDS_ARRAYS | CF_HOLDS_ANY_NAME |
+         CF_HOLDS_EMPTY_NAME | CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
+     READS_WHOLE, NO_LIMIT, DEPTH_MAX},
     {"html", ".html;.htm", "CF_WITH_HTML", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
-    {"plist", ".plist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
-    {"bplist", ".bplist", "CF_WITH_PLIST", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"plist", ".plist", "CF_WITH_PLIST",
+     HOLDS_SCALARS | HOLDS_ARRAYS | CF_HOLDS_EMPTY_TABLE | CF_HOLDS_ANY_NAME |
+         CF_HOLDS_EMPTY_NAME | CF_HOLDS_LINE_BREAK | CF_REFUSES_NULL,
+     READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"bplist", ".bplist", "CF_WITH_PLIST", CF_HOLDS_ALL, READS_WHOLE, NO_LIMIT,
+     DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u, 0u}};
 
 const char* cf_format_of_path(const char* path) {
@@ -916,8 +942,30 @@ static const deeper* deeper_of(const cf_codec* c) {
 #if CF_WITH_SMILE
         {cfi_smile_encoder, cfi_smile_enc_room, cfi_smile_enc_deepen},
 #endif
+#if CF_WITH_ION
+        {cfi_ion_encoder, cfi_ion_enc_room, cfi_ion_enc_deepen},
+#endif
+#if CF_WITH_BENCODE
+        {cfi_bencode_encoder, cfi_bencode_enc_room, cfi_bencode_enc_deepen},
+#endif
 #if CF_WITH_INI
         {cfi_ini_encoder, NULL, NULL},
+#endif
+#if CF_WITH_PROPERTIES
+        {cfi_properties_encoder, NULL, NULL},
+#endif
+#if CF_WITH_HCL
+        {cfi_hcl_encoder, cfi_brace_enc_room, cfi_brace_enc_deepen},
+#endif
+#if CF_WITH_HOCON
+        {cfi_hocon_encoder, cfi_brace_enc_room, cfi_brace_enc_deepen},
+#endif
+#if CF_WITH_PLIST
+        {cfi_plist_encoder, cfi_plist_enc_room, cfi_plist_enc_deepen},
+        {cfi_bplist_encoder, cfi_bplist_enc_room, cfi_bplist_enc_deepen},
+#endif
+#if CF_WITH_KDL
+        {cfi_kdl_encoder, NULL, cfi_kdl_enc_deepen},
 #endif
 #if CF_WITH_CSV
         {cfi_csv_encoder, NULL, NULL},

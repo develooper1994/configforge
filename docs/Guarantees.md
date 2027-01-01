@@ -435,6 +435,7 @@ allocation words (the default where its header says none).
 | `cf_lazy_name` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
 | `cf_lazy_next` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
 | `cf_lazy_open` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_pick` | `cf_lazy.h` | basic | distinct objects | unsafe | may |
 | `cf_lazy_root` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
 | `cf_lazy_value` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
 | `cf_lex_cli` | `cf_entry.h` | basic | distinct objects | unsafe | may |
@@ -629,7 +630,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 204, strong 156, basic 106, not yet 0
+nothrow 204, strong 156, basic 107, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

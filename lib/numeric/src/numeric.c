@@ -13,6 +13,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
+#include "../../port/src/eight_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -664,6 +665,51 @@ static void gen_digits_whole(cf_u64 m, int d, cf_digits* out) {
     out->n = (int)n;
 }
 
+#if CF_F64_PRODUCT && CF_WORD_LITTLE && CF_HAVE_CLZ64
+#define DIGITS_LOW ((cf_u64)1000000u * (cf_u64)100000000u) /* 10^14 */
+
+/* The same for m from DIGITS_LOW on, which every double but a subnormal one gives: all
+   seventeen digits are made, and the zeros at both ends are counted in the words, so
+   that no step asks how many digits there are. */
+CF_INLINE void gen_digits_full(cf_u64 m, int d, cf_digits* out) {
+    const cf_u32 part  = 100000000u;
+    const cf_u32 up    = (cf_u32)(m / part);
+    const cf_u32 first = up / part;
+    const cf_u64 high  = u64_eight(up - (first * part));
+    const cf_u64 low   = u64_eight((cf_u32)(m % part));
+    const cf_u64 a     = high + EIGHT_ZEROS;
+    const cf_u64 b     = low + EIGHT_ZEROS;
+    const int    from  = (first != 0u) ? 0 : (1 + (__builtin_ctzll(high) / 8));
+    int          end   = 1;
+    char         made[17 + sizeof out->d];
+
+    if (low != (cf_u64)0) {
+        end = 17 - (__builtin_clzll(low) / 8);
+    } else if (high != (cf_u64)0) {
+        end = 9 - (__builtin_clzll(high) / 8);
+    } else {
+        /* the first alone */
+    }
+    made[0] = (char)('0' + (int)first);
+    (void)memcpy(&made[1], &a, sizeof a);
+    (void)memcpy(&made[9], &b, sizeof b);
+    (void)memset(&made[17], '0', sizeof out->d);
+    (void)memcpy(out->d, &made[from], sizeof out->d);
+    out->n = end - from;
+    out->k = (17 - from) - d;
+}
+
+CF_INLINE void gen_digits_of(cf_u64 m, int d, cf_digits* out) {
+    if (m >= DIGITS_LOW) {
+        gen_digits_full(m, d, out);
+    } else {
+        gen_digits_whole(m, d, out);
+    }
+}
+#elif CF_F64_PRODUCT
+#define gen_digits_of gen_digits_whole
+#endif
+
 #if CF_F64_PRODUCT
 /* The shortest text of v by one product, as Schubfach has it (Giulietti): with q such
    that v's gap times 10^q, `gap`, is 1 or more and below 10, the numbers that read back
@@ -713,9 +759,9 @@ static cf_bool gen_digits_product(double v, cf_digits* out) {
         return CF_FALSE;
     }
     if ((a + odd) <= under) {
-        gen_digits_whole(tens, q - 1, out);
+        gen_digits_of(tens, q - 1, out);
     } else if ((b + odd) <= half) {
-        gen_digits_whole(tens + (cf_u64)1, q - 1, out);
+        gen_digits_of(tens + (cf_u64)1, q - 1, out);
     } else {
         const cf_u64 middle = (cf_u64)1 << 63;
 
@@ -732,16 +778,15 @@ static cf_bool gen_digits_product(double v, cf_digits* out) {
                 return CF_FALSE;
             }
             if (part > under) {
-                gen_digits_whole(r.hi + (cf_u64)1, q, out);
+                gen_digits_of(r.hi + (cf_u64)1, q, out);
                 return CF_TRUE;
             }
         }
-        gen_digits_whole(r.hi +
-                             (((r.lo > middle) ||
+        gen_digits_of(r.hi + (((r.lo > middle) ||
                                ((r.lo == middle) && ((r.hi & (cf_u64)1) != (cf_u64)0)))
                                   ? (cf_u64)1
                                   : (cf_u64)0),
-                         q, out);
+                      q, out);
     }
     return CF_TRUE;
 }

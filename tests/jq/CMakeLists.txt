@@ -12,6 +12,7 @@ if(TARGET configforge_jq)
         runtime-error
         atomic-error
         multiple
+        deep
         slow-reader
         time-limit
         memory-limit)

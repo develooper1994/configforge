@@ -23,7 +23,7 @@ the one tree) come in document order on one thread, which bounds the gain.
 
 ## The card P-21-m
 
-[P-21-m](../plan/P-measured.md#p-21-m) is right in its order: many files first,
+P-21-m (closed: [Performance](../Performance.md#one-document-on-many-cores)) is right in its order: many files first,
 then lines, then CSV with quotes, then a list in JSON, and the library starts no
 thread. Four things to change in it:
 

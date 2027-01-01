@@ -15,7 +15,6 @@
 #include "binscan_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
-#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
@@ -103,10 +102,11 @@ typedef struct th_open {
     unsigned had;
     unsigned required;
     /* the others */
-    cf_u64  left; /* elements, and entries of a map */
-    cf_bool value;
-    th_kind key; /* what the document says they are */
-    th_kind elem;
+    cf_u64       left; /* elements, and entries of a map */
+    cf_bool      value;
+    th_kind      key; /* what the document says they are */
+    th_kind      elem;
+    cfi_row_next row;
 } th_open;
 
 typedef struct th_scan {
@@ -922,6 +922,14 @@ static cf_bool th_varint(th_scan* s, size_t start, cf_u64* u) {
     unsigned shift = 0u;
     unsigned c     = 0x80u;
 
+    if (cfi_view_left(&s->b.v) >= 8u) {
+        const size_t n = cfi_varint_near(s->b.v.p, &x);
+
+        if (n != 0u) {
+            s->b.v.p = &s->b.v.p[n];
+            c        = 0u;
+        }
+    }
     while (c >= 0x80u) {
         if (!cfi_bin_next(&s->b, start, &c)) {
             return CF_FALSE;
@@ -1239,7 +1247,7 @@ static cf_bool th_double(th_scan* s, size_t start, const char* name, size_t nlen
             from >>= 8;
         }
     }
-    return cfi_bin_real(&s->b, start, cf_f64_from_bits(bits), name, nlen);
+    return cfi_bin_bits(&s->b, start, bits, name, nlen);
 #else
     (void)name;
     (void)nlen;
@@ -1267,6 +1275,10 @@ static cf_bool th_container(th_scan* s, size_t start, unsigned type, const char*
          ((t->kind == TH_MAP) && (o->key != th_wire(s->types[t->key].kind))))) {
         return cfi_bin_fail(&s->b, start, CF_REASON_STRUCTURE,
                             "elements of another type than the schema's");
+    }
+    if ((t->kind != TH_MAP) && (s->types[t->elem].kind >= TH_BYTE) &&
+        (s->types[t->elem].kind <= TH_DOUBLE)) {
+        o->row = CFI_ROW_NEXT;
     }
     return CF_TRUE;
 }
@@ -1329,7 +1341,7 @@ static cf_bool th_value(th_scan* s, unsigned type, const char* name, size_t nlen
     default: /* a list, a set and a map */
         return th_container(s, start, type, name, nlen);
     }
-    return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
+    return cfi_bin_give(&s->b, start, name, nlen, &v, CF_FALSE);
 }
 
 /* A map's key as a name. */
@@ -1383,6 +1395,55 @@ static cf_bool th_key(th_scan* s, unsigned type, const char** p, size_t* n) {
     return CF_TRUE;
 }
 
+/* The numbers of a list or a set, as far as they are plain ones with their bytes in
+   hand: th_value reads what is left, and says what is wrong. */
+static CF_NOINLINE cf_bool th_row(th_scan* s, th_open* o) {
+    const th_kind kind = s->types[s->types[o->of].elem].kind;
+
+    cfi_row r;
+    cf_u64  n;
+    cf_bool ok = CF_TRUE;
+
+    if ((s->compact != CF_FALSE) && (kind != TH_DOUBLE) && (kind != TH_BYTE)) {
+        const unsigned top = ((unsigned)th_wide(kind) * 8u) - 1u;
+        cf_value       v;
+
+        while ((ok != CF_FALSE) && (o->left != 0u) && (cfi_view_left(&s->b.v) >= 8u)) {
+            const size_t start = th_at(s);
+            cf_u64       u     = (cf_u64)*s->b.v.p;
+            size_t       took  = 1u;
+
+            if (u >= 0x80u) {
+                took = cfi_varint_near(s->b.v.p, &u);
+            }
+            if ((took == 0u) || ((u >> 1) >> top) != 0u) {
+                break;
+            }
+            u      = (u >> 1) ^ ((cf_u64)0u - (u & 1u));
+            v.type = CF_TYPE_INT;
+            (void)memcpy(&v.u.i, &u, sizeof u);
+            s->b.v.p = &s->b.v.p[took];
+            --o->left;
+            ok = cfi_bin_give(&s->b, start, NULL, 0u, &v, CF_FALSE);
+        }
+        return ok;
+    }
+    r.p     = s->b.v.p;
+    r.at    = th_at(s);
+    r.width = (kind == TH_DOUBLE) ? 8u : (unsigned)th_wide(kind);
+    r.step  = (size_t)r.width;
+    r.big   = (s->compact == CF_FALSE) ? CF_TRUE : CF_FALSE;
+    r.of    = (kind == TH_DOUBLE) ? CFI_ROW_REAL : CFI_ROW_SIGNED;
+    n       = (cf_u64)(cfi_view_left(&s->b.v) / r.step);
+    n       = (o->left < n) ? o->left : n;
+    r.left  = n;
+    ok      = cfi_bin_row(&s->b, &r);
+    n -= r.left;
+    s->b.v.p = &s->b.v.p[(size_t)n * r.step];
+    o->left -= n;
+    return ok;
+}
+
 /* The next element of a list, a set or a map; at its end, `*done`. */
 static cf_bool th_element(th_scan* s, th_open* o, cf_bool* done) {
     const char* key  = NULL;
@@ -1400,6 +1461,13 @@ static cf_bool th_element(th_scan* s, th_open* o, cf_bool* done) {
         o->value = CF_FALSE;
         --o->left;
         return th_ignore(s, o->elem);
+    }
+    if (o->row != CFI_ROW_NONE) {
+        if (o->row == CFI_ROW_NEXT) {
+            o->row = CFI_ROW_ALONE;
+            return th_row(s, o);
+        }
+        o->row = CFI_ROW_NEXT;
     }
     --o->left;
     if ((o->kind == TH_MAP) && !th_key(s, s->types[o->of].key, &key, &klen)) {

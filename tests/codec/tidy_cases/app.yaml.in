@@ -1,0 +1,30 @@
+
+
+# top
+server:
+    port:   8080   # the port
+    # before hosts
+    hosts:
+    -   name: a
+        tags: [ x,
+            y ]
+        # after a
+
+
+    -   name: b
+        text: |
+            two
+              deeper
+
+            end
+    plain: one
+        two
+
+        three
+      # odd
+other: "a
+    b"
+base: &b   named
+*b :   y
+? k
+: v

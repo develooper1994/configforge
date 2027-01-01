@@ -41,8 +41,10 @@ set(cf_codec_scripts
     missing
     packed
     recode
+    repair
     schema
     textconv
+    tidy
     train)
 if(CF_WITH_EMIT)
   list(APPEND cf_codec_scripts combine convert duckdb embed patch select split sql)
@@ -67,7 +69,7 @@ foreach(script ${cf_codec_scripts})
       -DUBJSON=${CF_WITH_UBJSON}
       -DSMILE=${CF_WITH_SMILE}
       -DCSV=${CF_WITH_CSV}
-      -DJSONL=${CF_WITH_JSONL}
+      -DJSONL=${CF_WITH_JSONL} -DDOM=${CF_WITH_DOM}
       -DJSON=${CF_WITH_JSON} -DTOML=${CF_WITH_TOML} -DINI=${CF_WITH_INI}
       -DYAML=${CF_WITH_YAML} -DZLIB=${CF_WITH_ZLIB}
       "-DYAML_OTHER=$<OR:$<BOOL:${_CF_YAML_LIBYAML}>,$<BOOL:${_CF_YAML_LIBFYAML}>>"

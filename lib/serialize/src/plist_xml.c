@@ -16,6 +16,7 @@
  */
 
 #include "codecs_internal.h"
+#include "plist_internal.h"
 #include "doc_sink_internal.h"
 #include "digits_internal.h"
 #include "treescan_internal.h"
@@ -940,6 +941,19 @@ static cf_bool px_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
 }
 
 /* Self-encoded, for the binary form is no text; the XML form is checked above. */
+#if CF_WITH_EMIT
+const cf_codec cf_codec_plist = {sizeof(cf_codec),
+                                 "plist",
+                                 ".plist",
+                                 CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
+                                     CF_CODEC_ARRAYS | CF_CODEC_SELF_ENCODED,
+                                 px_decode,
+                                 cfi_plist_encoder,
+                                 sizeof(px_enc),
+                                 NULL,
+                                 NULL,
+                                 NULL};
+#else
 const cf_codec cf_codec_plist = {sizeof(cf_codec),
                                  "plist",
                                  ".plist",
@@ -951,5 +965,6 @@ const cf_codec cf_codec_plist = {sizeof(cf_codec),
                                  NULL,
                                  NULL,
                                  NULL};
+#endif
 
 #endif /* CF_WITH_PLIST */

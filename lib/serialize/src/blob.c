@@ -2,6 +2,7 @@
  * blob.c - whole-document input and measure-or-write output. C89.
  */
 
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
@@ -316,9 +317,19 @@ void cfi_sink_value(cf_sink* out, const cf_value* v) {
         ((out->cap - out->len) > (size_t)SINK_VALUE_ROOM)) {
         char* to = &out->buf[out->len];
 
-        out->len += (v->type == CF_TYPE_INT)
-                        ? cf_i64_to_text(v->u.i, to, SINK_VALUE_ROOM)
-                        : cf_value_to_text(v, to, SINK_VALUE_ROOM);
+        size_t n = 0u;
+
+        if (v->type == CF_TYPE_INT) {
+            n = cf_i64_to_text(v->u.i, to, SINK_VALUE_ROOM);
+#if CF_WITH_REAL
+        } else if (v->type == CF_TYPE_REAL) {
+            n = cf_f64_to_text(v->u.r, to, SINK_VALUE_ROOM);
+#endif
+        } else {
+            /* as text, below */
+        }
+        /* and what is no number, or not a finite one */
+        out->len += (n != 0u) ? n : cf_value_to_text(v, to, SINK_VALUE_ROOM);
     } else {
         char         tmp[CF_VALUE_TEXT_MAX];
         const size_t len = cf_value_to_text(v, tmp, sizeof tmp);

@@ -40,6 +40,7 @@ SCOPED_TESTS = {
     "query.update": "query-sqlite",
     "query.update_db": "query-sqlite",
     "query.files": "query-sqlite",
+    "query.emit_c": "query-sqlite",
     "codec.sql_run": "sqlite",
     "query.remote": "postgres",
     "unit.test_compress": "compress",

@@ -93,10 +93,76 @@ CF_NODISCARD cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name,
                                   size_t nlen, const cf_value* v, cf_bool textual);
 
 #if CF_WITH_REAL
+/* cf_value_real(v, cf_f64_from_bits(bits)), without the two calls. */
+CF_INLINE void cfi_value_bits(cf_value* v, cf_u64 bits) {
+    v->type = CF_TYPE_REAL;
+    (void)memcpy(&v->u.r, &bits, sizeof bits);
+}
+#endif
+
+/* The number at p of seven bits in each byte, the low ones first, which ends within the
+   eight bytes that are there: how many it takes. 0 for a longer one. */
+CF_INLINE size_t cfi_varint_near(const unsigned char* p, cf_u64* u) {
+#if CF_WORD_LITTLE
+    const cf_u64 ones = ((cf_u64)0x01010101u << 32) | (cf_u64)0x01010101u;
+    const cf_u64 two  = ((cf_u64)0x007F007Fu << 32) | (cf_u64)0x007F007Fu;
+    const cf_u64 four = ((cf_u64)0x00003FFFu << 32) | (cf_u64)0x00003FFFu;
+    cf_u64       w;
+    cf_u64       last;
+
+    (void)memcpy(&w, p, sizeof w);
+    last = ~w & (ones * 0x80u); /* the top bit of the bytes that none comes after */
+    if (last == 0u) {
+        return 0u;
+    }
+    w &= (last ^ (last - 1u)) & (ones * 0x7Fu); /* up to the first of them */
+    /* neighbours pushed together: bytes, then pairs, then halves */
+    w  = (w & two) | ((w >> 1) & (two << 7));
+    w  = (w & four) | ((w >> 2) & (four << 14));
+    *u = (w & 0x0FFFFFFFu) | ((w >> 4) & ((cf_u64)0x0FFFFFFFu << 28));
+    return ((size_t)__builtin_ctzll(last) / 8u) + 1u;
+#else
+    cf_u64 x = 0u;
+    size_t n;
+
+    for (n = 0u; n < 8u; ++n) {
+        x |= (cf_u64)(p[n] & 0x7Fu) << (7u * n);
+        if (p[n] < 0x80u) {
+            *u = x;
+            return n + 1u;
+        }
+    }
+    return 0u;
+#endif
+}
+
+/* The same, in the loop that asks: for the values an array or a table has most of,
+   whose reading is not much more than a call. */
+CF_IN_PLACE cf_bool cfi_bin_give(cfi_bin* s, size_t start, const char* name,
+                                 size_t nlen, const cf_value* v, cf_bool textual) {
+    return (s->out->scalar(s->out->ctx, name, nlen, v, textual,
+                           cfi_place_at(&s->place, s->name, start)) != CF_FALSE)
+               ? CF_TRUE
+               : cfi_bin_refused(s, start, name, nlen);
+}
+
+#if CF_WITH_REAL
 /* A real; an infinity and a NaN as their text (D-62), and refused where the document
    is written back. */
 CF_NODISCARD cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
                                   size_t nlen);
+
+/* The number whose bits are `bits`: a finite one without cfi_bin_real. */
+CF_INLINE cf_bool cfi_bin_bits(cfi_bin* s, size_t start, cf_u64 bits, const char* name,
+                               size_t nlen) {
+    cf_value v;
+
+    if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
+        return cfi_bin_real(s, start, cf_f64_from_bits(bits), name, nlen);
+    }
+    cfi_value_bits(&v, bits);
+    return cfi_bin_give(s, start, name, nlen, &v, CF_FALSE);
+}
 #endif
 
 #if CF_WITH_MSGPACK || CF_WITH_BSON || CF_WITH_ION || CF_WITH_PLIST
@@ -106,6 +172,38 @@ CF_NODISCARD cf_bool cfi_bin_datetime(cfi_bin* s, size_t start, cf_i64 seconds,
                                       cf_u32 nanosecond, const char* name, size_t nlen);
 CF_NODISCARD cf_bool cfi_bin_date(cfi_bin* s, size_t start, const char* t, size_t n,
                                   const char* name, size_t nlen);
+#endif
+
+#if CF_WITH_THRIFT || CF_WITH_FLATBUFFERS || CF_WITH_CAPNP
+/* What the numbers of a list are that a schema gives one size. */
+typedef enum cfi_row_of {
+    CFI_ROW_SIGNED = 0,
+    CFI_ROW_UNSIGNED,
+    CFI_ROW_REAL
+} cfi_row_of;
+
+/* A list of numbers that one loop may read: no; the next step is that loop; or the
+   loop stopped, and the next number is read by itself. */
+typedef enum cfi_row_next {
+    CFI_ROW_NONE = 0,
+    CFI_ROW_NEXT,
+    CFI_ROW_ALONE
+} cfi_row_next;
+
+typedef struct cfi_row {
+    const unsigned char* p;     /* the first, and `left` of them are there */
+    size_t               at;    /* the place it is told by */
+    size_t               step;  /* from one to the next */
+    cf_u64               left;  /* counted down as they are given */
+    unsigned             width; /* 1, 2, 4 or 8 bytes; of a real 4 or 8 */
+    cf_bool              big;   /* the high byte first */
+    cfi_row_of           of;
+} cfi_row;
+
+/* The numbers of a list in one loop, which asks nothing of a value but its bits: up to
+   one past 63 bits or not finite, which the reader's own way has words for. CF_FALSE
+   when the sink refused one. */
+CF_NODISCARD cf_bool cfi_bin_row(cfi_bin* s, cfi_row* r);
 #endif
 
 /* The next byte, and the next `n`, at most 8, as a big-endian number: read past. */

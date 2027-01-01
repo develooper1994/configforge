@@ -46,6 +46,7 @@ add_executable(
   source_fn.c
   subset.c
   emit.c
+  emit_c.c
   node_view.c
   ../node_path.c
   ../args.c)

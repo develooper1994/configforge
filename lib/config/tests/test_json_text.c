@@ -139,8 +139,8 @@ static void case_hex(void) {
                               : (c >= 'A' && c <= 'F') ? c - 'A' + 10
                                                        : -1;
             char      doc[40];
-            char      out[4];
-            unsigned  v = 0x1111u;
+            char      out[4] = {0, 0, 0, 0};
+            unsigned  v      = 0x1111u;
 
             strcpy(doc, "{\"k\":\"\\u1111 and more\"}");
             doc[8 + at] = (char)(unsigned char)c;

@@ -1,6 +1,6 @@
 /*
- * ion.c - Amazon Ion 1.0, the binary encoding (amazon-ion.github.io/ion-docs), read.
- * It is not written. C89.
+ * ion.c - Amazon Ion 1.0, the binary encoding (amazon-ion.github.io/ion-docs): the
+ * reader and the codec's table; the writer is ion_emit.c. C89.
  *
  * A version marker, then values, each a byte with its type and its length in it
  * (D-142). The names of a struct, and symbols, are numbers in a table: nine that Ion
@@ -25,6 +25,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+#include "ion_internal.h"
 #include "number_internal.h"
 #include "window_internal.h"
 
@@ -967,6 +968,19 @@ static cf_bool ion_decode_stream(const cf_codec* self, cf_feed* in,
 #define ION_STREAM NULL
 #endif
 
+#if CF_WITH_EMIT
+const cf_codec cf_codec_ion = {sizeof(cf_codec),
+                               "ion",
+                               ".ion;.10n",
+                               CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
+                                   CF_CODEC_ARRAYS | CF_CODEC_BINARY,
+                               ion_decode,
+                               cfi_ion_encoder,
+                               sizeof(ion_enc),
+                               NULL,
+                               NULL,
+                               ION_STREAM};
+#else
 const cf_codec cf_codec_ion = {sizeof(cf_codec),
                                "ion",
                                ".ion;.10n",
@@ -978,5 +992,6 @@ const cf_codec cf_codec_ion = {sizeof(cf_codec),
                                NULL,
                                NULL,
                                ION_STREAM};
+#endif
 
 #endif /* CF_WITH_ION */

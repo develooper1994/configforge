@@ -7,10 +7,10 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 
 ## Open
 
-1. {2.15.0}: Q-17-m (jq programs). Speed, what 2.12.0 does not have of it: P-20 (put off).
+2.16.0: the writers of the formats that describe themselves;
+then speed again, and the release by `HANDOFF.md`.
 
-2.11.0 and 2.12.0 have no card left: what is to do before their releases is in
-`HANDOFF.md`.
+2.17.0: the writers that need a schema or make one, W-6, W-7, W-8, W-9.
 
 A new card is named here, under its version, when it is written.
 
@@ -36,7 +36,7 @@ Tags stay the maintainer's.
 
 Each has the status `parked: not now` or `parked: when asked`, and needs the
 maintainer's own accounts, repository settings, hardware or word: Y-50-m
-(OpenZL), P-21-m (many cores), Q-14-m (C code from a query), Q-18-m (mending a broken document), Q-19-m (tidying with the comments kept), G-12-m (the posting), M-37-m (the repository), L-30-m (MISRA C++),
+(OpenZL), G-12-m (the posting), M-37-m (the repository), L-30-m (MISRA C++),
 L-17-m, L-19-m, P-15-m, M-19-m, M-23-m, M-25-m, M-29-m, M-30-m, G-9-m, M-38-m
 (the release day of 2.2.0). The SIMD backend as a library of its own and the GPU
 are not cards.

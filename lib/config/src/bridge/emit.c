@@ -244,8 +244,8 @@ typedef struct emit_literals {
     cf_doc_sink* encoded;
     cf_sink*     out;
     /* A binary encoder (CF_CODEC_BINARY) doubles each ${ itself, as it writes the
-       text's length, and XML's does, whose attributes go before what is written:
-       nothing is done after them. */
+       text's length, and XML's does, whose attributes go before what is written,
+       and HCL's, where a ${ has an escape of its own: nothing is done after them. */
     cf_bool doubles;
     cf_bool raw; /* emit_filter's: nothing is doubled */
 } emit_literals;
@@ -265,7 +265,7 @@ static cf_bool literal_end(void* ctx) {
     return encoded->end(encoded->ctx);
 }
 
-/* Each built-in writer leaves ${ intact. Keys cannot contain $, so
+/* Each of the other writers leaves ${ intact. Keys cannot contain $, so
    only the scalar's text needs escaping. Work backwards over stored
    bytes, not the measured length: even a truncated output must be the
    prefix of the full escaped document, without allocating a copy. */
@@ -386,10 +386,12 @@ static size_t emit_run_in(const cf_keyspace* ks, const cf_codec* codec,
     if (!emit_deepen(ks, codec, state.b, room, format, err)) {
         return 0;
     }
-    xml = (codec == cf_codec_by_name("xml")) ? CF_TRUE : CF_FALSE;
-    literals.doubles =
-        (xml || (codec->caps & CF_CODEC_BINARY) != 0) ? CF_TRUE : CF_FALSE;
-    literals.raw = f->raw;
+    xml              = (codec == cf_codec_by_name("xml")) ? CF_TRUE : CF_FALSE;
+    literals.doubles = (xml || codec == cf_codec_by_name("hcl") ||
+                        (codec->caps & CF_CODEC_BINARY) != 0)
+                           ? CF_TRUE
+                           : CF_FALSE;
+    literals.raw     = f->raw;
     if (f->raw &&
         (codec == cf_codec_by_name("yaml") || codec == cf_codec_by_name("toml") ||
          codec == cf_codec_by_name("json5"))) {

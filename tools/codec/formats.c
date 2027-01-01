@@ -126,12 +126,18 @@ static void reads_list(const char* name, char* out, size_t cap) {
 }
 
 static void print_row(const char* name, const char* ext, const char* kind,
-                      unsigned bits, cf_bool markdown, cf_bool show_tags) {
+                      unsigned bits, cf_bool writes, cf_bool markdown,
+                      cf_bool show_tags) {
     char reads[64];
 
     reads_list(name, reads, sizeof reads);
     if (markdown) {
-        printf("| %s | %s | %s | %s |", name, ext, kind, reads);
+        /* cf_codec_kind says last whether it is read and written: columns here */
+        const char* const io = strrchr(kind, ',');
+        const int         n  = (io != NULL) ? (int)(io - kind) : (int)strlen(kind);
+
+        printf("| %s | %s | %.*s | %s | %s |", name, ext, n, kind, reads,
+               writes ? "yes" : "no");
     } else {
         printf("%-11s %-22s %s", name, ext, kind);
         if (reads[0] != '\0') {
@@ -218,12 +224,12 @@ int codec_formats(int argc, char** argv) {
     }
     if (markdown) {
         if (show_tags) {
-            fputs("| Format | Extensions | Kind | Read as | Tags |\n"
-                  "| ------ | ---------- | ---- | ------- | ---- |\n",
+            fputs("| Format | Extensions | Kind | Read as | Write | Tags |\n"
+                  "| ------ | ---------- | ---- | ------- | ----- | ---- |\n",
                   stdout);
         } else {
-            fputs("| Format | Extensions | Kind | Read as |\n"
-                  "| ------ | ---------- | ---- | ------- |\n",
+            fputs("| Format | Extensions | Kind | Read as | Write |\n"
+                  "| ------ | ---------- | ---- | ------- | ----- |\n",
                   stdout);
         }
     }
@@ -242,7 +248,9 @@ int codec_formats(int argc, char** argv) {
         }
         ext_list(c->extensions, ext, sizeof ext);
         cf_codec_kind(c, kind, sizeof kind);
-        print_row(c->name, ext, kind, bits, markdown, show_tags);
+        print_row(c->name, ext, kind, bits,
+                  ((c->caps & CF_CODEC_WRITE) != 0u) ? CF_TRUE : CF_FALSE, markdown,
+                  show_tags);
     }
     return 0;
 }

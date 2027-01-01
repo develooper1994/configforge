@@ -228,6 +228,8 @@ BUFFER_OVERRUN_L2 lib/serialize/src/bson.c bs_decode
 BUFFER_OVERRUN_L2 lib/serialize/src/bson.c bs_decode_stream
 BUFFER_OVERRUN_L2 lib/serialize/src/bson.c cfi_bson_decode_writeback
 BUFFER_OVERRUN_L2 lib/serialize/src/capnp.c cfi_capnp_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/cbor.c cbor_decode_stream
+BUFFER_OVERRUN_L2 lib/serialize/src/cbor.c cbor_decode_with
 BUFFER_OVERRUN_L2 lib/serialize/src/cbor.c cfi_cbor_lazy_value
 BUFFER_OVERRUN_L2 lib/serialize/src/flatbuffers.c cfi_flatbuffers_decode
 BUFFER_OVERRUN_L2 lib/serialize/src/ion.c ion_decode

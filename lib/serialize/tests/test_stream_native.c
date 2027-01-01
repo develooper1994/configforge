@@ -575,7 +575,12 @@ static void test_properties(bytes* b) {
         fill(b, "x", WINDOW * 2u);
         check(differs(c, b->p, b->n, &whole) == 0,
               "properties: a line longer than the window");
-        has(whole.words, "too long", "properties: a value that is too long");
+        check(whole.ok, "properties: a value of any length, as it lies there");
+        text(b, "\\t\n");
+        check(differs(c, b->p, b->n, &whole) == 0,
+              "properties: a long value with an escape");
+        check(whole.ok || strstr(whole.words, "too long") != NULL,
+              "properties: read where the sink lends room, else too long");
     }
     for (at = 200u; at <= WINDOW * 2u; at += WINDOW * 2u - 200u) {
         size_t took;

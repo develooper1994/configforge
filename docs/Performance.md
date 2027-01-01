@@ -1171,6 +1171,131 @@ Where it is behind, callgrind says why: a node of the tree is 176 bytes that are
 set to zero twice, a string of JSON is written a byte at a time where it could go a
 run at a time, and SQLite is asked for each column under a lock. The card P-20 has them.
 
+## Where a rival is ahead
+
+Taken 2026-12-31 on 2.16.0's readers: documents of 1 MiB, GCC and Clang, a
+cloud VM of 4 cores with AVX-512, medians of 7 rounds in turn, ours for one of
+the rival's. A cell that is not here is level or ours. Work is the instructions
+of one reading under callgrind, which has no AVX-512.
+
+| Cell | Rival | Time, GCC and Clang | Work, GCC | What was tried, and what is left |
+| ---- | ----- | ------------------- | --------- | -------------------------------- |
+| JSON `many-tiny` (48 bytes each) | simdjson, yyjson | 0.42 and 0.46; 0.77 and 0.79 after a gain of 7 to 12% | 1.86; 1.40 before | What a document costs before its first byte: the state is made in place, a sink with no levels of its own is passed on as it is, a line feed at either end is one step. A shorter way inside the loop over members cost `nest-deep` 33% and was taken back |
+| JSON `whitespace` | simdjson | 0.61 and 0.63 after a gain of 37 and 47% | 1.80, then 1.44 | Its question for a blank, one table look for 64 bytes, is ours for a run (D-309); it asks once for the whole document, we once a run. 64 bytes in one AVX-512 register gave 0 to 7% more and were not kept |
+| XML `nest-deep` | pugixml | 0.78 and 0.62 before a gain of 22 and 10% | 1.77, then 1.67 | No line has more than 4% of the work. We read ahead to know which elements are a list, count places and check UTF-8; pugixml does none of the three |
+| JSON `numbers-edge` | simdjson | 0.83 and 0.90 | 1.13 | The least integer without a second reading cost lists 12 to 16% |
+| JSON `strings-escape` | simdjson | 0.88 and 1.16 | 1.39 | one compiler's |
+| MessagePack `strings-plain`, `strings-utf8`, `keys-prefix` | msgpack-c | 0.36, 0.14, 0.82 (GCC) | not counted | msgpack-c does not check that a text is UTF-8; we do. mpack is 8 to 33 times slower than ours there |
+| MessagePack `array-huge`, `numbers-edge` | mpack | 1.23 and 1.28; 1.23 and 1.09 since a sink can say that it reads no place (D-338); 0.81 and 0.79 (GCC) before | not counted | Its loop calls nothing of its own between two numbers, and neither does ours now; the sign of a number is asked of no branch. What is left is the program's own call for each number, where mpack's caller asks for the next |
+| Protocol Buffers, by a schema read at run time | upb | `reals` 1.10 and 0.88, `ints` 1.78 and 1.87, `records` 1.66 and 1.65, `small` 1.41 and 1.58, `strings` 1.11 and 1.06 | not counted | Both give every value to the program: upb decodes into its arena and the message is walked by reflection. upb's decoding alone is 2 times as fast as ours on records and 10 times on packed doubles, which it copies as they lie. Medians of three, 2027-01-01, with `CF_SINK_NO_PLACES`; not one of the comparison's programs |
+
+simdjson is ahead of us in `many-tiny` by reading on demand: it hands out what is
+asked for, and gives no events.
+
+## Thrift, FlatBuffers and Cap'n Proto against their own libraries
+
+Measured 2027-01-01, MiB of document a second, medians of 5 rounds of 41, about 1 MB
+each: 9000 records of eight fields, 130,000 integers, as many reals, 18,000 texts.
+Both sides give every value to the program; ours reads the schema at run time and has
+`CF_SINK_NO_PLACES`. The rivals are the distribution's: Thrift 0.19.0, FlatBuffers 2.0.8,
+Cap'n Proto 1.0.1. Not among the comparison's programs.
+
+| Format | The rival's way | Document | ours | rival | ours for one of theirs, GCC and Clang |
+| --- | --- | --- | ---: | ---: | ---: |
+| Thrift, binary | generated C++ | records | 482 | 583 | 0.83, 0.81 |
+|  | | integers | 1687 | 2805 | 0.60, 0.54 |
+|  | | reals | 1481 | 3014 | 0.49, 0.68 |
+|  | | texts | 2115 | 954 | 2.22, 2.20 |
+| Thrift, compact | generated C++ | records | 348 | 310 | 1.12, 1.12 |
+|  | | integers | 334 | 197 | 1.70, 1.72 |
+|  | | reals | 1838 | 2931 | 0.63, 0.64 |
+|  | | texts | 1842 | 817 | 2.25, 2.30 |
+| FlatBuffers | by reflection, verified first | records | 535 | 1239 | 0.43, 0.56 |
+|  | | integers | 1801 | 3218 | 0.56, 0.51 |
+|  | | reals | 2007 | 3392 | 0.59, 0.61 |
+|  | | texts | 1918 | 32649 | 0.06, 0.07 |
+| Cap'n Proto | `DynamicStruct`, a schema at run time | records | 474 | 143 | 3.31, 4.32 |
+|  | | integers | 1676 | 475 | 3.53, 3.49 |
+|  | | reals | 1961 | 473 | 4.15, 4.54 |
+|  | | texts | 1639 | 1537 | 1.07, 1.37 |
+| Cap'n Proto, packed | the same | records | 173 | 85 | 2.04, 2.95 |
+|  | | integers | 187 | 152 | 1.23, 1.48 |
+|  | | reals | 1606 | 454 | 3.54, 3.92 |
+|  | | texts | 500 | 612 | 0.82, 1.14 |
+
+- A list of numbers is read in one loop that all three share (`cfi_bin_row`), which asks
+  nothing of a value but its bits: by callgrind a third to a fifth of the work that an
+  element took as a field of any type, and 1.5 to 4.4 times the speed. Nothing else takes
+  over 1.5% more work.
+- A packed message is measured by the bits of its tags and then unpacked without a question
+  for each byte, as Cap'n Proto's own library does: a quarter less work on records, and 1.2
+  to 2.7 times the speed where the rest is the same.
+- FlatBuffers' generated code, which checks the buffer and then takes each value from where
+  it lies, is 8 to 17 times as fast as ours. That format is made to be read in place, and a
+  reader that gives every value away does not compete with it.
+- FlatBuffers' checks do not ask whether a text is UTF-8; ours do.
+
+## Writing against other libraries
+
+Measured 2027-01-01, `cfb_compare --mode write`: JSON without blanks, MiB of output
+a second, medians of 7 rounds in turn, 1 MB documents, one cloud VM of 4 cores. The
+document is read before the clock starts. Ours is a list of events given to the
+encoder, in a buffer whose size is known; the others print the tree they hold into a
+buffer that they grow. Only JSON's rivals have a writer in the comparison, so no other
+format's is here yet.
+
+| Document | ours | yyjson | RapidJSON | cJSON | ours for one of yyjson's, GCC and Clang |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `strings-plain` | 8812 | 3853 | 774 | 342 | 2.29, 2.42 |
+| `strings-utf8` | 6170 | 3954 | 914 | 781 | 1.56, 2.16 |
+| `strings-escape` | 398 | 317 | 253 | 139 | 1.25, 1.06 |
+| `records` | 2331 | 2176 | 872 | 377 | 1.07, 0.88 |
+| `reals` | 242 | 228 | 129 | 14 | 1.06, 0.94 |
+| `array-huge` | 278 | 270 | 236 | 40 | 1.03, 1.07 |
+| `table-wide` | 1096 | 1081 | 486 | 193 | 1.01, 0.97 |
+| `whitespace` | 597 | 671 | 413 | 119 | 0.89, 1.04 |
+| `mixed` | 610 | 844 | 362 | 115 | 0.72, 0.83 |
+| `nest-deep` | 281 | 433 | 267 | 58 | 0.65, 0.70 |
+| `keys-prefix` | 7582 | 13188 | 862 | 760 | 0.57, 0.63 |
+| `numbers-int` | 389 | 779 | 343 | 73 | 0.50, 0.52 |
+| `numbers-edge` | 482 | 995 | 338 | 25 | 0.48, 0.53 |
+| `reals17` | 364 | 786 | 223 | 35 | 0.46, 0.41 |
+
+Texts without an escape are written one and a half to two and a half times as fast as
+yyjson writes them. An integer in a list and a real are written in one step with the
+comma before them, as yyjson reserves the room of a whole value once: against the version
+before, by callgrind, a list of integers takes half the work, and reals take 14 to 19%
+less. What is left behind are long numbers, at half of yyjson's speed: a real of
+seventeen digits is first tried as a short one, which most reals of a configuration are
+and which would cost those a third more the other way about.
+
+## One document on many cores
+
+Measured 2026-12-31 (P-21-m): JSON Lines, a record of some 160 bytes, cut at line ends,
+on the machine above, against one thread. Pieces of 64 KiB to 1 MiB are taken in turn
+from a ring of 16, whichever size was best; the calling thread reads pieces too while
+it waits.
+
+| Document | 4 cores, no order asked | 4 cores, events in one order | the same, with some work a value |
+| -------: | ----------------------- | ---------------------------- | -------------------------------- |
+| 1 MiB | 0.8 times | 1.3 | 1.0 |
+| 4 MiB | 2.9 | 1.5 | 1.0 |
+| 16 MiB | 3.4 | 1.8 | 1.0 |
+| 64 MiB | 4.2 | 1.6 | 1.2 |
+| 256 MiB | 4.2 | 1.6 | 1.0 |
+
+The order is the limit, not the threads: giving the events is one core's work, and what
+the program does with them is as well. On 2 cores the ordered reading gains nothing. A
+first design read all pieces, then gave all events; it reached 2.0 to 2.2 times at 256
+MiB and took 617 MiB beside the document. So the library reads a document on the
+caller's thread. Where no order is asked, the cores are used: `codec check --jobs`
+shares one large JSON Lines file out (D-336), 256 MiB in 228 ms in place of 534, of which
+reading the file is one core's.
+
+A program that needs no order gets the first column with what there is: cut the
+text at line ends, and give each piece to a thread with `cf_codec_by_name("jsonl")`, a sink
+and an arena of its own.
+
 ## Many files
 
 A thousand configuration files of 200 to 4096 bytes, the `conf.d` case

@@ -101,8 +101,8 @@ static void refused_key(const cf_error* err, const char* quoted, const char* wha
 /* EXACT: the same keys, the same text and the same types. UNTYPED is a
    format that carries none (D-39): what is read back is given the types
    that inference gives it, and a real may come back as the text of one
-   (D-24). TEXT_ONLY is INI, which has no types at all: the same keys
-   and the same text, whatever either is called.
+   (D-24). TEXT_ONLY is INI and .properties, which have no types at all: the
+   same keys and the same text, whatever either is called.
 
    A document a format has no syntax for is refused and not written as
    something else. TOML has no null. INI has no array, and no line break
@@ -119,11 +119,13 @@ typedef struct format {
     int lines;  /* and for a line break in a value */
 } format;
 
-static format g_formats[] = {{"json", EXACT, 0, 0, 0},
-                             {"cbor", EXACT, 0, 0, 0},
-                             {"toml", EXACT, 0, 0, 0},
-                             {"yaml", UNTYPED, 0, 0, 0},
-                             {"ini", TEXT_ONLY, 0, 0, 0}};
+static format g_formats[] = {
+    {"json", EXACT, 0, 0, 0},    {"cbor", EXACT, 0, 0, 0},
+    {"toml", EXACT, 0, 0, 0},    {"yaml", UNTYPED, 0, 0, 0},
+    {"ini", TEXT_ONLY, 0, 0, 0}, {"properties", TEXT_ONLY, 0, 0, 0},
+    {"hcl", EXACT, 0, 0, 0},     {"hocon", EXACT, 0, 0, 0},
+    {"kdl", EXACT, 0, 0, 0},     {"bplist", EXACT, 0, 0, 0},
+    {"ion", EXACT, 0, 0, 0},     {"bencode", TEXT_ONLY, 0, 0, 0}};
 
 /* `f`'s arrays, nulls and lines from the table. */
 static void format_from_table(format* f, const cf_codec* c) {
@@ -135,6 +137,9 @@ static void format_from_table(format* f, const cf_codec* c) {
     f->arrays = ((c->caps & CF_CODEC_ARRAYS) != 0u)
                     ? 1
                     : (((c->caps & CF_CODEC_SCALAR_ARRAYS) != 0u) ? 2 : 0);
+    if (strcmp(f->name, "kdl") == 0) {
+        f->arrays = 0; /* one value alone is no array there: test_kdl has them */
+    }
     f->nulls =
         ((holds & CF_HOLDS_NULL) != 0u || (holds & CF_REFUSES_NULL) == 0u) ? 1 : 0;
     f->lines = ((holds & CF_HOLDS_LINE_BREAK) != 0u) ? 1 : 0;
@@ -793,8 +798,13 @@ static void test_shapes(void) {
     size_t i, f;
 
     for (i = 0; i < LEN(shapes); ++i) {
+        const char first = shapes[i].doc[2]; /* of the first name at the top */
+
         for (f = 0; f < g_nhave; ++f) {
-            if (g_have[f]->arrays == 1 || shapes[i].ini) {
+            if (strcmp(g_have[f]->name, "hcl") == 0 && (first == '0' || first == 'c')) {
+                continue; /* "0" at the top is no identifier of HCL's */
+            }
+            if (g_have[f]->arrays == 1 || (g_have[f]->arrays == 2 && shapes[i].ini)) {
                 round_trip_doc(g_have[f], shapes[i].doc, shapes[i].doc);
             }
         }
@@ -1122,7 +1132,14 @@ static void test_trees(void) {
             g.nulls  = fm->nulls;
             g.lines  = fm->lines;
             doc[0]   = '\0';
-            put_object(&g, 0);
+            if (strcmp(fm->name, "hcl") == 0) {
+                /* a name at its top is an identifier; any other is one table in */
+                put(&g, "{\"t\":");
+                put_object(&g, 0);
+                put(&g, "}");
+            } else {
+                put_object(&g, 0);
+            }
             round_trip_doc(fm, doc, doc);
         }
     }

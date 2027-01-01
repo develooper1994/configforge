@@ -68,7 +68,7 @@ system, no generated header, no options.
 `CF_WITH_JQ=ON` in a Linux tools build. Debian and Ubuntu provide
 `libjq-dev`. The enabled tool links the jq 1.7 literal-number API.
 The opt-in build and installed dependency checks are specified in
-[Q-17-m](plan/Q-data.md#q-17-m) and the
+card Q-17-m and the
 [SDK and tools study](research/sdk-tool-boundary.md).
 
 ## 3. Developing the library

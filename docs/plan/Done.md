@@ -460,3 +460,14 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | Q-13 | `UPDATE` of a table in SQLite and PostgreSQL | bf28fd24 | Q-data.md |
 | Q-15 | Texts in `query`: seven functions | 05ff0dc2 | Q-data.md |
 | Q-16 | Texts in `UPDATE` | 21d6456a | Q-data.md |
+| Q-18-m | `codec repair`: a broken document mended | 14f37935 | Q-data.md |
+| Q-14-m | A query as C code: `--emit-c` | 3a2b6423 | Q-data.md |
+| Q-17-m | `configforge jq`: a jq program over any format | aecad31e | Q-data.md |
+| Q-19-m | `codec format --keep-comments` | 61ef2d59 | Q-data.md |
+| P-20 | Where we are weakest first, by code that every format shares | d0e8e504 | P-measured.md |
+| P-21-m | One large document on many cores: measured, not built | 7e1f8ea9 | P-measured.md |
+| W-1 | A writer of `.properties` | b6c9f231 | W-writers.md |
+| W-2 | A writer of KDL | ed6f7adc | W-writers.md |
+| W-3 | Writers of HOCON and HCL | 8408695f | W-writers.md |
+| W-4 | Writers of property lists, XML and binary | 47c59841 | W-writers.md |
+| W-5 | Writers of Bencode and Ion | fd189005 | W-writers.md |

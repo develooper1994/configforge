@@ -6,17 +6,16 @@ State of 2026-12-26, by Claude-Platform. Check each line against the tree and th
 before you build on it. Delete this file in the commit that finishes its last step
 (docs/Plan.md, "The loop").
 
-## 0. Where it stopped, 2026-12-31
+## 0. Where it stopped, 2027-01-01
 
-Released and tagged up to 2.14.0. 2.15.0 is dated and on its way: `claude/bold-bell-vnym56`
-to `dev`, then `dev` to `main`; the tag on `main`'s commit is the maintainer's. After it is
-published: the recipes (docs/Maintaining.md), bench.yml from `main`, `page.py` and `hard.py`.
+Released and tagged up to 2.14.0. 2.15.0 is in `main` (`2f743462`); its tag `v2.15.0` on that
+commit is the maintainer's. After it is published: the recipes (docs/Maintaining.md),
+bench.yml from `main`, `page.py` and `hard.py`.
 
-2.16.0 is `claude/batch-19`: every card that was parked (the maintainer, 2026-12-31), in the
-order of `docs/plan/Layout.md` there. Q-18-m (`codec repair`) is done. Q-14-m passed its
-measurement: a query over the reader's events took 1.5 microseconds for 10 records and
-SQLite 41, and 14 ms against 47 for 100,000. The speed (P-20, P-21-m) is last, just before
-2.16.0 is released. Codex was offered Q-17-m and Q-19-m in PR 410.
+2.16.0 is dated and on its way: `claude/batch-19` to `dev`, then `dev` to `main`. Every card
+of it is done, and its code was reviewed by its author alone.
+
+2.17.0 is the writers that need a schema: W-6 to W-9 (docs/plan/W-writers.md).
 
 What is below this section is older.
 
@@ -186,7 +185,7 @@ Next, in this order (the maintainer: against simdjson first, then what helped is
    the records of MessagePack, BSON, Ion, UBJSON, Smile and Avro -10 to -18%. Old and new
    gave the same events, places and errors for 200 000 damaged documents of eight formats,
    under the sanitizers. For the current measurements, remaining cells and next step,
-   see P-20 in `docs/plan/P-measured.md`.
+   see "Where a rival is ahead" in `docs/Performance.md`.
 4. JSON `records`, copied while it is scanned; one count of XML `strings-utf8` with Clang
    beside pugixml.
 

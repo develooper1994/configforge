@@ -1395,23 +1395,23 @@ a log.
 | HTML | `CF_WITH_HTML` | read only: the JSON scripts of a page under their ids, and its named `meta` values under `meta`; the rest of the page is passed over (D-313) |
 | CSV, TSV | `CF_WITH_CSV` | read and written: a list of tables under `rows`, its first record the names; every value is a text, typed by the contract |
 | JSON Lines | `CF_WITH_JSONL` | read and written: a list of tables under `rows`, one JSON object a line, typed by the file; needs `CF_WITH_JSON` |
-| Java `.properties` | `CF_WITH_PROPERTIES` | read only; as java.util.Properties reads it, UTF-8; typed by the contract |
+| Java `.properties` | `CF_WITH_PROPERTIES` | read and written as java.util.Properties does it, UTF-8; typed by the contract; no arrays |
 | CBOR | `CF_WITH_CBOR` | RFC 8949: maps, arrays, numbers, text, booleans and null, typed by the file; each value placed by its byte; byte strings and most tags refused by name (D-91) |
 | MessagePack | `CF_WITH_MSGPACK` | the same model as CBOR; the timestamp is its text (D-326); byte strings and other extension types refused by name (D-141) |
 | BSON | `CF_WITH_BSON` | the same model; a datetime is its text (D-326); ObjectId, byte strings and the other database types refused by name (D-142) |
 | UBJSON | `CF_WITH_UBJSON` | the same model; the high-precision number refused by name (D-142) |
 | Smile | `CF_WITH_SMILE` | the same model; shared names and texts are read; big integers, big decimals and byte strings refused by name (D-142) |
-| Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read only; a timestamp is its text (D-326); byte strings and S-expressions refused by name (D-142) |
-| Bencode | `CF_WITH_BENCODE` | BEP 3, read only; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
+| Ion | `CF_WITH_ION` | binary Ion 1.0 with its symbol tables, read and written; a timestamp is its text (D-326); byte strings and S-expressions refused by name (D-142) |
+| Bencode | `CF_WITH_BENCODE` | BEP 3, read and written, the keys in order; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
 | Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
 | Protocol Buffers | `CF_WITH_PROTOBUF` | read only, by the program's descriptor set (`cf_schema_codec`); `bytes` refused by name (D-262) |
 | Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read only, by its compiler's JSON (`cf_schema_codec`); `binary` refused by name (D-264) |
 | FlatBuffers | `CF_WITH_FLATBUFFERS` | read only, by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
 | Cap'n Proto | `CF_WITH_CAPNP` | read only, plain or packed, by its compiled schema (`cf_schema_codec`); a field that has the schema's default is not there (D-266) |
-| Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read only; a `.plist` file may be either; dates and data refused by name (D-143) |
-| HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read only; code is refused by name (D-144) |
-| HOCON | `CF_WITH_HOCON` | the JVM's `application.conf` (`.hocon`; a `.conf` by naming the format), one document of it, read only; substitutions, includes and `+=` are refused by name (D-145) |
-| KDL | `CF_WITH_KDL` | version 2, read only: a node is a key, and its argument, its arguments as an array, or its properties and children as a table are the value; what is none of these is refused by name (D-146) |
+| Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read and written; a `.plist` file may be either; dates and data refused by name (D-143) |
+| HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read and written; code is refused by name (D-144) |
+| HOCON | `CF_WITH_HOCON` | the JVM's `application.conf` (`.hocon`; a `.conf` by naming the format), one document of it, read and written; substitutions, includes and `+=` are refused by name (D-145) |
+| KDL | `CF_WITH_KDL` | version 2, read and written: a node is a key, and its argument, its arguments as an array, or its properties and children as a table are the value; what is none of these is refused by name (D-146) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
 Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
@@ -2527,8 +2527,24 @@ and keep its comments, use `cf_edit`; the tree has no setters (D-179).
 
 ### A few values of a large document
 
-A program that wants three keys of a five-megabyte JSON or CBOR document need
-not read the rest. `cf_lazy_open` (`configforge/cf_lazy.h`, `CF_WITH_LAZY`, off
+A program that wants three keys of a five-megabyte JSON document need not read the
+rest. When it knows which, it asks for them at once, and the reading ends at the last:
+
+```c
+cf_pick want[2] = {{0}};
+want[0].path = "server.port";
+want[1].path = "hosts[2].name";     /* ["a.b"] for a name with a dot in it */
+if (cf_lazy_pick(cf_codec_by_name("json"), &blob, want, 2, arena, &err) &&
+    want[0].found) {
+    /* want[0].value.u.i; want[1].raw is the value's own bytes */
+}
+```
+
+Nothing is kept, and what lies between is passed over unchecked: 4.6 times as
+fast as the index below on a mixed document of 1 MB, and at once when the values are
+near the start (D-337).
+
+To look around in a document, or in one of CBOR or JSON5, `cf_lazy_open` (`configforge/cf_lazy.h`, `CF_WITH_LAZY`, off
 only in the minimal profile) finds where every value is and reads none;
 `cf_lazy_value` reads the one it is given:
 

@@ -21,8 +21,25 @@ fun:sip_round
 fun:sha_block
 # A character below '0' wraps to a large digit that the next test refuses.
 fun:cf_defset_find
+# and in a list's short places, where any digit past 9 is refused.
+fun:bs_index
 # The sign as a mask: 0 - 1 is all ones.
 fun:cf_i64_to_text
+# The sign of an integer of fewer bytes over all 64 bits, asked of no branch:
+# (x ^ top) - top, and for CBOR's -1 - x the exclusive or with 0 - sign.
+fun:cbor_near
+fun:mp_near
+fun:cfi_bin_row
+# An int32 has its sign over all 64 bits: 2^31 added brings -2^31.. to 0.. .
+fun:pb_number
+# Two's complement magnitude: 0 - (unsigned)i, defined for the minimum.
+fun:ion_integer
+# A bit as a mask, 0 - 1 is all ones; and the lowest bit alone, x & (0 - x).
+fun:th_row
+fun:cp_unpack
+fun:pick_quote
+fun:pick_string
+fun:pick_past
 # A character below '0' wraps past every digit, as in cf_defset_find.
 fun:escapes_digit
 # A length of 0 wraps past the eight that are asked for.
@@ -40,6 +57,10 @@ fun:swar_find_any
 fun:swar_any_words
 fun:swar_ascii_run
 fun:swar_count_byte
+# The bits that are set, a byte's sums gathered in the top byte the same way.
+fun:pick_count
+# An addition that runs through a row of backslashes; what it carries out is kept.
+fun:vector_escaped
 # The lines of eight bytes of white space, summed the same way.
 fun:space_words
 # A number's digits as they are scanned: past nineteen the value is not used.
@@ -68,6 +89,10 @@ fun:fnv64
 fun:test_whole_by_words
 
 [unsigned-shift-base]
+# A backslash at the top escapes the next 64 bytes' first: it goes on in *carry.
+fun:vector_escaped
+# Each quote turns all behind it: what goes out at the top is of the next 64 bytes.
+fun:pick_past
 # All ones shifted up by the bytes in hand: a mask of the ones past them.
 fun:cfi_view_utf8
 # The low n bytes of a number to the top of a word; what is above them is the sign's.

@@ -4,6 +4,7 @@
  * and the refusals, and a file of either form by its extension.
  */
 
+#include <configforge/cf_dom.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
@@ -317,6 +318,128 @@ static void test_either(void) {
     }
 }
 
+#if CF_WITH_EMIT && CF_WITH_DOM && CF_WITH_JSON
+
+/* `json` as `to`, in a buffer of `cap`: how long it is, 0 where it is refused. */
+static size_t written(const char* json, const char* to, char* out, size_t cap) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  sink;
+    cf_dom*  d;
+    cf_bool  ok;
+
+    cf_blob_mem(&in, json, strlen(json), "doc");
+    d = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    check(d != NULL, json);
+    cf_sink_init(&sink, out, cap);
+    ok = cf_dom_write(d, cf_codec_by_name(to), &sink, &err);
+    cf_dom_free(d);
+    cf_error_clear(&err);
+    return ok ? sink.len : 0u;
+}
+
+#define PX_HEAD                                                                        \
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC "              \
+    "\"-//Apple//DTD PLIST 1.0//EN\" "                                                 \
+    "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n"
+
+/* The bytes of Python's plistlib, each. */
+static void test_writes_xml(void) {
+    static const struct {
+        const char* json;
+        const char* want; /* NULL: refused */
+    } docs[] = {{"{}", PX_HEAD "<dict/>\n</plist>\n"},
+                {"{\"a\":-1,\"b\":true,\"c\":[false,[],{}],\"d\":{\"e\":\"\"}}", PX_HEAD
+                 "<dict>\n\t<key>a</key>\n\t<integer>-1</integer>\n\t<key>b</key>\n"
+                 "\t<true/>\n\t<key>c</key>\n\t<array>\n\t\t<false/>\n\t\t<array/>\n"
+                 "\t\t<dict/>\n\t</array>\n\t<key>d</key>\n\t<dict>\n\t\t<key>e</key>\n"
+                 "\t\t<string></string>\n\t</dict>\n</dict>\n</plist>\n"},
+#if CF_WITH_REAL
+                {"{\"a\":1.5}", PX_HEAD
+                 "<dict>\n\t<key>a</key>\n\t<real>1.5</real>\n</dict>\n</plist>\n"},
+#endif
+                {"{\"<\":\" &<>\\\"\\r\\n\\t\"}", PX_HEAD
+                 "<dict>\n\t<key>&lt;</key>\n\t<string> &amp;&lt;&gt;\"&#13;\n\t"
+                 "</string>\n</dict>\n</plist>\n"},
+                {"{\"a\":null}", NULL},
+                {"{\"a\":\"\\u0001\"}", NULL}, /* no character of XML's */
+                {"{\"a\":\"\\uffff\"}", NULL},
+                {"{\"\\u0000\":1}", NULL}};
+    static char out[1024];
+    size_t      i;
+
+    for (i = 0u; i < sizeof docs / sizeof docs[0]; ++i) {
+        const size_t n = written(docs[i].json, "plist", out, sizeof out);
+
+        check((docs[i].want == NULL) == (n == 0u), docs[i].json);
+        if ((docs[i].want != NULL) && (n < sizeof out)) {
+            out[n] = '\0';
+            check_text(out, docs[i].want, docs[i].json);
+        }
+    }
+}
+
+/* The binary form is made in the buffer itself: with any room it says the same length,
+   writes nothing past it, and has the document where that fits. */
+static void test_writes_binary(void) {
+    static const char want[] =
+        "bplist00\x51"
+        "a\x10\x01\x51"
+        "b\x09\x61\x01\x1f\xa2\x03\x04\xd2\x00\x02\x01\x05\x08"
+        "\x0a\x0c\x0e\x0f\x12\x15\0\0\0\0\0\0\x01\x01\0\0\0\0\0\0\0"
+        "\x07\0\0\0\0\0\0\0\x06\0\0\0\0\0\0\0\x1a";
+    static const char doc[] = "{\"a\":1,\"b\":[true,\"\\u011f\"]}";
+    static char       out[256];
+    const size_t      n = written(doc, "bplist", NULL, 0u);
+    size_t            cap;
+
+    check(n == sizeof want - 1u, "a measure alone gives the length");
+    for (cap = 0u; cap < n + 4u; ++cap) {
+        size_t i;
+        int    past = 0;
+
+        (void)memset(out, 0x5A, sizeof out);
+        check(written(doc, "bplist", out, cap) == n, "the same length with any room");
+        for (i = cap; i < sizeof out; ++i) {
+            past |= (out[i] != 0x5A) ? 1 : 0;
+        }
+        check(past == 0, "nothing past the room");
+        check((memcmp(out, want, n) == 0) == (cap > n),
+              "and the document when it fits");
+    }
+}
+
+/* A reference is of one byte up to 255 objects, and then of two; an offset likewise. */
+static void test_writes_wide(void) {
+    static char json[8192];
+    static char out[16384];
+    unsigned    n;
+
+    for (n = 250u; n < 262u; ++n) {
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* c;
+        size_t     len = (size_t)sprintf(json, "{\"a\":{\"b\":[0");
+        unsigned   i;
+
+        for (i = 1u; i < n; ++i) {
+            len += (size_t)sprintf(&json[len], ",%u", i);
+        }
+        (void)strcpy(&json[len], "],\"c\":7}}");
+        len = written(json, "bplist", out, sizeof out);
+        check((len != 0u) && (len < sizeof out), "a long array is written");
+        c = read_as("bplist", out, len, &err);
+        check(c != NULL, err.message);
+        check((cf_get_int(c, "a.c", 0) == 7) &&
+                  (cf_get_int(c, "a.b.count", 0) == (int)n) &&
+                  (cf_get_int(c, "a.b.249", 0) == 249),
+              "and read back");
+        cf_config_free(c);
+        cf_error_clear(&err);
+    }
+}
+
+#endif
+
 int main(void) {
     test_launch_agent();
     test_text();
@@ -327,6 +450,11 @@ int main(void) {
     test_depth();
 #endif
     test_either();
+#if CF_WITH_EMIT && CF_WITH_DOM && CF_WITH_JSON
+    test_writes_xml();
+    test_writes_binary();
+    test_writes_wide();
+#endif
     return cf_test_done();
 }
 

@@ -252,10 +252,11 @@ static cf_bool sm_real(sm_scan* s, size_t start, size_t n, const char* name,
         return cfi_bin_fail(&s->b, start, CF_REASON_SYNTAX,
                             "a number with a byte past 7f in it");
     }
+    if (n != 5u) {
+        return cfi_bin_bits(&s->b, start, bits, name, nlen);
+    }
     return cfi_bin_real(&s->b, start,
-                        (n == 5u) ? cf_f64_from_f32_bits((cf_u32)(bits & 0xFFFFFFFFu))
-                                  : cf_f64_from_bits(bits),
-                        name, nlen);
+                        cf_f64_from_f32_bits((cf_u32)(bits & 0xFFFFFFFFu)), name, nlen);
 }
 #endif
 
@@ -294,7 +295,7 @@ static cf_bool sm_int(sm_scan* s, size_t start, const char* name, size_t nlen,
     cf_value v;
 
     cf_value_int(&v, i);
-    return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
+    return cfi_bin_give(&s->b, start, name, nlen, &v, CF_FALSE);
 }
 
 static cf_bool sm_unused(sm_scan* s, size_t start, unsigned c) {

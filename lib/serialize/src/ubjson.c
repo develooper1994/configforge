@@ -295,10 +295,10 @@ static cf_bool ub_value(ub_scan* s, size_t start, char type, const char* name,
             return CF_FALSE;
         }
 #if CF_WITH_REAL
-        return cfi_bin_real(&s->b, start,
-                            (type == 'd') ? cf_f64_from_f32_bits((cf_u32)bits)
-                                          : cf_f64_from_bits(bits),
-                            name, nlen);
+        return (type == 'd')
+                   ? cfi_bin_real(&s->b, start, cf_f64_from_f32_bits((cf_u32)bits),
+                                  name, nlen)
+                   : cfi_bin_bits(&s->b, start, bits, name, nlen);
 #else
         return cfi_bin_fail(&s->b, start, CF_REASON_UNSUPPORTED,
                             "this build has no floating point support");
@@ -327,7 +327,7 @@ static cf_bool ub_value(ub_scan* s, size_t start, char type, const char* name,
     default:
         return cfi_bin_marker(&s->b, start, "an unknown marker", type);
     }
-    return cfi_bin_emit(&s->b, start, name, nlen, &v, CF_FALSE);
+    return cfi_bin_give(&s->b, start, name, nlen, &v, CF_FALSE);
 }
 
 /* Whether the container that is open ends here; its end read. */

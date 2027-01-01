@@ -564,7 +564,7 @@ jobs:
           cmake -S . -B build-query -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
             -DCF_BUILD_QUERY=ON -DCF_WITH_SQLITE=OFF
           cmake --build build-query --parallel 2 --target configforge_query configforge_codec \
-            query_make_db query_path_test query_replay
+            query_make_db query_path_test query_replay query_emit_c_test
           ctest --test-dir build-query -R '^(query[.]|gate[.]trace$)' --no-tests=error --output-on-failure
           readelf -d build-query/libconfigforge.so > build-query/sdk-deps.txt
           readelf -d build-query/tools/bin/configforge-query > build-query/query-deps.txt

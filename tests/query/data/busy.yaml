@@ -1,0 +1,10 @@
+site:
+  "the services":
+    web: {name: web, port: 8080, load: 0.5, tls: true, tags: [a, b]}
+    db: {name: db, port: 5432, load: 2.0, tls: false}
+    quiet: {name: quiet, port: null, load: 0.25}
+    cache: {name: "ca\"che?", port: 11211, tls: true}
+    old: {name: old, port: 80, load: 9.0, tls: false}
+    huge: {name: huge, port: 9007199254740993, load: 0.75, tls: true}
+other:
+  - {name: no, port: 1}

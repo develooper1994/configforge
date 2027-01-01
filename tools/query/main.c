@@ -122,6 +122,19 @@ static char* dup_bytes(const void* p, size_t n) {
     return s;
 }
 
+/* A real JSON cannot write (an infinity, not a number) is null. */
+static cf_bool json_number(const char* t) {
+    size_t i;
+
+    for (i = 0; t[i] != '\0'; ++i) {
+        if (!((t[i] >= '0' && t[i] <= '9') || t[i] == '-' || t[i] == '+' ||
+              t[i] == '.' || t[i] == 'e' || t[i] == 'E')) {
+            return CF_FALSE;
+        }
+    }
+    return i != 0;
+}
+
 /* The statement's rows into `r`, within the result limits. */
 static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char* err,
                    size_t cap) {
@@ -165,6 +178,8 @@ static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char*
             const void* t;
             int         n;
             cf_bool     empty_blob;
+            cf_value    real;
+            char        digits[CF_VALUE_TEXT_MAX];
 
             row[j].type = sqlite3_column_type(st, j);
             t = (row[j].type == SQLITE_BLOB) ? sqlite3_column_blob(st, j)
@@ -172,6 +187,15 @@ static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char*
             n = sqlite3_column_bytes(st, j);
             empty_blob = (row[j].type == SQLITE_BLOB && n == 0 &&
                           sqlite3_errcode(db) != SQLITE_NOMEM);
+            row[j].i   = sqlite3_column_int64(st, j);
+            row[j].r   = sqlite3_column_double(st, j);
+            /* SQLite writes 15 digits of a real, which are not always the number. */
+            if (row[j].type == SQLITE_FLOAT && t != NULL &&
+                json_number((const char*)t)) {
+                cf_value_real(&real, row[j].r);
+                n = (int)cf_value_to_text(&real, digits, sizeof digits);
+                t = digits;
+            }
             /* No text for a value that is not NULL is SQLite out of memory;
                the length then describes nothing that can be copied. */
             if (t == NULL || n < 0) {
@@ -189,8 +213,6 @@ static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char*
                 (void)cf_fmt(err, cap, "no room for the result");
                 return 2;
             }
-            row[j].i = sqlite3_column_int64(st, j);
-            row[j].r = sqlite3_column_double(st, j);
             r->bytes += (size_t)n + 8u;
         }
         ++r->rows;
@@ -312,19 +334,6 @@ void q_print_text(const char* p, size_t n) {
     putchar('"');
 }
 
-/* A real JSON cannot write (an infinity, not a number) is null. */
-static cf_bool json_number(const char* t) {
-    size_t i;
-
-    for (i = 0; t[i] != '\0'; ++i) {
-        if (!((t[i] >= '0' && t[i] <= '9') || t[i] == '-' || t[i] == '+' ||
-              t[i] == '.' || t[i] == 'e' || t[i] == 'E')) {
-            return CF_FALSE;
-        }
-    }
-    return i != 0;
-}
-
 /* An array of objects, each value in its own JSON type. */
 static void print_json(const q_result* r) {
     long i;
@@ -413,7 +422,7 @@ static void help(FILE* to) {
           "[--source ...]\n",
           to);
     fputs("                    [--format table|json|csv|<format>] [--name <key>]\n"
-          "                    [--emit-sql standard]\n",
+          "                    [--emit-sql standard] [--emit-c <name>]\n",
           to);
     fputs("                    [--max-rows <n>] [--max-input-bytes <n>] "
           "[--timeout-ms <n>]\n",
@@ -499,9 +508,10 @@ typedef struct q_options {
     const char*     document; /* --format, any other name */
     const char*     name;     /* --name */
     const cf_codec* codec;
-    int             emit;  /* --emit-sql standard */
-    cf_bool         write; /* --write, of an UPDATE */
-    cf_bool         whole; /* --pushdown off */
+    int             emit;   /* --emit-sql standard, or --emit-c */
+    const char*     emit_c; /* its name */
+    cf_bool         write;  /* --write, of an UPDATE */
+    cf_bool         whole;  /* --pushdown off */
     cf_bool         explain;
     cf_bool         stats;
     /* --document (whole.c, D-317) */
@@ -865,7 +875,8 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         rc = q_update_row(plan, err, cap);
     }
     if (rc == 0 && opt->emit) {
-        text = q_emit(plan, err, cap);
+        text = (opt->emit_c != NULL) ? q_emit_c(plan, opt->emit_c, err, cap)
+                                     : q_emit(plan, err, cap);
         rc   = (text == NULL) ? 2 : 0;
     } else if (rc == 0) {
         q_stats_begin(&st);
@@ -1011,6 +1022,12 @@ static int option(const char* flag, const char* value, q_options* opt, q_entries
         opt->emit      = 1;
         opt->statement = CF_TRUE;
         return (strcmp(value, "standard") == 0) ? 0 : -1;
+    }
+    if (strcmp(flag, "--emit-c") == 0) {
+        opt->emit      = 1;
+        opt->emit_c    = value;
+        opt->statement = CF_TRUE;
+        return 0;
     }
     if (strcmp(flag, "--pushdown") == 0) {
         opt->whole     = (strcmp(value, "off") == 0) ? CF_TRUE : CF_FALSE;
