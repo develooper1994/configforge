@@ -472,3 +472,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | W-4 | Writers of property lists, XML and binary | 47c59841 | W-writers.md |
 | W-5 | Writers of Bencode and Ion | fd189005 | W-writers.md |
 | W-6 | A writer of Protocol Buffers by a descriptor set | bcf19e85 | W-writers.md |
+| W-7 | A writer of Thrift by its compiler's JSON | c3421b28 | W-writers.md |

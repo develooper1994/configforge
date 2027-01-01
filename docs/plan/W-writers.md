@@ -18,30 +18,6 @@ What holds for every card here:
   `scripts/check/mutation-long.txt`. docs/Formats.md, README's table and CHANGELOG say it.
 - Tests: the format's own unit test, `unit.test_fuzz`'s round trip, `codec.convert`.
 
-<a id="w-7"></a>
-## W-7 - A writer of Thrift by its compiler's JSON
-
-* **id**: W-7
-* **goal**: both protocols are written by `cf_schema_codec`'s codec.
-* **why**: Thrift is read (D-264) and not written.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.17.0
-* **status**: open
-* **decided**:
-  * `encode_tree` of W-6. A list's and a map's count comes first, which the tree knows.
-  * What D-264 refuses to read is refused to write.
-* **files**: `lib/serialize/src/thrift_emit.c`, new; `thrift.c`; the unit test.
-* **steps**:
-  1. The test first: documents of every type, name and depth written and read again. See it fail: the codec has no writer.
-  2. The writer, and what it refuses.
-  3. The other reader over the same documents, and the round trip in `unit.test_fuzz`.
-  4. The documents.
-* **accept**: Apache's Python library reads random structs in both protocols to the same values.
-* **stop if**: as W-6.
-* **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: done (D-339); the shared part of the two writers is `tree_emit.c`, which W-8 and W-9 take.
-
 <a id="w-8"></a>
 ## W-8 - A writer of Avro's container file
 
