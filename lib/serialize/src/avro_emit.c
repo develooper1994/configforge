@@ -180,8 +180,9 @@ static cf_bool aw_nodes(aw_out* w, const cf_dom_node* root) {
     unsigned           up   = AW_NONE;
 
     while (node != NULL) {
-        const cf_dom_node* next = dom_first(node);
-        const unsigned     at   = w->nnodes;
+        const cf_dom_node* const beside = node->next;
+        const cf_dom_node*       next   = dom_first(node);
+        const unsigned           at     = w->nnodes;
 
         if (!aw_node_add(w, node, up)) {
             return CF_FALSE;
@@ -191,7 +192,7 @@ static cf_bool aw_nodes(aw_out* w, const cf_dom_node* root) {
         } else {
             unsigned was = at;
 
-            next = (up != AW_NONE) ? node->next : NULL;
+            next = (up != AW_NONE) ? beside : NULL;
             while ((next == NULL) && (up != AW_NONE)) {
                 was  = up;
                 up   = w->nodes[was].up;
