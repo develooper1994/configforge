@@ -3092,30 +3092,29 @@
 - aw_scalar 109-129
 - aw_node_add 131-175
 - aw_nodes 178-207
-- aw_apart 210-245
-- aw_many 249-255
-- aw_type_add 257-274
-- aw_join 277-288
-- aw_alike 291-311
-- aw_branch 315-325
-- aw_look 329-352
-- aw_close 355-400
-- aw_parts 403-442
-- aw_infer 445-486
-- aw_bytes 490-500
-- aw_say 502-504
-- aw_before 507-538
-- aw_behind 541-558
-- aw_schema 560-595
-- aw_zigzag 601-606
-- aw_long 608-613
-- aw_string 615-617
-- aw_value 619-650
-- aw_data 653-685
-- aw_put_long 689-694
-- aw_put_text 696-699
-- aw_file 703-727
-- cfi_avro_encode 729-755
+- aw_many 211-217
+- aw_type_add 219-236
+- aw_join 239-250
+- aw_alike 253-273
+- aw_branch 277-287
+- aw_look 291-314
+- aw_close 317-362
+- aw_parts 365-405
+- aw_infer 408-449
+- aw_bytes 453-463
+- aw_say 465-467
+- aw_before 470-501
+- aw_behind 504-521
+- aw_schema 523-558
+- aw_zigzag 564-569
+- aw_long 571-576
+- aw_string 578-580
+- aw_value 582-613
+- aw_data 616-648
+- aw_put_long 652-657
+- aw_put_text 659-662
+- aw_file 666-690
+- cfi_avro_encode 692-718
 `lib/serialize/src/bencode.c`
 - struct be_scan 33-38
 - be_at 40-42
@@ -3410,16 +3409,16 @@
 - cw_struct 291-332
 - cw_sizes 335-337
 - cw_new_struct 339-356
-- cw_text 358-374
-- cw_structs 377-403
-- cw_code 406-423
-- cw_list 425-478
-- cw_next 481-489
-- cw_zeros 494-502
-- cw_pack 507-556
-- cw_ready 559-574
-- cw_head 577-586
-- cfi_capnp_encode 588-631
+- cw_text 358-378
+- cw_structs 381-407
+- cw_code 410-427
+- cw_list 429-482
+- cw_next 485-493
+- cw_zeros 498-506
+- cw_pack 511-560
+- cw_ready 563-578
+- cw_head 581-590
+- cfi_capnp_encode 592-635
 `lib/serialize/src/capnp_internal.h`
 - struct cp_msg 22-27
 - struct cp_str 29-32
@@ -4658,12 +4657,12 @@
 - pw_nested 459-466
 - pw_is_message 468-470
 - pw_packed 475-510
-- pw_field 513-533
-- pw_entry 536-544
-- pw_close 547-562
-- pw_step 565-604
-- pw_names 607-626
-- cfi_protobuf_encode 628-664
+- pw_field 513-536
+- pw_entry 539-547
+- pw_close 550-565
+- pw_step 568-607
+- pw_names 610-629
+- cfi_protobuf_encode 631-667
 `lib/serialize/src/protobuf_internal.h`
 - enum pb_kind 30-50
 - struct pb_str 52-55
@@ -4838,12 +4837,12 @@
 - tw_push 393-409
 - tw_whole 413-434
 - tw_struct 436-449
-- tw_container 452-498
-- tw_value 500-515
-- tw_member 519-574
-- tw_element 577-591
-- tw_ready 594-603
-- cfi_thrift_encode 605-641
+- tw_container 452-501
+- tw_value 503-518
+- tw_member 522-577
+- tw_element 580-594
+- tw_ready 597-606
+- cfi_thrift_encode 608-644
 `lib/serialize/src/thrift_internal.h`
 - enum th_kind 21-37
 - struct th_str 39-42
@@ -5122,33 +5121,38 @@
 - struct toml_enc 23-39
 - typedef toml_enc_fits 42
 `lib/serialize/src/tree_emit.c`
-- dt_lend 27-29
-- cfi_te_open 31-48
-- cfi_te_fail 50-59
-- cfi_te_lacks 61-70
-- cfi_te_names 74-90
-- dt_slot 92-94
-- dt_is 96-100
-- cfi_te_named 102-115
-- dt_find 118-128
-- cfi_te_find 130-134
-- cfi_te_note_add 138-153
-- dt_sort 156-178
-- cfi_te_members 180-225
-- cfi_te_typed 229-237
-- cfi_te_whole 239-246
-- cfi_te_real 249-275
-- cfi_te_point 278-308
-- cfi_te_integer 310-325
-- dt_grow 329-346
-- cfi_te_room 348-357
+- dt_lend 28-30
+- cfi_te_open 32-49
+- cfi_te_fail 51-60
+- cfi_te_lacks 62-71
+- cfi_te_names 75-91
+- dt_slot 93-95
+- dt_is 97-101
+- cfi_te_named 103-116
+- dt_find 119-129
+- cfi_te_find 131-135
+- cfi_te_note_add 139-154
+- dt_sort 157-179
+- cfi_te_members 181-226
+- dt_same 230-235
+- dt_twice 237-239
+- dt_apart_few 242-254
+- dt_apart_many 256-286
+- cfi_te_apart 288-297
+- cfi_te_typed 301-309
+- cfi_te_whole 311-318
+- cfi_te_real 321-347
+- cfi_te_point 350-380
+- cfi_te_integer 382-397
+- dt_grow 401-418
+- cfi_te_room 420-429
 `lib/serialize/src/tree_emit_internal.h`
 - struct cfi_te_name 35-40
 - struct cfi_te_note 43-46
 - struct cfi_te 48-63
-- cfi_te_groups 106-123
-- cfi_te_varint 126-146
-- cfi_te_fixed 149-165
+- cfi_te_groups 110-127
+- cfi_te_varint 130-150
+- cfi_te_fixed 153-169
 `lib/serialize/src/treescan.c`
 - cfi_cur_open 27-40
 - cfi_cur_here 42-46

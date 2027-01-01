@@ -467,6 +467,9 @@ static cf_bool tw_container(tw_out* w, unsigned type, const cf_dom_node* node) {
         return cfi_thrift_senseless(&w->s, &t->name,
                                     "a list, a set or a map of no type");
     }
+    if ((map != CF_FALSE) && !cfi_te_apart(&w->d, node)) {
+        return CF_FALSE;
+    }
     o = tw_push(w, t->kind, type);
     if (o == NULL) {
         return CF_FALSE;

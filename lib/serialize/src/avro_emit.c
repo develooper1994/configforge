@@ -206,44 +206,6 @@ static cf_bool aw_nodes(aw_out* w, const cf_dom_node* root) {
     return CF_TRUE;
 }
 
-/* No table has two members of one name. */
-static cf_bool aw_apart(aw_out* w, unsigned table) {
-    const unsigned          n = w->nodes[table].n;
-    cfi_schema_order* const of =
-        (cfi_schema_order*)cfi_schema_again(&w->d.b, n, 2u * sizeof *of);
-    const cfi_schema_order* by;
-    unsigned                at = table + 1u;
-    unsigned                i;
-    unsigned                k;
-
-    if (of == NULL) {
-        return CF_FALSE;
-    }
-    for (i = 0u; i < n; ++i) {
-        size_t            len = 0u;
-        const char* const p   = cf_dom_name(w->nodes[at].node, &len);
-
-        of[i].number = (cf_i64)cfi_schema_hash(CFI_SCHEMA_HASH, p, len);
-        of[i].at     = at;
-        at           = w->nodes[at].next;
-    }
-    by = cfi_schema_merge(of, n);
-    for (i = 1u; i < n; ++i) {
-        for (k = i; (k != 0u) && (by[k - 1u].number == by[i].number); --k) {
-            size_t            a = 0u;
-            size_t            b = 0u;
-            const char* const p = cf_dom_name(w->nodes[by[i].at].node, &a);
-            const char* const q = cf_dom_name(w->nodes[by[k - 1u].at].node, &b);
-
-            if ((a == b) && ((a == 0u) || (memcmp(p, q, a) == 0))) {
-                return cfi_te_fail(&w->d, w->nodes[by[i].at].node,
-                                   CF_REASON_DUPLICATE_KEY, "it is given twice");
-            }
-        }
-    }
-    return CF_TRUE;
-}
-
 /* ---- the types ------------------------------------------------------------------- */
 
 static cf_bool aw_many(const aw_out* w) {
@@ -420,13 +382,14 @@ static cf_bool aw_parts(aw_out* w, unsigned type) {
     }
     w->types[type].first = first;
     w->types[type].n     = n;
-    if ((record != CF_FALSE) && !aw_apart(w, head)) {
+    if ((record != CF_FALSE) && !cfi_te_apart(&w->d, w->nodes[head].node)) {
         return CF_FALSE; /* the others have the same names */
     }
     for (node = head; node != AW_NONE; node = w->nodes[node].link) {
         unsigned to = first;
 
-        if ((w->types[type].kind == AW_MAP) && !aw_apart(w, node)) {
+        if ((w->types[type].kind == AW_MAP) &&
+            !cfi_te_apart(&w->d, w->nodes[node].node)) {
             return CF_FALSE;
         }
         in = node + 1u;

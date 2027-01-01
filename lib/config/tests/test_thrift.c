@@ -161,6 +161,8 @@ static void test_from_json(void) {
     NOT("{\"texts\": [\"a\", null]}", "'texts[1]': its type is a text");
     NOT("{\"texts\": {}}", "'texts': its type is a list");
     NOT("{\"counts\": []}", "'counts': its type is a map");
+    NOT("{\"counts\": {\"a\": 1, \"b\": 2, \"a\": 3}}",
+        "'counts.a': it is given twice");
     NOT("{\"by_id\": {\"1\": {\"n\": []}}}", "'by_id.1.n': a table or a list");
     NOT("{\"by_id\": {\"01\": {}}}", "'by_id.01': a map's key that is no whole number");
     NOT("{\"by_id\": {\"32768\": {}}}", "'by_id.32768': a number past");

@@ -585,6 +585,8 @@ static void test_written(void) {
     has_schema("{\"a\":{\"x.y\":1}}", "{\"type\":\"map\",\"values\":\"long\"}");
     has_schema("{\"a\":[1,null]}", "\"items\":[\"long\",\"null\"]");
     has_schema("{\"a\":[null]}", "\"items\":[\"null\"]");
+    not_made("{\"a\":{\"x-y\":1,\"z\":2,\"x-y\":3}}", "'a.x-y': it is given twice");
+    not_made("{\"a\":1,\"a\":2}", "'a': it is given twice");
     not_made("{\"a-b\":1}", "the top of an Avro file is a record, whose fields' names");
     not_made("{\"\":1}", "the top of an Avro file is a record, whose fields' names");
     not_made("{\"1a\":1}", "the top of an Avro file is a record, whose fields' names");
@@ -636,6 +638,12 @@ static void test_written_wide(void) {
     }
     n += (size_t)sprintf(&json[n], "}}");
     same_n(json, n);
+    /* The same map with one of its names once more. */
+    n -= 2u;
+    n += (size_t)sprintf(&json[n], ",\"f1234\":0}}");
+    check(made(json, n, &err) == 0u, "a name twice among many");
+    has(err.message, "'a.f1234': it is given twice", "and it says which");
+    cf_error_clear(&err);
     for (k = 1023u; k < 1025u; ++k) { /* fields, and the record itself is a type too */
         n = (size_t)sprintf(json, "{");
         for (i = 0u; i < k; ++i) {

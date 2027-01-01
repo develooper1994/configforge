@@ -274,6 +274,13 @@ static void test_from_json(void) {
         "'by_id.01': a map's key that is no whole");
     NOT(&g_all, "{\"by_id\": {\"2147483648\": \"\"}}", "a number past 32 bits");
     NOT(&g_all, "{\"by_id\": []}", "'by_id': its type is a map");
+    /* One name twice, among a few and among many. */
+    NOT(&g_all, "{\"by_id\": {\"1\": \"\", \"2\": \"\", \"1\": \"\"}}",
+        "'by_id.1': it is given twice");
+    NOT(&g_all,
+        "{\"by_id\": {\"1\": \"\", \"2\": \"\", \"3\": \"\", \"4\": \"\", \"5\": \"\", "
+        "\"6\": \"\", \"7\": \"\", \"8\": \"\", \"9\": \"\", \"4\": \"\"}}",
+        "'by_id.4': it is given twice");
     NOT(&g_all, "{\"list\": 1}", "'list': its type is a list");
     NOT(&g_all, "{\"list\": [1, [2]]}",
         "'list[1]': a table or a list, and its type is a");

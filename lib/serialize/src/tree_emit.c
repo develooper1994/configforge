@@ -14,6 +14,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
+#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 #include "schema_internal.h"
@@ -222,6 +223,77 @@ cf_bool cfi_te_members(cfi_te* t, const cf_dom_node* node, unsigned of) {
         }
     }
     return CF_TRUE;
+}
+
+#define DT_FEW 8u /* as many are held against each other */
+
+static cf_bool dt_same(const cf_dom_node* a, const cf_dom_node* b) {
+    return ((a->nlen == b->nlen) &&
+            ((a->nlen == 0u) || (memcmp(a->name, b->name, a->nlen) == 0)))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+static cf_bool dt_twice(const cfi_te* t, const cf_dom_node* node) {
+    return cfi_te_fail(t, node, CF_REASON_DUPLICATE_KEY, "it is given twice");
+}
+
+/* Of a few: each against those before it. */
+static cf_bool dt_apart_few(const cfi_te* t, const cf_dom_node* node) {
+    const cf_dom_node* in;
+    const cf_dom_node* was;
+
+    for (in = dom_first(node); in != NULL; in = in->next) {
+        for (was = dom_first(node); was != in; was = was->next) {
+            if (dt_same(was, in)) {
+                return dt_twice(t, in);
+            }
+        }
+    }
+    return CF_TRUE;
+}
+
+static cf_bool dt_apart_many(cfi_te* t, const cf_dom_node* node, unsigned n) {
+    const size_t            seed = cf_text_seed(t->ar);
+    cfi_schema_order* const of =
+        (cfi_schema_order*)cfi_schema_again(&t->b, n, 2u * sizeof *of);
+    const cf_dom_node** const at =
+        (of != NULL) ? (const cf_dom_node**)cfi_schema_again(&t->b, n, sizeof *at)
+                     : NULL;
+    const cfi_schema_order* by;
+    const cf_dom_node*      in = dom_first(node);
+    unsigned                i;
+    unsigned                k;
+
+    if (at == NULL) {
+        return CF_FALSE;
+    }
+    for (i = 0u; i < n; ++i) {
+        at[i]        = in;
+        of[i].number = (cf_i64)(cf_text_hash(seed, in->name, in->nlen) & 0x7FFFFFFFu);
+        of[i].at     = i;
+        in           = in->next;
+    }
+    by = cfi_schema_merge(of, n);
+    for (i = 1u; i < n; ++i) {
+        for (k = i; (k != 0u) && (by[k - 1u].number == by[i].number); --k) {
+            if (dt_same(at[by[k - 1u].at], at[by[i].at])) {
+                return dt_twice(t, at[by[i].at]);
+            }
+        }
+    }
+    return CF_TRUE;
+}
+
+cf_bool cfi_te_apart(cfi_te* t, const cf_dom_node* node) {
+    const cf_dom_node* in = dom_first(node);
+    unsigned           n  = 0u;
+
+    while (in != NULL) {
+        ++n;
+        in = in->next;
+    }
+    return (n <= DT_FEW) ? dt_apart_few(t, node) : dt_apart_many(t, node, n);
 }
 
 /* ---- a value --------------------------------------------------------------------- */

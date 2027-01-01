@@ -87,6 +87,10 @@ unsigned cfi_te_find(const cfi_te* t, unsigned of, const char* p, size_t n);
    has not and a field given twice are refused. */
 CF_NODISCARD cf_bool cfi_te_members(cfi_te* t, const cf_dom_node* node, unsigned of);
 
+/* No two members of the table `node` have one name. What a map's names are is the
+   document's to say, so that they are looked up by nothing that it could foresee. */
+CF_NODISCARD cf_bool cfi_te_apart(cfi_te* t, const cf_dom_node* node);
+
 /* One note more. */
 CF_NODISCARD cf_bool cfi_te_note_add(cfi_te* t, const cf_dom_node* node,
                                      unsigned field);

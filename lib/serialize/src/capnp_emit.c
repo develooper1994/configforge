@@ -362,8 +362,12 @@ static cf_bool cw_text(cw_out* w, const cw_wait* one) {
     if (!cf_dom_value(one->node, &v) || (v.type != CF_TYPE_TEXT)) {
         return cfi_te_fail(&w->d, one->node, CF_REASON_STRUCTURE, "its type is a text");
     }
-    /* A zero after it, which its length counts. */
-    if (!cw_room(w, ((cf_u64)v.u.t.n / 8u) + 1u, &at)) {
+    /* A zero after it, which its length counts; and that has 29 bits, as a list's. */
+    if (!cw_room(w,
+                 ((cf_u64)v.u.t.n >= (cf_u64)CW_WORDS_MAX)
+                     ? ((cf_u64)CW_WORDS_MAX + 1u)
+                     : (((cf_u64)v.u.t.n / 8u) + 1u),
+                 &at)) {
         return CF_FALSE;
     }
     if (v.u.t.n != 0u) {

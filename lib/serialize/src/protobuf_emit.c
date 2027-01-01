@@ -520,10 +520,13 @@ static cf_bool pw_field(pw_out* w, unsigned field, const cf_dom_node* node) {
                                (f->says.presence == 2u) ? CF_TRUE : CF_FALSE);
     }
     if (pw_is_message(f) && (w->t.types[f->type].map != CF_FALSE)) {
-        return (cf_dom_kind(node) == CF_DOM_TABLE)
-                   ? pw_list(w, PW_MAP, node, field)
-                   : cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE,
-                                 "its type is a map, a table here");
+        if (cf_dom_kind(node) != CF_DOM_TABLE) {
+            return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE,
+                               "its type is a map, a table here");
+        }
+        return (cfi_te_apart(&w->d, node) && pw_list(w, PW_MAP, node, field))
+                   ? CF_TRUE
+                   : CF_FALSE;
     }
     if (cf_dom_kind(node) != CF_DOM_ARRAY) {
         return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE, "its type is a list");
