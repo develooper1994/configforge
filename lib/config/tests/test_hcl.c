@@ -5,6 +5,7 @@
  */
 
 #include <configforge/cf_dom.h>
+#include <configforge/cf_emit.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
@@ -324,6 +325,55 @@ static void test_writes(void) {
 
 #endif
 
+#if CF_WITH_EMIT && CF_WITH_JSON
+/* A text with a ${ of its own, saved by cf_emit in each format, is that text again: one
+   layer is the reference's $${ and the other is the format's. */
+static void test_refs(void) {
+    static const char* const formats[] = {
+        "hcl",  "json", "hocon",  "kdl", "plist", "properties", "toml",
+        "yaml", "ion",  "bplist", "xml", "ini",   "bencode",    "cbor"};
+    /* as JSON says them, where a ${ is $${, and what they are */
+    static const char* const text[][2] = {
+        {"a$${b}c", "a${b}c"}, {"$$${b}", "$${b}"},
+        {"$$$${b}", "$$${b}"}, {"x$$${y}$$${z}", "x$${y}$${z}"},
+        {"%{b}", "%{b}"},      {"%%{b}", "%%{b}"},
+        {"%$${b}", "%${b}"},   {"$", "$"}};
+    size_t i;
+    size_t k;
+
+    for (i = 0; i < sizeof formats / sizeof formats[0]; ++i) {
+        for (k = 0; k < sizeof text / sizeof text[0]; ++k) {
+            cf_error   err = CF_ERROR_INIT;
+            char       in[64];
+            char       out[512];
+            cf_config* c;
+            size_t     n;
+
+            if (cf_codec_by_name(formats[i]) == NULL) {
+                continue;
+            }
+            (void)sprintf(in, "{\"t\":\"%s\"}", text[k][0]);
+            c = read_as("json", in, strlen(in), &err);
+            check(c != NULL, err.message);
+            check_text(cf_get_text(c, "t", "?"), text[k][1], "what is saved");
+            memset(out, '#', sizeof out);
+            n = cf_emit(c, formats[i], CF_EMIT_ALL, 0, out, sizeof out, &err);
+            check(n != 0 && n < sizeof out, formats[i]);
+            check((cf_codec_by_name(formats[i])->caps & CF_CODEC_BINARY) != 0u ||
+                      n == strlen(out),
+                  "no byte of it is missing");
+            cf_config_free(c);
+            c = read_as(formats[i], out, n, &err);
+            check(c != NULL, err.message);
+            check_text((c != NULL) ? cf_get_text(c, "t", "?") : "", text[k][1],
+                       formats[i]);
+            cf_config_free(c);
+            cf_error_clear(&err);
+        }
+    }
+}
+#endif
+
 int main(void) {
     test_document();
     test_strings();
@@ -333,6 +383,9 @@ int main(void) {
     test_many();
 #if CF_WITH_EMIT && CF_WITH_DOM && CF_WITH_JSON
     test_writes();
+#endif
+#if CF_WITH_EMIT && CF_WITH_JSON
+    test_refs();
 #endif
     return cf_test_done();
 }

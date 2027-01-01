@@ -228,6 +228,9 @@ static cf_bool be_member(be_enc* e, const char* name, size_t n) {
     const size_t was  = e->open[e->depth];
     size_t       bits = was & (BE_LIST | BE_MIXED);
 
+    if (at > (((size_t)-1) / BE_PLACE)) {
+        return CF_FALSE; /* a place that `open` has no bits for */
+    }
     if ((was & BE_LIST) == 0u) {
         const char* p;
 

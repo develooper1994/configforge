@@ -42,8 +42,9 @@ static void brace_hex(cf_sink* out, unsigned c) {
 }
 
 /* A text of HCL's. `${` and `%{` would begin a template: the mark is doubled, or where
-   the same mark is before it, and two of them could be read in two ways, escaped. */
-static void hcl_quoted(cf_sink* out, const char* p, size_t n) {
+   the same mark is before it, and two of them could be read in two ways, escaped.
+   With `refs` a `${` is first made the `$${` of CF_ENCODE_ESCAPE_REFS. */
+static void hcl_quoted(cf_sink* out, const char* p, size_t n, cf_bool refs) {
     size_t from = 0u;
     size_t i;
 
@@ -53,7 +54,10 @@ static void hcl_quoted(cf_sink* out, const char* p, size_t n) {
 
         if (((c == '$') || (c == '%')) && ((i + 1u) < n) && (p[i + 1u] == '{')) {
             cfi_sink_put(out, &p[from], i - from);
-            if ((i != 0u) && (p[i - 1u] == c)) {
+            if ((refs != CF_FALSE) && (c == '$')) {
+                cfi_sink_putc(out, c);
+                brace_hex(out, (unsigned)(unsigned char)c);
+            } else if ((i != 0u) && (p[i - 1u] == c)) {
                 brace_hex(out, (unsigned)(unsigned char)c);
             } else {
                 cfi_sink_putc(out, c);
@@ -84,12 +88,12 @@ static void hcl_quoted(cf_sink* out, const char* p, size_t n) {
     cfi_sink_putc(out, '"');
 }
 
-static cf_bool brace_text(const brace_enc* e, const char* p, size_t n) {
+static cf_bool brace_text(const brace_enc* e, const char* p, size_t n, cf_bool refs) {
     if (cf_text_utf8_valid(p, n) != n) {
         return CF_FALSE;
     }
     if (e->hcl != CF_FALSE) {
-        hcl_quoted(e->out, p, n);
+        hcl_quoted(e->out, p, n, refs);
     } else {
         cf_sink_json_string(e->out, p, n);
     }
@@ -148,7 +152,7 @@ static cf_bool brace_lead(brace_enc* e, const char* name, size_t n) {
             (((e->hcl != CF_FALSE) && (e->depth == 1)) || !brace_is_kept(name, n))) {
             cfi_sink_put(e->out, name, n);
         } else if (((e->hcl != CF_FALSE) && (e->depth == 1)) ||
-                   !brace_text(e, name, n)) {
+                   !brace_text(e, name, n, CF_FALSE)) {
             return CF_FALSE;
         } else {
             /* it is quoted */
@@ -216,7 +220,10 @@ static cf_bool brace_enc_scalar(void* ctx, const char* name, size_t n,
         if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
             return CF_FALSE;
         }
-    } else if (!brace_text(e, v->u.t.p, v->u.t.n)) {
+    } else if (!brace_text(e, v->u.t.p, v->u.t.n,
+                           ((e->head.flags & CF_ENCODE_ESCAPE_REFS) != 0u)
+                               ? CF_TRUE
+                               : CF_FALSE)) {
         return CF_FALSE;
     } else {
         /* it is written */

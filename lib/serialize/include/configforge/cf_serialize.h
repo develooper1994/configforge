@@ -482,8 +482,8 @@ typedef struct cf_codec {
    at compile time that it fits, so the bound cannot drift from them. */
 #define CF_ENCODER_STATE_MAX (CF_KEY_MAX + (CF_MAX_DEPTH + 2) * 8 + 64)
 
-/* The first member of a binary encoder's state (CF_CODEC_BINARY), and of
-   any encoder whose codec has CF_CODEC_COMPACT: the encoder function
+/* The first member of a binary encoder's state (CF_CODEC_BINARY), of HCL's,
+   and of any encoder whose codec has CF_CODEC_COMPACT: the encoder function
    zeroes it, and the caller may then set CF_ENCODE_ESCAPE_REFS, which has
    every ${ in a text value written as $${, as cf_emit does for the text
    formats after writing (1.5, D-91), or CF_ENCODE_COMPACT, which asks a

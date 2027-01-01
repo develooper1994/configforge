@@ -629,19 +629,19 @@
 - literal_end 263-266
 - escape_written 272-284
 - literal_scalar 286-311
-- emit_run_in 316-424
-- emit_run 426-433
-- cf_emit 435-471
-- cfi_emit_keyspace 474-495
-- emit_packed 500-545
-- emit_has_secret 548-570
-- emit_file_mode 572-603
-- cf_emit_file 605-609
-- cf_write_new_file 611-614
-- cf_emit 618-630
-- cf_emit_file 632-638
-- cf_write_new_file 640-643
-- cfi_emit_keyspace 648-667
+- emit_run_in 316-426
+- emit_run 428-435
+- cf_emit 437-473
+- cfi_emit_keyspace 476-497
+- emit_packed 502-547
+- emit_has_secret 550-572
+- emit_file_mode 574-605
+- cf_emit_file 607-611
+- cf_write_new_file 613-616
+- cf_emit 620-632
+- cf_emit_file 634-640
+- cf_write_new_file 642-645
+- cfi_emit_keyspace 650-669
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 38-46
 - struct expr_state 48-60
@@ -3105,15 +3105,15 @@
 - be_order 182-203
 - be_stored 208-212
 - be_put_text 215-222
-- be_member 226-246
-- be_enc_open 248-263
-- be_enc_table 265-267
-- be_enc_array 269-271
-- be_enc_scalar 273-303
-- be_enc_end 305-333
-- cfi_bencode_encoder 335-354
-- cfi_bencode_enc_room 356-358
-- cfi_bencode_enc_deepen 360-366
+- be_member 226-249
+- be_enc_open 251-266
+- be_enc_table 268-270
+- be_enc_array 272-274
+- be_enc_scalar 276-306
+- be_enc_end 308-336
+- cfi_bencode_encoder 338-357
+- cfi_bencode_enc_room 359-361
+- cfi_bencode_enc_deepen 363-369
 `lib/serialize/src/bencode_internal.h`
 - struct be_enc 17-26
 - typedef be_enc_fits 29
@@ -3239,23 +3239,23 @@
 - cfi_bplist_enc_deepen 385-391
 `lib/serialize/src/braces_emit.c`
 - brace_hex 36-42
-- hcl_quoted 46-85
-- brace_text 87-97
-- brace_is_name 100-105
-- brace_is_kept 110-120
-- brace_indent 122-128
-- brace_lead 131-160
-- brace_trail 163-167
-- brace_open 169-183
-- brace_enc_table 185-193
-- brace_enc_array 195-199
-- brace_enc_scalar 201-226
-- brace_enc_end 228-251
-- brace_encoder 253-273
-- cfi_hcl_encoder 276-278
-- cfi_hocon_encoder 282-284
-- cfi_brace_enc_room 287-289
-- cfi_brace_enc_deepen 291-297
+- hcl_quoted 47-89
+- brace_text 91-101
+- brace_is_name 104-109
+- brace_is_kept 114-124
+- brace_indent 126-132
+- brace_lead 135-164
+- brace_trail 167-171
+- brace_open 173-187
+- brace_enc_table 189-197
+- brace_enc_array 199-203
+- brace_enc_scalar 205-233
+- brace_enc_end 235-258
+- brace_encoder 260-280
+- cfi_hcl_encoder 283-285
+- cfi_hocon_encoder 289-291
+- cfi_brace_enc_room 294-296
+- cfi_brace_enc_deepen 298-304
 `lib/serialize/src/braces_internal.h`
 - struct brace_enc 17-27
 - typedef brace_enc_fits 30
@@ -4018,16 +4018,16 @@
 - ion_member 185-194
 - ion_integer 198-209
 - ion_real 213-233
-- ion_enc_open 236-255
-- ion_enc_table 257-259
-- ion_enc_array 261-263
-- ion_enc_scalar 265-302
-- ion_turn 306-318
-- ion_finish 322-366
-- ion_enc_end 369-398
-- cfi_ion_encoder 400-419
-- cfi_ion_enc_room 421-423
-- cfi_ion_enc_deepen 425-431
+- ion_enc_open 236-257
+- ion_enc_table 259-261
+- ion_enc_array 263-265
+- ion_enc_scalar 267-304
+- ion_turn 308-320
+- ion_finish 324-368
+- ion_enc_end 371-400
+- cfi_ion_encoder 402-421
+- cfi_ion_enc_room 423-425
+- cfi_ion_enc_deepen 427-433
 `lib/serialize/src/ion_internal.h`
 - struct ion_enc 17-31
 - typedef ion_enc_fits 34

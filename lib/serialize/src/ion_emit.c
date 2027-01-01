@@ -234,7 +234,9 @@ static void ion_real(cf_sink* out, double d) {
 #endif
 
 static cf_bool ion_enc_open(ion_enc* e, const char* name, size_t n, size_t list) {
-    if (e->depth >= (e->most - 1)) {
+    /* `open` holds a place twice over. */
+    if ((e->depth >= (e->most - 1)) ||
+        ((e->depth >= 0) && ((e->out->len - e->base) > (((size_t)-1) / 4u)))) {
         return CF_FALSE;
     }
     if (e->depth < 0) {
