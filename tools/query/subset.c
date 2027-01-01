@@ -8,7 +8,7 @@
 
 #include "source.h"
 
-#include <configforge/cf_text.h>
+#include <configforge/cf_encoding.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -685,9 +685,12 @@ static q_expr* primary(ps* p) {
 /* One character of UTF-8, however many bytes it takes. */
 static int one_character(const char* s) {
     const size_t n = strlen(s);
-    cf_u32       cp;
+    size_t       i = 1;
 
-    return n != 0u && cf_text_utf8_decode(s, s + n, &cp) == n;
+    while (i < n && ((unsigned char)s[i] & 0xC0u) == 0x80u) {
+        ++i; /* a byte that goes on with the character */
+    }
+    return n != 0u && i == n && cf_encoding_check(NULL, s, n, NULL);
 }
 
 /* A value, or several joined by '||'. */

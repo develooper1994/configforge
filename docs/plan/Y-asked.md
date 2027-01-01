@@ -32,7 +32,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
   * `diff`, 4: the definition set and `cf_def_refusal`. Done: `cf_contract.h` (D-345).
   * `jq` and the front door: `CF_TEXTUAL_NUMBER`; `tools/node_path.c` needed `cf_text_to_u64`. Done: it is public, and every program reads other numbers with `cf_value_from_text` and `cf_value_infer`.
   * `codec`, 8 and four more that no fence held: done. `cf_docedit_bytes` for the editor; public now: `cf_dom_textual`, `cf_encoder_room`, `cf_encoder_deepen`, `CF_ENCODE_BARE_TEXT`, `CF_TEXTUAL_NUMBER`, `cf_encoding_mark`, `cf_text_hash`, `cf_text_seed`. Left for step 3: the program compiles `lib/compress` from its sources. `CF_CODEC_VALIDATION_ONLY_EXPERIMENT` is an experiment of the repository's and stays one.
-  * `query`, 13: the three number readers, `cf_text_hash`, `cf_text_seed`, `cf_text_utf8_decode`, `cf_text_utf8_valid`, `cf_f64_bits`, `cf_f64_from_f32_bits`, `cf_platform_dir_list`, `_fopen`, `_now_ms`, `_write_file_if`.
+  * `query`, 13: done. `cf_encoding_check` for UTF-8; public now: `cf_file_replace_if`, `cf_platform_fopen`, `cf_platform_dir_list`, `cf_platform_now_ms`.
   * `doctor`, 27: the definition set, the key space (`cf_ks_*`), the fingerprint state, `cf_platform_fd_*`, `cf_platform_fopen`, the number readers.
   * `gen`, 42: the definition set, the key space, the commands (`cfi_command_*`), the tables' texts, SHA-256, `cf_platform_*`.
 

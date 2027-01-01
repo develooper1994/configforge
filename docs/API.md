@@ -104,7 +104,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_error.h`](#cf_errorh) - 13
 - [`cf_explain.h`](#cf_explainh) - 4
 - [`cf_fields.h`](#cf_fieldsh) - 6
-- [`cf_file.h`](#cf_fileh) - 9
+- [`cf_file.h`](#cf_fileh) - 10
 - [`cf_flatten.h`](#cf_flattenh) - 10
 - [`cf_image.h`](#cf_imageh) - 14
 - [`cf_image_share.h`](#cf_image_shareh) - 4
@@ -116,7 +116,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_log.h`](#cf_logh) - 1
 - [`cf_numeric.h`](#cf_numerich) - 22
 - [`cf_platform.h`](#cf_platformh) - 38
-- [`cf_platform_file.h`](#cf_platform_fileh) - 14
+- [`cf_platform_file.h`](#cf_platform_fileh) - 13
 - [`cf_port.h`](#cf_porth) - 14
 - [`cf_report.h`](#cf_reporth) - 7
 - [`cf_serialize.h`](#cf_serializeh) - 60
@@ -3025,7 +3025,7 @@ Guarantee: strong. The file is as it was on failure.
 CF_API void cf_docedit_abort(cf_docedit* e);
 ```
 
-Implementation: [`cf_docedit_abort` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L316).
+Implementation: [`cf_docedit_abort` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L313).
 
 The changes dropped and `e` freed; nothing is written.
 Guarantee: nothrow. NULL does nothing.
@@ -4579,7 +4579,7 @@ written. A failure of any call is CF_E_SOURCE, `cannot write '%s':
 CF_NODISCARD CF_API cf_file_writer* cf_file_writer_open(const char* path, const cf_file_options* o, cf_error* err);
 ```
 
-Implementation: [`cf_file_writer_open` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L274).
+Implementation: [`cf_file_writer_open` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L279).
 
 Guarantee: basic. On failure no writer exists and nothing leaks; the file may
 have been created or truncated.
@@ -4588,7 +4588,7 @@ have been created or truncated.
 CF_NODISCARD CF_API cf_bool cf_file_writer_write(cf_file_writer* w, const void* data, size_t size, cf_error* err);
 ```
 
-Implementation: [`cf_file_writer_write` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L282).
+Implementation: [`cf_file_writer_write` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L287).
 
 Guarantee: basic. The writer stays valid; some of the bytes may be on disk.
 
@@ -4596,7 +4596,7 @@ Guarantee: basic. The writer stays valid; some of the bytes may be on disk.
 CF_NODISCARD CF_API cf_bool cf_file_writer_flush(cf_file_writer* w, cf_error* err);
 ```
 
-Implementation: [`cf_file_writer_flush` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L291).
+Implementation: [`cf_file_writer_flush` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L296).
 
 To the system, not forced to the device.
 Guarantee: basic. The writer stays valid; bytes may be on disk.
@@ -4605,7 +4605,7 @@ Guarantee: basic. The writer stays valid; bytes may be on disk.
 CF_NODISCARD CF_API cf_bool cf_file_writer_sync(cf_file_writer* w, cf_error* err);
 ```
 
-Implementation: [`cf_file_writer_sync` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L297).
+Implementation: [`cf_file_writer_sync` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L302).
 
 Flush, then forced to the device.
 Guarantee: basic. The writer stays valid; bytes may be on disk.
@@ -4614,7 +4614,7 @@ Guarantee: basic. The writer stays valid; bytes may be on disk.
 CF_NODISCARD CF_API cf_bool cf_file_writer_close(cf_file_writer* w, cf_error* err);
 ```
 
-Implementation: [`cf_file_writer_close` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L303).
+Implementation: [`cf_file_writer_close` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L308).
 
 The last flush, the sync the policy asks for, the close. Always frees
 `w`, whether it returns true or not; NULL is fine.
@@ -4642,6 +4642,19 @@ CF_NODISCARD CF_API cf_bool cf_file_replace(const char* path, const void* data, 
 
 Implementation: [`cf_file_replace` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L198).
 
+Guarantee: strong. On failure the target is as it was and no temporary is left.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_file_replace_if(const char* path, const void* data, size_t size, const void* expect, size_t expect_size, cf_bool* changed, const cf_file_options* o, cf_error* err);
+```
+
+Implementation: [`cf_file_replace_if` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L262).
+
+cf_file_replace, if `path` still holds the `expect_size` bytes of `expect`, which
+the program read from it: what another program wrote since stays, and the call is
+refused, CF_E_SOURCE "'%s' changed while it was written", with *changed CF_TRUE for
+a program that reads the file again and tries once more. NULL and 0 for a file that
+was not there. `changed` may be NULL; it is CF_FALSE after any other failure. (2.18)
 Guarantee: strong. On failure the target is as it was and no temporary is left.
 
 ```c
@@ -6415,8 +6428,9 @@ INTERNAL (D-51): exported for ConfigForge Doctor and the tests, and
 outside the 1.x promise - a minor release may change it. Its functions
 are declared only under CF_INTERNAL_API (D-51, D-88), but
 cf_platform_name and the cf_platform_has_ queries, which are promised:
-a program may ask what the build can do. A program uses the
-configforge.h functions instead.
+a program may ask what the build can do. So are cf_platform_dir_list,
+cf_platform_fopen and cf_platform_now_ms (D-345), for which C has no
+answer either. A program uses the configforge.h functions for the rest.
 
 Three things a configuration library needs that C89 has no answer
 for: the process environment, the command line as UTF-8, and a
@@ -6583,8 +6597,6 @@ Implementation: [`cf_platform_args` (lib/platform/src/none/none.c)](https://gith
 CF_API int cf_platform_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX], int max, cf_error* err);
 ```
 
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
 Implementation: [`cf_platform_dir_list` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L99), [`cf_platform_dir_list` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1031), [`cf_platform_dir_list` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L382).
 
 Names only, no path, no order, dotfiles already skipped. Returns the
@@ -6600,7 +6612,8 @@ for a writer for ever. -2 is also more than `max` files, or a name
 too long for a slot. -1 is a directory that cannot be read at all,
 which an optional source may accept; -2 is one that was read and
 cannot be handed over whole, which nothing should, because the file
-left out could be the one that decides a value.
+left out could be the one that decides a value. (2.18)
+Guarantee: basic. `names` is unspecified after a failure.
 
 ```c
 CF_NODISCARD CF_API cf_bool cf_platform_has_trusted_dir(void);
@@ -6953,10 +6966,9 @@ cf_platform_file.h - which platform this is, and opening a file by a
 UTF-8 path: the one thing of the platform layer that the serialization
 library uses.
 
-INTERNAL (D-51): exported for ConfigForge Doctor and the tests, and
-outside the 1.x promise. Its function is declared only under
-CF_INTERNAL_API (D-51, D-88). cf_platform.h includes this header, so
-everything that saw the declaration there still does.
+cf_platform_fopen and cf_platform_now_ms are promised (D-345). The rest is
+INTERNAL (D-51): exported for the tests, outside the promise, and declared
+only under CF_INTERNAL_API (D-88). cf_platform.h includes this header.
 
 It is a header of its own so that the serialization library can open a
 file without carrying the environment, the directory listing, the
@@ -6989,9 +7001,21 @@ the file cannot be opened, or on a build with no stdio.
 CF_API void* cf_platform_fopen(const char* path, const char* mode);
 ```
 
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
 Implementation: [`cf_platform_fopen` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L24), [`cf_platform_fopen` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L45), [`cf_platform_fopen` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L45).
+
+As above. Close it with fclose. (2.18)
+Guarantee: strong. NULL and nothing is left open on failure.
+
+```c
+CF_API unsigned long cf_platform_now_ms(void);
+```
+
+Implementation: [`cf_platform_now_ms` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L93), [`cf_platform_now_ms` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L182), [`cf_platform_now_ms` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L65).
+
+Milliseconds of a clock that never goes back, from an arbitrary start: the
+difference of two is how long something took, past a change of the time of day
+and past the counter's own end. (unsigned long)-1 where there is no clock. (2.18)
+Guarantee: nothrow.
 
 ```c
 CF_NODISCARD CF_API cf_bool cf_platform_has_files(void);
@@ -7045,20 +7069,6 @@ cf_file_replace is this with fail_at 0 and no hook.
 ### The replace refused when the file changed (D-186)
 
 ```c
-CF_API int cf_platform_write_file_if(const char* path, const void* data, size_t size, const void* expect, size_t expect_size, const cf_file_options* o, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_write_file_if` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L262).
-
-1 when `path` holds exactly `size` bytes of `data`. -1 when the file no
-longer holds `expect` (`expect_size` bytes; NULL and 0: the file must not
-exist at publication), with `err` set (CF_E_SOURCE, "'%s' changed while it was
-written") and the file as the other writer left it. 0 with `err` set for any other
-failure, as cf_file_replace.
-
-```c
 CF_API int cf_platform_write_file_if_hook(const char* path, const void* data, size_t size, const void* expect, size_t expect_size, const cf_file_options* o, cf_bool owner_only, void (*between)(void* user), void* user, cf_error* err);
 ```
 
@@ -7066,11 +7076,12 @@ Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and 
 
 Implementation: [`cf_platform_write_file_if_hook` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L253).
 
-The same, calling `between(user)` once, after the temporary is complete
-and before the comparison: for the test, which changes the file there. No
-global state (D-101). NULL: no call. `owner_only`: a file that was not there
-is made with mode 0600, the temporary's own from its open, whatever the umask
-(F-9); one that is there keeps its mode. Windows: no effect.
+The core of cf_file_replace_if (cf_file.h): 1 when it is made, -1 when the file
+no longer holds `expect`, 0 for any other failure. It calls `between(user)` once,
+after the temporary is complete and before the comparison: for the test, which
+changes the file there. No global state (D-101). NULL: no call. `owner_only`: a file
+that was not there is made with mode 0600, the temporary's own from its open,
+whatever the umask (F-9); one that is there keeps its mode. Windows: no effect.
 
 ```c
 CF_API int cf_platform_write_file_if_with(const char* path, const void* data, size_t size, const void* expect, size_t expect_size, const cf_file_options* o, cf_bool owner_only, unsigned       fail_at, void (*between)(void* user), void* user, cf_error* err);
@@ -7094,7 +7105,7 @@ Implementation: [`cf_platform_write_file_new` (lib/platform/src/none/file.c)](ht
 1 when `path` is a new file that holds the data; -1 when an entry of that
 name exists, which is left as it is; 0 for any other failure. The name is
 given without replacing (POSIX link, Windows a move without replace), and
-where that cannot be had this fails. cf_platform_write_file_if with no
+where that cannot be had this fails. cf_file_replace_if with no
 `expect` then renames, after its check. On POSIX a `fail_at` one past the
 last step is that case, for the test of both.
 
@@ -7121,26 +7132,13 @@ Implementation: [`cf_platform_write_steps` (lib/platform/src/none/file.c)](https
 How many steps can fail: POSIX 6, Windows 5, none 0.
 
 ```c
-CF_API unsigned long cf_platform_now_ms(void);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_now_ms` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L93), [`cf_platform_now_ms` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L182), [`cf_platform_now_ms` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L65).
-
-A monotonic millisecond counter from an arbitrary start, for
-CF_SYNC_EVERY's sync_ms: clock_gettime(CLOCK_MONOTONIC) where that is
-defined, GetTickCount64 on Windows; (unsigned long)-1 where there is no
-clock.
-
-```c
 CF_API unsigned long cf_platform_writer_syncs(const cf_file_writer* w);
 CF_NODISCARD CF_API cf_bool cf_platform_writer_close_counted(cf_file_writer* w, unsigned long*  syncs, cf_error*       err);
 ```
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_writer_syncs` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L309), [`cf_platform_writer_close_counted` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L314).
+Implementation: [`cf_platform_writer_syncs` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L314), [`cf_platform_writer_close_counted` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L319).
 
 For the test: how many syncs this writer has issued, and the close that
 says so (cf_file_writer_close, which also reports it in *syncs when that

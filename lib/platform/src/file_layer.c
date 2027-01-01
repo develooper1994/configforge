@@ -259,11 +259,16 @@ int cf_platform_write_file_if_hook(const char* path, const void* data, size_t si
                                           owner_only, 0u, between, user, err);
 }
 
-int cf_platform_write_file_if(const char* path, const void* data, size_t size,
-                              const void* expect, size_t expect_size,
-                              const cf_file_options* o, cf_error* err) {
-    return cf_platform_write_file_if_with(path, data, size, expect, expect_size, o,
-                                          CF_FALSE, 0u, NULL, NULL, err);
+cf_bool cf_file_replace_if(const char* path, const void* data, size_t size,
+                           const void* expect, size_t expect_size, cf_bool* changed,
+                           const cf_file_options* o, cf_error* err) {
+    const int made = cf_platform_write_file_if_with(
+        path, data, size, expect, expect_size, o, CF_FALSE, 0u, NULL, NULL, err);
+
+    if (changed != NULL) {
+        *changed = (made < 0) ? CF_TRUE : CF_FALSE;
+    }
+    return (made == 1) ? CF_TRUE : CF_FALSE;
 }
 
 #ifdef CF_NO_STDIO

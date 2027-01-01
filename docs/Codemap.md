@@ -2437,26 +2437,26 @@
 - struct cf_lock 24-27
 - struct cf_locker 29-42
 `lib/platform/include/configforge/cf_platform.h`
-- #define CONFIGFORGE_CF_PLATFORM_H 29
-- #define CF_PLATFORM_NAME_MAX 138
+- #define CONFIGFORGE_CF_PLATFORM_H 30
+- #define CF_PLATFORM_NAME_MAX 139
 - struct cf_platform_reg_value 202-210
 - typedef cf_platform_reg_fn 214
 - struct cf_platform_pref_event 249-262
 - typedef cf_platform_pref_fn 266
 - typedef cf_platform_wake 428
 `lib/platform/include/configforge/cf_platform_file.h`
-- #define CONFIGFORGE_CF_PLATFORM_FILE_H 20
-- #define CF_PLATFORM_WIN32 42
-- #define CF_PLATFORM_POSIX 44
-- #define CF_PLATFORM_WIN32 48
-- #define CF_PLATFORM_MACOS 53
-- #define CF_PLATFORM_MACOS 55
-- #define CF_PLATFORM_POSIX 58
-- #define CF_PLATFORM_NONE 61
-- #define CF_LIBC_MEMCHR_AVAILABLE 66
-- #define CF_LIBC_MEMCHR_AVAILABLE 68
-- struct cf_stamp 88-92
-- struct cfi_slurp 109-116
+- #define CONFIGFORGE_CF_PLATFORM_FILE_H 19
+- #define CF_PLATFORM_WIN32 41
+- #define CF_PLATFORM_POSIX 43
+- #define CF_PLATFORM_WIN32 47
+- #define CF_PLATFORM_MACOS 52
+- #define CF_PLATFORM_MACOS 54
+- #define CF_PLATFORM_POSIX 57
+- #define CF_PLATFORM_NONE 60
+- #define CF_LIBC_MEMCHR_AVAILABLE 65
+- #define CF_LIBC_MEMCHR_AVAILABLE 67
+- struct cf_stamp 87-91
+- struct cfi_slurp 117-124
 `lib/platform/src/errno_text.c`
 - struct cfi_errno_row 21-24
 - cfi_errno_text 80-93
@@ -2475,26 +2475,26 @@
 - cf_file_replace_deferred 205-212
 - cfi_file_holds 214-251
 - cf_platform_write_file_if_hook 253-260
-- cf_platform_write_file_if 262-267
-- cf_file_writer_open 274-280
-- cf_file_writer_write 282-289
-- cf_file_writer_flush 291-295
-- cf_file_writer_sync 297-301
-- cf_file_writer_close 303-307
-- cf_platform_writer_syncs 309-312
-- cf_platform_writer_close_counted 314-322
-- cfi_file_why_stdio 326-328
-- struct cf_file_writer 330-341
-- writer_arg 343-348
-- writer_sync 351-364
-- writer_count 367-373
-- cf_file_writer_open 375-464
-- cf_file_writer_write 466-495
-- cf_file_writer_flush 497-508
-- cf_file_writer_sync 510-516
-- cf_platform_writer_syncs 518-520
-- cf_platform_writer_close_counted 522-552
-- cf_file_writer_close 554-556
+- cf_file_replace_if 262-272
+- cf_file_writer_open 279-285
+- cf_file_writer_write 287-294
+- cf_file_writer_flush 296-300
+- cf_file_writer_sync 302-306
+- cf_file_writer_close 308-312
+- cf_platform_writer_syncs 314-317
+- cf_platform_writer_close_counted 319-327
+- cfi_file_why_stdio 331-333
+- struct cf_file_writer 335-346
+- writer_arg 348-353
+- writer_sync 356-369
+- writer_count 372-378
+- cf_file_writer_open 380-469
+- cf_file_writer_write 471-500
+- cf_file_writer_flush 502-513
+- cf_file_writer_sync 515-521
+- cf_platform_writer_syncs 523-525
+- cf_platform_writer_close_counted 527-557
+- cf_file_writer_close 559-561
 `lib/platform/src/file_prim.h`
 - struct cfi_file_guard 62-70
 `lib/platform/src/lock.c`
@@ -3788,20 +3788,20 @@
 - cf_docedit_set_real 274-279
 - cf_docedit_unset 282-284
 - cf_docedit_count 286-288
-- cf_docedit_commit 290-314
-- cf_docedit_abort 316-321
-- docedit_none 326-330
-- cf_docedit_bytes 332-348
-- cf_docedit_free 350-352
-- cf_docedit_open 354-361
-- cf_docedit_set_text 363-368
-- cf_docedit_set_int 370-375
-- cf_docedit_set_bool 377-382
-- cf_docedit_set_real 385-390
-- cf_docedit_unset 393-397
-- cf_docedit_count 399-402
-- cf_docedit_commit 404-407
-- cf_docedit_abort 409-411
+- cf_docedit_commit 290-311
+- cf_docedit_abort 313-318
+- docedit_none 323-327
+- cf_docedit_bytes 329-345
+- cf_docedit_free 347-349
+- cf_docedit_open 351-358
+- cf_docedit_set_text 360-365
+- cf_docedit_set_int 367-372
+- cf_docedit_set_bool 374-379
+- cf_docedit_set_real 382-387
+- cf_docedit_unset 390-394
+- cf_docedit_count 396-399
+- cf_docedit_commit 401-404
+- cf_docedit_abort 406-408
 `lib/serialize/src/docedit_internal.h`
 - struct cf_doc_member 40-46
 `lib/serialize/src/dom.c`
@@ -7434,24 +7434,24 @@
 - pg_scan 778-828
 - big_endian 832-842
 - is_nan 846-851
-- pg_datum 856-898
-- same_types 902-916
-- count_input 919-934
-- pg_next 936-976
-- pg_close 978-995
-- pg_change_sql 1001-1016
-- struct pg_values 1019-1025
-- pg_value 1027-1060
-- pg_done 1063-1079
-- sent_type 1082-1086
-- pg_change_rows 1090-1127
-- pg_change 1129-1183
-- pg_forget 1224-1238
-- pg_table 1242-1302
-- pg_col 1304-1313
-- pg_keyed 1316-1363
-- pg_schema 1366-1420
-- q_pg_whole 1422-1457
+- pg_datum 856-902
+- same_types 906-920
+- count_input 923-938
+- pg_next 940-980
+- pg_close 982-999
+- pg_change_sql 1005-1020
+- struct pg_values 1023-1029
+- pg_value 1031-1064
+- pg_done 1067-1083
+- sent_type 1086-1090
+- pg_change_rows 1094-1131
+- pg_change 1133-1187
+- pg_forget 1228-1242
+- pg_table 1246-1306
+- pg_col 1308-1317
+- pg_keyed 1320-1367
+- pg_schema 1370-1424
+- q_pg_whole 1426-1461
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36
@@ -7663,86 +7663,86 @@
 - call 557-603
 - column 606-627
 - primary 629-683
-- one_character 686-691
-- operand 694-717
-- predicate 720-832
-- parse_not 834-855
-- joined 858-881
-- parse_and 883-885
-- parse_or 887-889
-- items 891-923
-- relation 926-970
-- from 972-1010
-- group_by 1012-1030
-- order_by 1032-1070
-- row_count 1073-1081
-- fetch 1084-1106
-- setting 1109-1153
-- made_item 1158-1181
-- update 1185-1217
-- finished 1220-1233
-- statement 1235-1265
-- q_parse 1267-1285
-- q_bind_locators 1291-1310
-- struct binder 1312-1315
-- names 1318-1325
-- bind_column 1328-1354
-- bind_expr 1359-1381
-- check_grouped 1385-1409
-- find_table 1413-1444
-- reserved_name 1447-1457
-- name_taken 1460-1474
-- two_tables 1478-1481
-- write_names 1485-1519
-- name_relations 1523-1570
-- expand_stars 1573-1619
-- name_items 1623-1643
-- bind_sort 1646-1667
-- q_bind 1669-1740
+- one_character 686-694
+- operand 697-720
+- predicate 723-835
+- parse_not 837-858
+- joined 861-884
+- parse_and 886-888
+- parse_or 890-892
+- items 894-926
+- relation 929-973
+- from 975-1013
+- group_by 1015-1033
+- order_by 1035-1073
+- row_count 1076-1084
+- fetch 1087-1109
+- setting 1112-1156
+- made_item 1161-1184
+- update 1188-1220
+- finished 1223-1236
+- statement 1238-1268
+- q_parse 1270-1288
+- q_bind_locators 1294-1313
+- struct binder 1315-1318
+- names 1321-1328
+- bind_column 1331-1357
+- bind_expr 1362-1384
+- check_grouped 1388-1412
+- find_table 1416-1447
+- reserved_name 1450-1460
+- name_taken 1463-1477
+- two_tables 1481-1484
+- write_names 1488-1522
+- name_relations 1526-1573
+- expand_stars 1576-1622
+- name_items 1626-1646
+- bind_sort 1649-1670
+- q_bind 1672-1743
 `tools/query/update.c`
-- q_update_open 17-44
-- q_update_close 46-49
-- q_update_row 51-66
-- q_row_of 68-70
-- q_set_of 72-102
-- struct seen 105-109
-- look 111-141
-- key_of 145-167
-- key_kept 169-184
-- value_of 187-241
-- same 243-264
-- show 266-277
-- target 280-312
-- struct edits 314-320
-- column_type 323-337
-- type_of 339-345
-- types_kept 349-362
-- gather 364-434
-- reads_back 439-481
-- timed_alloc 484-486
-- timed_release 488-491
-- q_update_make 493-553
+- q_update_open 16-43
+- q_update_close 45-48
+- q_update_row 50-65
+- q_row_of 67-69
+- q_set_of 71-101
+- struct seen 104-108
+- look 110-140
+- key_of 144-166
+- key_kept 168-183
+- value_of 186-240
+- same 242-263
+- show 265-276
+- target 279-311
+- struct edits 313-319
+- column_type 322-336
+- type_of 338-344
+- types_kept 348-361
+- gather 363-433
+- reads_back 438-480
+- timed_alloc 483-485
+- timed_release 487-490
+- q_update_make 492-552
 `tools/query/update.h`
 - struct q_update 13-19
 `tools/query/update_db.c`
-- taken 19-25
-- no_fit 27-32
-- reads_as_number 35-58
-- real_of 61-76
-- number_of 78-133
-- length_of 135-142
-- datum_of 146-196
-- same 198-212
-- show 214-253
-- struct found 259-265
-- staged_sql 268-288
-- kept 291-327
-- no_room 329-332
-- values_of 335-352
-- find 355-412
-- show_row 415-425
-- blame 429-449
-- q_update_table 451-534
+- taken 17-23
+- no_fit 25-30
+- reads_as_number 33-56
+- real_of 59-74
+- number_of 76-131
+- length_of 133-140
+- datum_of 144-194
+- same 196-210
+- show 212-251
+- struct found 257-263
+- staged_sql 266-286
+- kept 289-325
+- no_room 327-330
+- values_of 333-350
+- find 353-410
+- show_row 413-423
+- blame 427-447
+- q_update_table 449-532
 `tools/query/whole.c`
 - enum w_type 18-25
 - enum w_gap 27-35

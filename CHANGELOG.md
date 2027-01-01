@@ -17,6 +17,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_contract.h`: a contract with no configuration loaded, for an editor, a linter or a comparison. `cf_contract_schema_file` reads a JSON Schema, `cf_contract_find` gives a key's definition, and `cf_def_refusal` says whether the definition permits a value (D-345)
 - `cf_text_to_u64` is public: the digits at the start of a text as a number up to 2^64 - 1, for an index, a count or a size (D-345)
 - For a program that drives an encoder itself: `cf_encoder_room` and `cf_encoder_deepen` give it more levels than the build's, and `CF_ENCODE_BARE_TEXT` has JSON5, TOML and YAML write a text without quotes. `cf_dom_textual` says whether a document had one so, and `cf_encoding_mark` reads a byte-order mark. `cf_text_hash` with `cf_text_seed` hashes names that a document's author chose, and `CF_TEXTUAL_NUMBER` marks a number kept as its text (D-345)
+- `cf_file_replace_if` replaces a file only if it still holds what the program read from it, so a change that another program made in between is not lost (D-345)
+- `cf_platform_fopen`, `cf_platform_dir_list` and `cf_platform_now_ms` are public: a file opened by a UTF-8 path on every system, the files of a directory, and a clock that never goes back (D-345)
 
 ### Changed
 

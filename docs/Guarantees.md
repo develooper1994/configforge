@@ -373,6 +373,7 @@ allocation words (the default where its header says none).
 | `cf_file_options_init` | `cf_file.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_replace` | `cf_file.h` | strong | distinct objects | unsafe | may |
 | `cf_file_replace_deferred` | `cf_file.h` | strong | distinct objects | unsafe | may |
+| `cf_file_replace_if` | `cf_file.h` | strong | distinct objects | unsafe | may |
 | `cf_file_source_options_init` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_source_options_init_sized` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_sync_directory` | `cf_file.h` | strong | distinct objects | unsafe | may |
@@ -497,6 +498,8 @@ allocation words (the default where its header says none).
 | `cf_pack_open` | `cf_compress.h` | strong | distinct objects | unsafe | may |
 | `cf_pack_options_init` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_pack_write` | `cf_compress.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_dir_list` | `cf_platform.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_fopen` | `cf_platform_file.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_dir_list` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_environ` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_fd_io` | `cf_platform.h` | strong | distinct objects | unsafe | may |
@@ -507,6 +510,7 @@ allocation words (the default where its header says none).
 | `cf_platform_has_wake` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_wide_args` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_name` | `cf_platform.h` | nothrow | distinct objects | unsafe | may |
+| `cf_platform_now_ms` | `cf_platform_file.h` | nothrow | distinct objects | unsafe | may |
 | `cf_policy_text` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_port_description` | `cf_port.h` | nothrow | distinct objects | unsafe | may |
 | `cf_profile` | `configforge.h` | nothrow | distinct objects | unsafe | may |
@@ -645,7 +649,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 211, strong 162, basic 109, not yet 0
+nothrow 212, strong 164, basic 110, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

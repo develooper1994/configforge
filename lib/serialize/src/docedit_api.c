@@ -303,10 +303,7 @@ cf_bool cf_docedit_commit(cf_docedit* e, cf_error* err) {
         ok = docedit_make(e->codec, &e->in, e->ch, e->count, &out, &n, &e->o, err);
     }
     if (ok && out != NULL && (n != e->in.n || memcmp(out, e->in.p, n) != 0)) {
-        ok = (cf_platform_write_file_if(e->path, out, n, e->in.p, e->in.n, NULL, err) ==
-              1)
-                 ? CF_TRUE
-                 : CF_FALSE;
+        ok = cf_file_replace_if(e->path, out, n, e->in.p, e->in.n, NULL, NULL, err);
     }
     docedit_release(e->o.allocator, out);
     cf_docedit_abort(e);

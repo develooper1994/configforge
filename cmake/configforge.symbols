@@ -213,6 +213,7 @@ cf_fields_read_under
 cf_file_options_init
 cf_file_replace
 cf_file_replace_deferred
+cf_file_replace_if
 cf_file_source_options_init
 cf_file_source_options_init_sized
 cf_file_sync_directory
@@ -337,6 +338,8 @@ cf_pack_finish compress
 cf_pack_open compress
 cf_pack_options_init compress
 cf_pack_write compress
+cf_platform_dir_list
+cf_platform_fopen
 cf_platform_has_dir_list
 cf_platform_has_environ
 cf_platform_has_fd_io
@@ -347,6 +350,7 @@ cf_platform_has_trusted_dir
 cf_platform_has_wake
 cf_platform_has_wide_args
 cf_platform_name
+cf_platform_now_ms
 cf_policy_text
 cf_port_description
 cf_profile

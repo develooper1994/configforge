@@ -74,7 +74,6 @@ cf_ks_value_digest
 cf_platform_args
 cf_platform_create_private
 cf_platform_cwd
-cf_platform_dir_list
 cf_platform_dir_list_trusted
 cf_platform_environ
 cf_platform_fd_is_socket
@@ -82,11 +81,9 @@ cf_platform_fd_nonblock
 cf_platform_fd_read
 cf_platform_fd_write
 cf_platform_file_trusted
-cf_platform_fopen
 cf_platform_has_files
 cf_platform_lock_give
 cf_platform_lock_take
-cf_platform_now_ms
 cf_platform_path_kind
 cf_platform_preferences_walk
 cf_platform_registry_walk
@@ -102,7 +99,6 @@ cf_platform_wake_handle
 cf_platform_wake_open
 cf_platform_wake_wait
 cf_platform_world_readable
-cf_platform_write_file_if
 cf_platform_write_file_if_hook
 cf_platform_write_file_if_with
 cf_platform_write_file_new

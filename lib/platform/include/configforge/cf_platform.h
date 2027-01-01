@@ -5,8 +5,9 @@
  * outside the 1.x promise - a minor release may change it. Its functions
  * are declared only under CF_INTERNAL_API (D-51, D-88), but
  * cf_platform_name and the cf_platform_has_ queries, which are promised:
- * a program may ask what the build can do. A program uses the
- * configforge.h functions instead.
+ * a program may ask what the build can do. So are cf_platform_dir_list,
+ * cf_platform_fopen and cf_platform_now_ms (D-345), for which C has no
+ * answer either. A program uses the configforge.h functions for the rest.
  *
  * Three things a configuration library needs that C89 has no answer
  * for: the process environment, the command line as UTF-8, and a
@@ -150,11 +151,10 @@ CF_API char* const* cf_platform_args(int argc, char* const* argv, cf_arena* aren
    too long for a slot. -1 is a directory that cannot be read at all,
    which an optional source may accept; -2 is one that was read and
    cannot be handed over whole, which nothing should, because the file
-   left out could be the one that decides a value. */
-#if CF_INTERNAL_API
+   left out could be the one that decides a value. (2.18)
+   Guarantee: basic. `names` is unspecified after a failure. */
 CF_API int cf_platform_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
                                 int max, cf_error* err);
-#endif /* CF_INTERNAL_API */
 
 /* Whether this platform can say who may write to a directory and its
    files (POSIX: yes; Windows and a build with no operating system:

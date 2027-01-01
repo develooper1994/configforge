@@ -7,7 +7,7 @@
 #include "result.h"
 
 #include "configforge/cf_error.h"
-#include "configforge/cf_text.h"
+#include "configforge/cf_encoding.h"
 
 #include <sqlite3.h>
 #include <stdlib.h>
@@ -75,7 +75,7 @@ const cf_codec* q_result_codec(const char* format, const char* name, char* err,
 }
 
 static int is_utf8(const q_cell* c) {
-    return c->n == 0u || cf_text_utf8_valid(c->text, c->n) == c->n;
+    return cf_encoding_check(NULL, c->text, c->n, NULL);
 }
 
 /* What no document of `c` can hold, by the row and the column. */

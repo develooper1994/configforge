@@ -7,8 +7,6 @@
 #include "provider.h"
 #include "update.h"
 
-#include "configforge/cf_numeric.h"
-
 #include <float.h>
 #include <string.h>
 

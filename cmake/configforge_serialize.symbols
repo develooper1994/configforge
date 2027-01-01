@@ -84,6 +84,7 @@ cf_feed_mem
 cf_file_options_init
 cf_file_replace
 cf_file_replace_deferred
+cf_file_replace_if
 cf_file_sync_directory
 cf_file_writer_close
 cf_file_writer_flush
@@ -112,6 +113,8 @@ cf_lazy_pick
 cf_lazy_root
 cf_lazy_value
 cf_loc_text
+cf_platform_fopen
+cf_platform_now_ms
 cf_port_description
 cf_reason_description
 cf_reason_name

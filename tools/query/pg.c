@@ -877,7 +877,11 @@ static int pg_datum(const pg_state* s, int at, const pg_type* t, q_datum* d) {
         }
         bits = big_endian(d->p, d->n);
         if (d->n == 4u) {
-            d->r = cf_f64_from_f32_bits((cf_u32)((cf_u64)bits & 0xffffffffu));
+            const cf_u32 half = (cf_u32)((cf_u64)bits & 0xffffffffu);
+            float        f;
+
+            memcpy(&f, &half, sizeof f);
+            d->r = (double)f;
             memcpy(&bits, &d->r, sizeof bits);
         } else {
             memcpy(&d->r, &bits, sizeof d->r);

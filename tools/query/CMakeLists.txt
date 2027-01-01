@@ -51,8 +51,7 @@ add_executable(
   ../node_path.c
   ../args.c)
 target_compile_definitions(
-  configforge_query PRIVATE CF_INTERNAL_API=1
-                            $<$<BOOL:${CF_QUERY_HARD_HEAP}>:Q_HARD_HEAP=1>)
+  configforge_query PRIVATE $<$<BOOL:${CF_QUERY_HARD_HEAP}>:Q_HARD_HEAP=1>)
 target_link_libraries(configforge_query PRIVATE configforge
                                                 configforge_query_sqlite)
 # Y-45: a PostgreSQL table, through libpq. The tool's own option: the library

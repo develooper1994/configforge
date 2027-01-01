@@ -8,7 +8,6 @@
 #include "update.h"
 
 #include "configforge/cf_docedit.h"
-#include "configforge/cf_numeric.h"
 #include "configforge/cf_platform_file.h"
 
 #include <stdlib.h>
@@ -257,7 +256,7 @@ static cf_bool same(const cf_value* a, const cf_value* b) {
     }
 #if CF_WITH_REAL
     if (a->type == CF_TYPE_REAL) {
-        return (cf_f64_bits(a->u.r) == cf_f64_bits(b->u.r)) ? CF_TRUE : CF_FALSE;
+        return (memcmp(&a->u.r, &b->u.r, sizeof a->u.r) == 0) ? CF_TRUE : CF_FALSE;
     }
 #endif
     return (a->type == CF_TYPE_NULL) ? CF_TRUE : CF_FALSE;
@@ -526,8 +525,8 @@ int q_update_make(q_update* u, const q_plan* plan, const q_result* r,
             rc = 2;
         } else if (reads_back(u, &d.v, &e, out, n, lim, err, cap) != 0) {
             rc = 2;
-        } else if (write && cf_platform_write_file_if(u->e->locator, out, n, u->in.p,
-                                                      u->in.n, NULL, &why) != 1) {
+        } else if (write && !cf_file_replace_if(u->e->locator, out, n, u->in.p, u->in.n,
+                                                NULL, NULL, &why)) {
             (void)cf_fmt(err, cap, "%s: %s", u->e->locator, why.message);
             rc = 2;
         } else {
