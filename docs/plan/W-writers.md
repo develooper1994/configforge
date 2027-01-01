@@ -18,31 +18,6 @@ What holds for every card here:
   `scripts/check/mutation-long.txt`. docs/Formats.md, README's table and CHANGELOG say it.
 - Tests: the format's own unit test, `unit.test_fuzz`'s round trip, `codec.convert`.
 
-<a id="w-4"></a>
-## W-4 - Writers of property lists, XML and binary
-
-* **id**: W-4
-* **goal**: `convert --to plist` and `--to bplist` write what `plutil` and `plistlib` read.
-* **why**: both forms are read (D-143) and not written.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.16.0
-* **status**: open
-* **decided**:
-  * XML: Apple's DOCTYPE, `<plist version="1.0">`, tabs as `plistlib` has them; a null is refused.
-  * Binary: `bplist00`; the objects as they come, the table of offsets last, equal texts written once only when that needs no storage. Offsets and references in the narrowest width that holds them.
-  * The binary form needs the count of its objects before the first reference: the places are kept in the sink's work storage; a sink that lends none is refused by name.
-* **files**: `lib/serialize/src/plist_emit.c` and `bplist_emit.c`, new; `plist_xml.c`, `bplist.c`; the unit test.
-* **steps**:
-  1. The test first: documents of every type, name and depth written and read again. See it fail: the codec has no writer.
-  2. The writer, and what it refuses.
-  3. The other reader over the same documents, and the round trip in `unit.test_fuzz`.
-  4. The documents.
-* **accept**: random documents read by Python's `plistlib` to the same values, both forms.
-* **stop if**: `cf_sink` cannot be given the storage without a change of its interface.
-* **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: empty.
-
 <a id="w-5"></a>
 ## W-5 - Writers of Bencode and Ion
 

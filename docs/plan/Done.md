@@ -469,3 +469,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | W-1 | A writer of `.properties` | b6c9f231 | W-writers.md |
 | W-2 | A writer of KDL | ed6f7adc | W-writers.md |
 | W-3 | Writers of HOCON and HCL | 8408695f | W-writers.md |
+| W-4 | Writers of property lists, XML and binary | 47c59841 | W-writers.md |
