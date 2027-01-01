@@ -15,7 +15,7 @@
 
 /* The formats with a writer, in the table's order (cf_format_at), filled by
    pr_load; PR_MAX is room, not a count. */
-#define PR_MAX 16u
+#define PR_MAX 24u
 
 static const char* pr_formats[PR_MAX];
 static size_t      pr_n;

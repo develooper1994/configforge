@@ -16,6 +16,7 @@
  * from its parent.
  */
 
+#include "braces_internal.h"
 #include "codecs_internal.h"
 #include "treescan_internal.h"
 #include "window_internal.h"
@@ -718,6 +719,19 @@ static cf_bool ho_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     return cfi_tree_emit(&s.t);
 }
 
+#if CF_WITH_EMIT
+const cf_codec cf_codec_hocon = {sizeof(cf_codec),
+                                 "hocon",
+                                 ".hocon",
+                                 CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
+                                     CF_CODEC_ARRAYS,
+                                 ho_decode,
+                                 cfi_hocon_encoder,
+                                 sizeof(brace_enc),
+                                 NULL,
+                                 NULL,
+                                 NULL};
+#else
 const cf_codec cf_codec_hocon = {sizeof(cf_codec),
                                  "hocon",
                                  ".hocon",
@@ -728,5 +742,6 @@ const cf_codec cf_codec_hocon = {sizeof(cf_codec),
                                  NULL,
                                  NULL,
                                  NULL};
+#endif
 
 #endif /* CF_WITH_HOCON */

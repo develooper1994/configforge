@@ -4,6 +4,7 @@
  * places, and what is refused by name because it would have to be evaluated.
  */
 
+#include <configforge/cf_dom.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
@@ -263,6 +264,66 @@ static void test_many(void) {
     refused(doc, "an attribute defined twice, 'k77'");
 }
 
+#if CF_WITH_EMIT && CF_WITH_DOM && CF_WITH_JSON
+
+/* `json` as HCL: the text, or NULL where the writer refuses. */
+static const char* written(const char* json, char* out, size_t cap) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  sink;
+    cf_dom*  d;
+    cf_bool  ok;
+
+    cf_blob_mem(&in, json, strlen(json), "doc");
+    d = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    check(d != NULL, json);
+    cf_sink_init(&sink, out, cap);
+    ok = cf_dom_write(d, cf_codec_by_name("hcl"), &sink, &err);
+    cf_dom_free(d);
+    cf_error_clear(&err);
+    out[(sink.len < cap) ? sink.len : (cap - 1u)] = '\0';
+    return ok ? out : NULL;
+}
+
+/* What is written is read back in unit.test_roundtrip. */
+static void test_writes(void) {
+    static const struct {
+        const char* json;
+        const char* want; /* NULL: refused */
+    } docs[] = {
+        {"{}", ""},
+        {"{\"a\":-1,\"b\":true,\"c\":false,\"d\":null,\"e\":\"\"}",
+         "a = -1\nb = true\nc = false\nd = null\ne = \"\"\n"},
+        {"{\"s\":{\"p\":1,\"t\":{\"u\":2}},\"z\":{}}",
+         "s = {\n    p = 1\n    t = {\n        u = 2\n    }\n}\nz = {}\n"},
+        {"{\"l\":[1,\"x\",[],[2],{\"b\":3},{}]}",
+         "l = [1, \"x\", [], [2], {\n    b = 3\n}, {}]\n"},
+        {"{\"o\":{\"9\":1,\"-a\":1,\"a "
+         "b\":1,\"\":1,\"for\":1,\"include\":1,\"null\":1}}",
+         "o = {\n    \"9\" = 1\n    \"-a\" = 1\n    \"a b\" = 1\n    \"\" = 1\n"
+         "    \"for\" = 1\n    \"include\" = 1\n    \"null\" = 1\n}\n"},
+        {"{\"for\":1,\"null\":2}", "for = 1\nnull = 2\n"}, /* attributes, at the top */
+        {"{\"a b\":1}", NULL},
+        {"{\"9\":1}", NULL},
+        {"{\"\":1}", NULL},
+        {"{\"a\":\"\\\"\\\\\\n\\r\\t\\b\\u0000\\u007f\"}",
+         "a = \"\\\"\\\\\\n\\r\\t\\u0008\\u0000\\u007f\"\n"},
+        {"{\"a\":\"${x} %{y} $${ $ %\"}", "a = \"$${x} %%{y} $\\u0024{ $ %\"\n"}};
+    char   out[512];
+    size_t i;
+
+    for (i = 0u; i < sizeof docs / sizeof docs[0]; ++i) {
+        const char* const got = written(docs[i].json, out, sizeof out);
+
+        check((docs[i].want == NULL) == (got == NULL), docs[i].json);
+        if ((docs[i].want != NULL) && (got != NULL)) {
+            check_text(got, docs[i].want, docs[i].json);
+        }
+    }
+}
+
+#endif
+
 int main(void) {
     test_document();
     test_strings();
@@ -270,6 +331,9 @@ int main(void) {
     test_twice();
     test_depth();
     test_many();
+#if CF_WITH_EMIT && CF_WITH_DOM && CF_WITH_JSON
+    test_writes();
+#endif
     return cf_test_done();
 }
 

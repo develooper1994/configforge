@@ -3182,6 +3182,28 @@
 - bp_value 376-427
 - bp_item 430-456
 - bp_decode 458-496
+`lib/serialize/src/braces_emit.c`
+- brace_hex 36-42
+- hcl_quoted 46-85
+- brace_text 87-97
+- brace_is_name 100-105
+- brace_is_kept 110-120
+- brace_indent 122-128
+- brace_lead 131-160
+- brace_trail 163-167
+- brace_open 169-183
+- brace_enc_table 185-193
+- brace_enc_array 195-199
+- brace_enc_scalar 201-226
+- brace_enc_end 228-251
+- brace_encoder 253-273
+- cfi_hcl_encoder 276-278
+- cfi_hocon_encoder 282-284
+- cfi_brace_enc_room 287-289
+- cfi_brace_enc_deepen 291-297
+`lib/serialize/src/braces_internal.h`
+- struct brace_enc 17-27
+- typedef brace_enc_fits 30
 `lib/serialize/src/bson.c`
 - struct bs_level 41-44
 - struct bs_scan 46-50
@@ -3368,50 +3390,50 @@
 - struct cbor_enc 15-20
 - typedef cbor_enc_fits 23
 `lib/serialize/src/codec.c`
-- cf_codec_count 103-109
-- cf_codec_at 111-113
-- cf_codec_select 115-131
-- kind_add 135-143
-- cf_codec_kind 145-183
-- name_is 187-194
-- cf_codec_by_name 196-208
-- path_ext 220-237
-- ext_matches 239-255
-- cf_codec_by_path 257-270
-- cf_codec_among 272-291
-- codec_has_self 302-307
-- cf_codec_can_read 309-315
-- cfi_codec_decode_raw 317-330
-- guard_opens 343-350
-- guard_table 352-356
-- guard_array 358-362
-- guard_scalar 366-371
-- guard_end 373-380
-- guard_text 383-387
-- guard_work 390-394
-- guard_number 397-402
-- cfi_depth_guard_sink 404-440
-- cfi_depth_guard_said 442-462
-- guard_sink 466-491
-- cf_codec_decode 493-517
-- cf_codec_decode_insitu 519-568
-- codec_has_stream 575-580
-- cf_codec_decode_stream 586-651
-- struct cf_format_info 661-669
-- cf_format_of_path 742-755
-- cf_format_at 757-764
-- cf_format_holds 766-782
-- cf_format_reads 784-797
-- cf_format_limits 799-813
-- cf_format_option 815-827
-- cf_sink_key_limit 833-840
-- cfi_sink_numbers 842-847
-- cf_sink_number 849-857
-- cf_sink_grow 859-884
-- struct deeper 894-898
-- deeper_of 900-954
-- cfi_encoder_room 957-974
-- cfi_encoder_deepen 976-998
+- cf_codec_count 104-110
+- cf_codec_at 112-114
+- cf_codec_select 116-132
+- kind_add 136-144
+- cf_codec_kind 146-184
+- name_is 188-195
+- cf_codec_by_name 197-209
+- path_ext 221-238
+- ext_matches 240-256
+- cf_codec_by_path 258-271
+- cf_codec_among 273-292
+- codec_has_self 303-308
+- cf_codec_can_read 310-316
+- cfi_codec_decode_raw 318-331
+- guard_opens 344-351
+- guard_table 353-357
+- guard_array 359-363
+- guard_scalar 367-372
+- guard_end 374-381
+- guard_text 384-388
+- guard_work 391-395
+- guard_number 398-403
+- cfi_depth_guard_sink 405-441
+- cfi_depth_guard_said 443-463
+- guard_sink 467-492
+- cf_codec_decode 494-518
+- cf_codec_decode_insitu 520-569
+- codec_has_stream 576-581
+- cf_codec_decode_stream 587-652
+- struct cf_format_info 662-670
+- cf_format_of_path 745-758
+- cf_format_at 760-767
+- cf_format_holds 769-785
+- cf_format_reads 787-800
+- cf_format_limits 802-816
+- cf_format_option 818-830
+- cf_sink_key_limit 836-843
+- cfi_sink_numbers 845-850
+- cf_sink_number 852-860
+- cf_sink_grow 862-887
+- struct deeper 897-901
+- deeper_of 903-963
+- cfi_encoder_room 966-983
+- cfi_encoder_deepen 985-1007
 `lib/serialize/src/codecs_internal.h`
 - struct cfi_depth_guard 80-86
 `lib/serialize/src/compose.c`
@@ -3735,60 +3757,60 @@
 - fb_load 1170-1195
 - cfi_flatbuffers_decode 1197-1240
 `lib/serialize/src/hcl.c`
-- struct hc_scan 43-48
-- hc_is_digit 62-64
-- hc_is_letter 66-70
-- hc_name_len 73-85
-- hc_code 89-91
-- hc_blanks 95-128
-- hc_dollar 132-145
-- hc_before 148-152
-- hc_plain 156-172
-- hc_string 176-229
-- hc_indent 233-241
-- hc_is_last 245-260
-- hc_next_line 263-267
-- hc_heredoc 271-336
-- hc_number 339-371
-- hc_value 375-436
-- hc_close 440-450
-- hc_table 454-465
-- hc_block 468-523
-- hc_attribute 526-542
-- hc_after 546-573
-- hc_body 576-631
-- hc_member 634-676
-- hc_items 679-711
-- hc_decode 713-734
+- struct hc_scan 44-49
+- hc_is_digit 63-65
+- hc_is_letter 67-71
+- hc_name_len 74-86
+- hc_code 90-92
+- hc_blanks 96-129
+- hc_dollar 133-146
+- hc_before 149-153
+- hc_plain 157-173
+- hc_string 177-230
+- hc_indent 234-242
+- hc_is_last 246-261
+- hc_next_line 264-268
+- hc_heredoc 272-337
+- hc_number 340-372
+- hc_value 376-437
+- hc_close 441-451
+- hc_table 455-466
+- hc_block 469-524
+- hc_attribute 527-543
+- hc_after 547-574
+- hc_body 577-632
+- hc_member 635-677
+- hc_items 680-712
+- hc_decode 714-735
 `lib/serialize/src/hocon.c`
-- enum ho_word 41-48
-- struct ho_scan 50-61
-- ho_space_at 78-98
-- ho_spaces 101-113
-- ho_blanks 116-132
-- ho_is_reserved 135-139
-- ho_is_bare 143-148
-- ho_run 151-158
-- ho_is_word 161-165
-- ho_join 168-188
-- ho_join_start 190-195
-- ho_joined 198-205
-- ho_triple 209-226
-- ho_string 229-273
-- ho_digits 276-283
-- ho_is_number 287-310
-- ho_unexpected 314-335
-- ho_bare 340-378
-- ho_scalar 382-440
-- ho_value 444-487
-- ho_close 491-519
-- ho_descend 522-541
-- ho_no_element 545-548
-- ho_key_bare 551-579
-- ho_key 583-615
-- ho_member 618-648
-- ho_next 652-691
-- ho_decode 693-719
+- enum ho_word 42-49
+- struct ho_scan 51-62
+- ho_space_at 79-99
+- ho_spaces 102-114
+- ho_blanks 117-133
+- ho_is_reserved 136-140
+- ho_is_bare 144-149
+- ho_run 152-159
+- ho_is_word 162-166
+- ho_join 169-189
+- ho_join_start 191-196
+- ho_joined 199-206
+- ho_triple 210-227
+- ho_string 230-274
+- ho_digits 277-284
+- ho_is_number 288-311
+- ho_unexpected 315-336
+- ho_bare 341-379
+- ho_scalar 383-441
+- ho_value 445-488
+- ho_close 492-520
+- ho_descend 523-542
+- ho_no_element 546-549
+- ho_key_bare 552-580
+- ho_key 584-616
+- ho_member 619-649
+- ho_next 653-692
+- ho_decode 694-720
 `lib/serialize/src/html.c`
 - struct html_str 30-33
 - enum html_kind 35-44
@@ -5586,37 +5608,37 @@
 - cv_pass_names 610-623
 - cv_pass_arrays 627-658
 - cv_array_kind 663-683
-- cv_pass_bits 693-752
-- cv_as_text 763-784
-- cv_refused 787-801
-- cv_is_text 803-805
-- cv_emit_members 810-838
-- cv_bare 844-862
-- cv_spelt 871-883
-- cv_emit_number 885-901
-- cv_emit 903-940
-- cv_run 944-989
-- cv_record 996-1028
-- cv_drop_empty 1034-1054
-- cv_empty 1057-1064
-- cv_emptied_in 1066-1091
-- cv_emptied 1093-1099
-- cv_is_table 1107-1110
-- cv_is_rows 1112-1114
-- cv_find_list 1118-1142
-- cv_find_rows 1146-1201
-- cv_run_rows 1205-1270
-- cv_rows 1272-1293
-- cv_find 1296-1329
-- cv_pass_out 1331-1336
-- cv_bytes 1339-1367
-- cv_read_into 1370-1383
-- cv_empty_tree 1385-1395
-- cv_read_within 1397-1404
-- cv_read 1406-1409
-- cv_read_beside 1411-1419
-- cv_write 1421-1468
-- cv_convert 1470-1478
+- cv_pass_bits 693-759
+- cv_as_text 770-791
+- cv_refused 794-808
+- cv_is_text 810-812
+- cv_emit_members 817-845
+- cv_bare 851-869
+- cv_spelt 878-890
+- cv_emit_number 892-908
+- cv_emit 910-947
+- cv_run 951-996
+- cv_record 1003-1035
+- cv_drop_empty 1041-1061
+- cv_empty 1064-1071
+- cv_emptied_in 1073-1098
+- cv_emptied 1100-1106
+- cv_is_table 1114-1117
+- cv_is_rows 1119-1121
+- cv_find_list 1125-1149
+- cv_find_rows 1153-1208
+- cv_run_rows 1212-1277
+- cv_rows 1279-1300
+- cv_find 1303-1336
+- cv_pass_out 1338-1343
+- cv_bytes 1346-1374
+- cv_read_into 1377-1390
+- cv_empty_tree 1392-1402
+- cv_read_within 1404-1411
+- cv_read 1413-1416
+- cv_read_beside 1418-1426
+- cv_write 1428-1475
+- cv_convert 1477-1485
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35

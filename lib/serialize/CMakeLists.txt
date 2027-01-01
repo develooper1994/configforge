@@ -73,7 +73,7 @@ foreach(
   list(GET parts 1 file)
   if(CF_WITH_${option})
     list(APPEND cf_serialize_sources src/${file}.c)
-    # The writer, a file of its own (D-150); .properties has none.
+    # The writer, a file of its own (D-150).
     if(CF_WITH_EMIT AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/src/${file}_emit.c")
       list(APPEND cf_serialize_sources src/${file}_emit.c)
     endif()
@@ -90,6 +90,10 @@ if(CF_WITH_PLIST
    OR CF_WITH_HOCON
    OR CF_WITH_KDL)
   list(APPEND cf_serialize_sources src/treescan.c)
+endif()
+# The writer of HCL and HOCON, which is one.
+if(CF_WITH_EMIT AND (CF_WITH_HCL OR CF_WITH_HOCON))
+  list(APPEND cf_serialize_sources src/braces_emit.c)
 endif()
 list(APPEND cf_serialize_sources ${cf_serialize_files})
 if(CF_SERIALIZE_PROJECT)

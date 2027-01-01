@@ -13,6 +13,7 @@
 #include "configforge/cf_encoding.h"
 #include "codecs_internal.h"
 #include "bson_internal.h"
+#include "braces_internal.h"
 #include "cbor_internal.h"
 #include "csv_internal.h"
 #include "ini_internal.h"
@@ -728,8 +729,10 @@ static const cf_format_info cf_formats[] = {
     {"bencode", ".torrent;.bencode", "CF_WITH_BENCODE", 0u, READS_STREAM, NO_LIMIT,
      DEPTH_MAX},
     {"avro", ".avro", "CF_WITH_AVRO", 0u, READS_STREAM, NO_LIMIT, DEPTH_MAX},
-    {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
-    {"hocon", ".hocon", "CF_WITH_HOCON", 0u, READS_WHOLE, NO_LIMIT, DEPTH_MAX},
+    {"hcl", ".hcl;.tfvars", "CF_WITH_HCL", CF_HOLDS_ALL, READS_WHOLE, NO_LIMIT,
+     DEPTH_MAX},
+    {"hocon", ".hocon", "CF_WITH_HOCON", CF_HOLDS_ALL, READS_WHOLE, NO_LIMIT,
+     DEPTH_MAX},
     {"kdl", ".kdl", "CF_WITH_KDL",
      HOLDS_SCALARS | CF_HOLDS_NULL | CF_HOLDS_ARRAYS | CF_HOLDS_ANY_NAME |
          CF_HOLDS_EMPTY_NAME | CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL,
@@ -934,6 +937,12 @@ static const deeper* deeper_of(const cf_codec* c) {
 #endif
 #if CF_WITH_PROPERTIES
         {cfi_properties_encoder, NULL, NULL},
+#endif
+#if CF_WITH_HCL
+        {cfi_hcl_encoder, cfi_brace_enc_room, cfi_brace_enc_deepen},
+#endif
+#if CF_WITH_HOCON
+        {cfi_hocon_encoder, cfi_brace_enc_room, cfi_brace_enc_deepen},
 #endif
 #if CF_WITH_KDL
         {cfi_kdl_encoder, NULL, cfi_kdl_enc_deepen},

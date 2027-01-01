@@ -700,13 +700,20 @@ static void cv_pass_bits(cv_check* k, cv_node* n, size_t plen, cf_bool inline_,
             continue;
         }
         if (in_table && c->nlen == 0) {
-            if ((k->holds & CF_HOLDS_EMPTY_NAME) == 0u) {
+            if ((k->holds & CF_HOLDS_EMPTY_NAME) == 0u ||
+                (depth == 0u && strcmp(k->target->name, "hcl") == 0)) {
                 cv_note(k, c, CV_EMPTY_NAME, CF_FALSE);
                 continue;
             }
         } else if (in_table && !cv_plain_name(c->name, c->nlen) &&
                    (k->holds & CF_HOLDS_ANY_NAME) == 0u) {
             cv_note(k, c, CV_NAME, CF_TRUE);
+            continue;
+        }
+        if (in_table && depth == 0u && strcmp(k->target->name, "hcl") == 0 &&
+            (c->name[0] == '-' || (c->name[0] >= '0' && c->name[0] <= '9') ||
+             !cv_plain_name(c->name, c->nlen))) {
+            cv_note(k, c, CV_NAME, CF_TRUE); /* an identifier, at its top alone */
             continue;
         }
         if (in_table && c->nlen > k->max_name) {
