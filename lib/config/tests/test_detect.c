@@ -351,60 +351,87 @@ static void test_no_arena(void) {
     (void)n;
 }
 
-/* No detector chooses MessagePack (D-141): its first bytes are UTF-8
-   continuation bytes, lead bytes text may begin with, and CBOR's. */
-static void test_msgpack_not_detected(void) {
-#if CF_WITH_MSGPACK
-    static const char doc[] = "\x81\xa1\x61\x01";
-    cf_blob           blob;
-    cf_detect         d;
-    const cf_codec*   c;
+/* What the content of these bytes is said to be; nothing is asked of a build without
+   the format, where another may read them. */
+static void is_told(const char* p, size_t n, const char* format, const char* what) {
+    cf_blob         blob;
+    cf_detect       d;
+    const cf_codec* c;
 
     memset(&d, 0, sizeof d);
-    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    cf_blob_mem(&blob, p, n, "bytes");
     c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
-    check(c == NULL || strcmp(c->name, "msgpack") != 0,
-          "81 a1 61 01 is not detected as MessagePack");
-    cf_blob_mem(&blob, doc, sizeof doc - 1u, "settings.msgpack");
-    c = cf_codec_detect(NULL, 0, &blob, "settings.msgpack", NULL, &d);
-    check(c != NULL && strcmp(c->name, "msgpack") == 0,
-          "and is chosen by its extension");
-#endif
+    if (format == NULL) {
+        check(c == NULL, what);
+    } else if (cf_codec_by_name(format) != NULL) {
+        check(c != NULL && strcmp(c->name, format) == 0, what);
+        check(d.how == CF_DETECT_CONTENT, "by its content");
+    }
 }
 
-/* Nor BSON (D-142): its first byte is a length's low byte, which any may be. */
-static void test_bson_not_detected(void) {
-#if CF_WITH_BSON
-    static const char doc[] = "\x0c\x00\x00\x00\x10\x61\x00\x01\x00\x00\x00";
-    cf_blob           blob;
-    cf_detect         d;
-    const cf_codec*   c;
+#define TOLD(s, format, what) is_told(s, sizeof(s) - 1u, format, what)
 
-    memset(&d, 0, sizeof d);
-    cf_blob_mem(&blob, doc, sizeof doc, "bytes");
-    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
-    check(c == NULL || strcmp(c->name, "bson") != 0, "0c 00 00 00 is not detected");
-    cf_blob_mem(&blob, doc, sizeof doc, "settings.bson");
-    c = cf_codec_detect(NULL, 0, &blob, "settings.bson", NULL, &d);
-    check(c != NULL && strcmp(c->name, "bson") == 0, "BSON is chosen by its extension");
-#endif
+/* The binary formats that have no mark of their own (D-341): a length that is the
+   document's, a first byte that no text has, and a grammar that says every length. */
+static void test_binary_told(void) {
+    TOLD("\x81\xa1\x61\x01", "msgpack", "81 a1 61 01 is MessagePack");
+    TOLD("\xde\x00\x01\xa1\x61\x01", "msgpack", "and de 00 01");
+    TOLD("\xdf\x00\x00\x00\x01\xa1\x61\x01", "msgpack", "and df 00 00 00 01");
+    TOLD("\x81\xa1\x61", NULL, "cut short it is nothing");
+    TOLD("\xde\x80: 1\n", "yaml", "de 80 begins a letter, and a text");
+    TOLD("\x0c\x00\x00\x00\x10\x61\x00\x01\x00\x00\x00\x00", "bson", "a BSON document");
+    TOLD("\x0d\x00\x00\x00\x10\x61\x00\x01\x00\x00\x00\x00", NULL,
+         "with another length it is nothing");
+    /* A length of 0xA5, which is a CBOR map's first byte too. */
+    {
+        static char doc[0xA5];
+
+        memset(doc, 'x', sizeof doc);
+        memcpy(doc, "\xa5\0\0\0\2a\0\x99\0\0\0", 11u);
+        doc[sizeof doc - 2u] = '\0';
+        doc[sizeof doc - 1u] = '\0';
+        is_told(doc, sizeof doc, "bson", "a BSON document that begins as CBOR does");
+    }
+    TOLD("{i\1ai\1}", "ubjson", "a UBJSON object");
+    TOLD("{$i#i\1i\1a\2", "ubjson", "and one with a type and a count");
+    TOLD("{i: 1}", "json5", "JSON5's name of one letter is none");
+    TOLD("d1:ai1e3:url5:a = be", "bencode", "a Bencode dictionary, with an = in it");
+    TOLD("d1:ai1e", NULL, "cut short it is nothing");
+    TOLD("d1: a\n", "yaml", "and a key of YAML is YAML's");
 }
 
-/* Nor UBJSON (D-142): its first byte is JSON's. */
-static void test_ubjson_not_detected(void) {
-#if CF_WITH_UBJSON
-    static const char doc[] = "{i\1ai\1}";
-    cf_blob           blob;
-    cf_detect         d;
-    const cf_codec*   c;
+/* Rows: lines of JSON, and a table, which is asked last. */
+static void test_rows_told(void) {
+    TOLD("{\"a\":1}\n{\"a\":\"x = y\"}\n", "jsonl", "two lines of JSON");
+    TOLD("{\"a\":1}\n\n", "json", "one line is JSON");
+    TOLD("{}\n", NULL, "an empty one is nothing, as before");
+    TOLD("{\"a\":1}\n{\"a\":\n", NULL, "a broken line is nothing");
+    TOLD("name,port\nweb,80\ndb,5432\n", "csv", "a table");
+    TOLD("\xef\xbb\xbf\"name\",port\r\nweb,80\r\n", "csv",
+         "with a mark, a quoted name and both line ends");
+    TOLD("name\tport\nweb\t80\n", "tsv", "and one of tabs");
+    TOLD("\xc5\x9f"
+         "ehir,il\nA,B\n",
+         "csv", "a name may have any letter");
+    TOLD("name,port\n", NULL, "a header alone is nothing");
+    TOLD("name\nweb\n", NULL, "nor is one column");
+    TOLD("name,port\nweb\n", NULL, "nor records of another length");
+    TOLD("Hello, world\nand, so on\n", NULL, "nor prose, with blanks");
+    TOLD("1,2\n3,4\n", NULL, "nor numbers with no names");
+    TOLD("a,\n1,2\n", NULL, "nor a column with no name");
+    TOLD("a\tb,c\n1\t2,3\n", NULL, "nor two separators");
+    TOLD("\"a,b\n1,2\n", NULL, "nor a quote that stays open");
+}
 
-    memset(&d, 0, sizeof d);
-    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
-    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
-    check(c == NULL || strcmp(c->name, "ubjson") != 0, "7b 69 01 61 is not detected");
-    cf_blob_mem(&blob, doc, sizeof doc - 1u, "settings.ubj");
-    c = cf_codec_detect(NULL, 0, &blob, "settings.ubj", NULL, &d);
-    check(c != NULL && strcmp(c->name, "ubjson") == 0, "UBJSON by its extension");
+/* Rows are no settings: a configuration does not take them by a guess. */
+static void test_rows_are_no_settings(void) {
+#if CF_WITH_CSV
+    cf_error err = CF_ERROR_INIT;
+
+    check(spill("cf_detect_rows", "name,port\nweb,80\n"), "wrote a table");
+    check(file_port("cf_detect_rows", &err) == -1, "a source of rows is refused");
+    has(err.message, "looks like csv", "saying what it looks like");
+    (void)remove("cf_detect_rows");
 #endif
 }
 
@@ -921,9 +948,9 @@ int main(void) {
     test_report();
 #endif
     test_each_format();
-    test_msgpack_not_detected();
-    test_bson_not_detected();
-    test_ubjson_not_detected();
+    test_binary_told();
+    test_rows_told();
+    test_rows_are_no_settings();
     test_smile_detected();
     test_avro_detected();
     test_ion_detected();

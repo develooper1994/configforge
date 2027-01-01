@@ -369,6 +369,17 @@ const cf_codec* cf_source_by_content(const cf_codec* const* own, size_t nown,
     cf_detect       d;
     const cf_codec* codec = cf_codec_detect(own, nown, blob, NULL, scratch, &d);
 
+    if ((codec != NULL) &&
+        ((codec == cf_codec_by_name("csv")) || (codec == cf_codec_by_name("tsv")) ||
+         (codec == cf_codec_by_name("jsonl")))) {
+        /* Rows are data, and no key of a program is among them: read as settings by a
+           guess, they would set nothing and say nothing. */
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                           "cannot tell the format of '%s': the content looks like %s, "
+                           "rows and no settings; set one explicitly",
+                           path, codec->name);
+        return NULL;
+    }
     if (codec != NULL) {
         return codec;
     }

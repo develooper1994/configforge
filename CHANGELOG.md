@@ -12,6 +12,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - FlatBuffers buffers are written by their binary schema: `convert --to flatbuffers`, and `cf_dom_write` (W-9)
 - Cap'n Proto messages are written by their compiled schema, plain and packed: `convert --to capnp`, `--to capnp-packed`, and `cf_dom_write` (W-9)
 - Avro is written: `convert app.yaml --to avro`, and `cf_dom_write`. The file's schema is made of the document, and a schema may have 1,024 types, four times as many as before (W-8, D-340)
+- MessagePack, BSON, UBJSON, Bencode, JSON Lines, CSV and TSV are told by their content, in `codec detect` and wherever a file's name gives no format. What was told before is told the same (D-341)
 - `cf_codec.encode_tree`: a codec that writes a whole document, for a format whose lengths stand before what they measure (D-339)
 
 ### Changed

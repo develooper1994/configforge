@@ -27,9 +27,9 @@ format has that.
 | YAML | YAML 1.2.2 | built in (D-69); libfyaml 0.9.1+ or libyaml by choice | yes, block style | yaml-test-suite: 308/308 events, 122/122, 94/94, 110/110 values | several documents, a top level that is not a mapping, a key that is not a scalar, an empty key, an application's tag - each refused by name (D-39, D-63); YAML 1.1's booleans (yes/no) are text; read as a stream by the built-in reader only |
 | INI | none: PHP's `parse_ini_file` for arrays (D-60) | built in | yes | the unit tests, and Python's `configparser`: 36/36 documents read the same, 12 more differing by design (below) | interpolation, multi-line values, escapes; a value with a line break is not written, by name |
 | CBOR | RFC 8949 | built in (`CF_WITH_CBOR`, D-91) | yes: indefinite-length maps and arrays, numbers in preferred serialization | RFC 8949 Appendix A: 68/68 read and the rest refused by name; Appendix F.1: 94/94 refused; 55/55 values | byte strings, tags other than 0, 1, 32 and 55799, undefined and the other simple values, a key that is not text, an integer past 64 bits - each refused by name; Infinity and NaN are their text |
-| MessagePack | MessagePack (`spec.md`) | built in (`CF_WITH_MSGPACK`, D-141) | yes: array 32 and map 32 heads, their counts patched; numbers and text in their shortest forms | msgpack-test-suite: 211/211 read and the rest refused by name; 7/7 malformed refused; 207/207 values | bin and every ext but the timestamp, which is its text (D-326), a key that is not a string, a uint 64 past 63 bits, the byte 0xc1 - refused by name; not detected from content |
-| BSON | BSON 1.1 (bsonspec.org) | built in (`CF_WITH_BSON`, D-142) | yes: each document's length patched at its end; an integer in 32 bits when it fits, else in 64 | the bson-corpus of the MongoDB specifications: 56/56 read, to the values stated, and the rest refused by name; 75/75 malformed refused | byte strings, ObjectId, the internal timestamp, Decimal128, regular expressions, code, symbols, min and max key - refused by name; an array whose names do not count from 0; not detected from content |
-| UBJSON | Universal Binary JSON, draft 12 (ubjson.org) | built in (`CF_WITH_UBJSON`, D-142) | yes: containers with their end markers, numbers in their narrowest type | no corpus exists: the draft's examples, and documents of `py-ubjson` with and without counts: 3/3 read the same | the high-precision number, a negative length, `$` without `#`, more than 65536 items that take no byte - refused by name; the no-op is read past; not detected from content; Infinity and NaN are read as their text and refused by the writer |
+| MessagePack | MessagePack (`spec.md`) | built in (`CF_WITH_MSGPACK`, D-141) | yes: array 32 and map 32 heads, their counts patched; numbers and text in their shortest forms | msgpack-test-suite: 211/211 read and the rest refused by name; 7/7 malformed refused; 207/207 values | bin and every ext but the timestamp, which is its text (D-326), a key that is not a string, a uint 64 past 63 bits, the byte 0xc1 - refused by name; told from its content (D-341) |
+| BSON | BSON 1.1 (bsonspec.org) | built in (`CF_WITH_BSON`, D-142) | yes: each document's length patched at its end; an integer in 32 bits when it fits, else in 64 | the bson-corpus of the MongoDB specifications: 56/56 read, to the values stated, and the rest refused by name; 75/75 malformed refused | byte strings, ObjectId, the internal timestamp, Decimal128, regular expressions, code, symbols, min and max key - refused by name; an array whose names do not count from 0; told from its content (D-341) |
+| UBJSON | Universal Binary JSON, draft 12 (ubjson.org) | built in (`CF_WITH_UBJSON`, D-142) | yes: containers with their end markers, numbers in their narrowest type | no corpus exists: the draft's examples, and documents of `py-ubjson` with and without counts: 3/3 read the same | the high-precision number, a negative length, `$` without `#`, more than 65536 items that take no byte - refused by name; the no-op is read past; told from its content (D-341); Infinity and NaN are read as their text and refused by the writer |
 | Smile | the Smile format, version 0 (FasterXML/smile-format-specification) | built in (`CF_WITH_SMILE`, D-142) | yes: nothing shared, integers and texts in their shortest token, reals as float 64 | no corpus exists: 8 documents that Jackson 2.17.2 wrote (`tests/fixtures/smile`), shared names and texts past a table's 1024 among them, read the same | big integers, big decimals, byte strings, a reference to a string that was not seen - refused by name; Infinity and NaN are read as their text |
 | Ion | Amazon Ion 1.0, the binary encoding | built in (`CF_WITH_ION`, D-142) | yes: a length as short as it can be, a real in four bytes where they hold it; a name that came among the last ones is not repeated in the table of names | amazon-ion/ion-tests at 2635ef9, its binary files, each put in a list in a struct: valid 50/50, invalid 96/96, 37 more refused by the configuration model, by name; values 51/51 as `amazon.ion` reads them; 1500 random documents written here and read by `amazon.ion` to the same values | a timestamp of a year or a month alone, blobs, clobs, S-expressions, shared symbol tables, symbols without a text, integers past 64 bits signed, decimals of more than 63 bits - refused by name; annotations and padding are read past; a decimal is read as a real, Infinity and NaN as their text |
 | Bencode | BitTorrent's encoding, BEP 3 | built in (`CF_WITH_BENCODE`, D-142) | yes: the keys in the order of their bytes; a real, a boolean and a null as their text | no corpus exists: BEP 3's examples, and documents that the `bencode.py` package writes, 4/4; 1500 random documents written here, each byte as `bencode.py` has it | a string that is not UTF-8 (the `pieces` of a torrent is one), a number that is not canonical, integers past 64 bits signed - refused by name; keys out of order are read |
@@ -732,13 +732,32 @@ Strategies in turn, the first that answers deciding; each says why
    decides. Each codec reads the bytes into a
    sink that keeps a hash of the events, and one that accepts them and
    yields at least one keyed value is a candidate. A strict format - the
-   builder's own, CBOR, JSON, JSON5, TOML, XML - is taken at once. A loose one -
+   builder's own, a binary one, JSON, JSON5, JSON Lines, TOML, XML - is taken at once. A loose one -
    YAML, INI - is taken only when no other loose format reads the bytes
    into different events; otherwise the file is refused as ambiguous,
    naming both. `.properties` is never chosen from content. A TLV codec
    is never chosen from content (`CF_CODEC_NAMED_ONLY`): a layout reads
    bytes no other format would refuse, so its name or its extensions
    choose it.
+
+What the content tells, and by what (D-341):
+
+| Format | Told by |
+| --- | --- |
+| JSON, JSON5, TOML, XML, property lists | reading it |
+| YAML, INI | reading it, where nothing stricter does and the two agree |
+| CBOR, MessagePack | a map's first byte, which no text begins with, then reading it |
+| Smile, Ion, Avro, binary property lists | the mark that the format begins with |
+| BSON | the length in its first four bytes, which is the document's |
+| UBJSON, Bencode | its first two bytes, then reading it |
+| JSON Lines | two lines at least, each a JSON value |
+| CSV, TSV | asked last: a first line of two names or more, without blanks beside them, and records of as many fields |
+| HCL, HOCON, KDL | not told, unless TOML reads the same document: name it |
+| `.properties` | never: INI reads most of them |
+| Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto, TLV | never: the schema is named in any case |
+
+A source of a configuration takes JSON Lines, CSV and TSV only by name or extension:
+rows are data, and read by a guess they would set nothing and say nothing.
 
 A drop-in directory chooses each file this way, with one difference: only a
 name with no extension at all - a bare `10-base` - is read by its content, and
