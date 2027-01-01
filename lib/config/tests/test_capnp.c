@@ -459,7 +459,7 @@ static void test_deepest(void) {
     static char kept[(size_t)CF_MAX_DEPTH * 32u];
     cf_error    err = CF_ERROR_INIT;
     size_t      n   = 0u;
-    size_t      m;
+    size_t      m   = 0u;
     int         i;
     int         most;
 
