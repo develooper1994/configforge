@@ -473,3 +473,4 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | W-5 | Writers of Bencode and Ion | fd189005 | W-writers.md |
 | W-6 | A writer of Protocol Buffers by a descriptor set | bcf19e85 | W-writers.md |
 | W-7 | A writer of Thrift by its compiler's JSON | c3421b28 | W-writers.md |
+| W-8 | A writer of Avro's container file | 4e59b30f | W-writers.md |

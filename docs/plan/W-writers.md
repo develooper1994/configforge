@@ -18,30 +18,6 @@ What holds for every card here:
   `scripts/check/mutation-long.txt`. docs/Formats.md, README's table and CHANGELOG say it.
 - Tests: the format's own unit test, `unit.test_fuzz`'s round trip, `codec.convert`.
 
-<a id="w-8"></a>
-## W-8 - A writer of Avro's container file
-
-* **id**: W-8
-* **goal**: `convert --to avro` writes a file of one record.
-* **why**: Avro is read (D-148) and not written.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.17.0
-* **status**: open
-* **decided**:
-  * The schema is made from the document: a record a table, an array's items of one type or a union of those there are, `long`, `double`, `string`, `boolean`, `null`.
-  * A name that Avro does not allow is refused. One block, no compression, a sync marker made from the schema's bytes so that a document is always the same file.
-* **files**: `lib/serialize/src/avro_emit.c`, new; `avro.c`; the unit test.
-* **steps**:
-  1. The test first: documents of every type, name and depth written and read again. See it fail: the codec has no writer.
-  2. The writer, and what it refuses.
-  3. The other reader over the same documents, and the round trip in `unit.test_fuzz`.
-  4. The documents.
-* **accept**: `fastavro` reads random documents to the same values.
-* **stop if**: a union of records cannot be told apart by the reader here.
-* **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: empty.
-
 <a id="w-9"></a>
 ## W-9 - Writers of FlatBuffers and Cap'n Proto by their schemas
 
