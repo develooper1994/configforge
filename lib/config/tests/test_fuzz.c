@@ -768,8 +768,11 @@ static void feed_thrift(const blob* v) {
 
     for (i = 0; i < 4; ++i) {
         feed_through(fz_thrift(i), v);
-        feed_written(fz_thrift(i), v);
     }
+    /* Not where unknown fields are skipped: a union that has only such a one is read
+       as empty, and no union is written so. */
+    feed_written(fz_thrift(0), v);
+    feed_written(fz_thrift(2), v);
 }
 
 /* FlatBuffers by flatbuffers_vectors.h's schema: the fields that it does not have
