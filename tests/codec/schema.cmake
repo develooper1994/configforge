@@ -184,6 +184,20 @@ if(FLATBUFFERS AND EMIT AND JSON)
   try(1 "^$" "'i32': its type is a whole number" convert bad.json --to flatbuffers ${by})
 endif()
 
+# Cap'n Proto, as it is and packed (W-9).
+if(CAPNP AND EMIT AND JSON)
+  file(WRITE ${WORK}/w.json
+       "{\"s\": \"a\", \"i32\": -5, \"level\": \"info\", \"flags\": [true], \"on\": false}")
+  file(WRITE ${WORK}/bad.json "{\"i32\": \"x\"}")
+  foreach(kind capnp capnp-packed)
+    set(by --schema capnp.schema.bin --message All)
+    try(0 "^$" "^$" convert w.json --to ${kind} ${by} --out w.capnp)
+    try(0 "\ti32\tint\t-5\n.*\tflags.0\tbool\ttrue\n" "^$" dump w.capnp ${by} --as
+        ${kind})
+    try(1 "^$" "'i32': its type is a whole number" convert bad.json --to ${kind} ${by})
+  endforeach()
+endif()
+
 # Avro makes its schema of the document (W-8, D-340): --schema is the input's.
 if(AVRO AND EMIT AND JSON)
   file(WRITE ${WORK}/w.json "{\"port\":80,\"hosts\":[{\"n\":\"a\"},{\"n\":null}]}")

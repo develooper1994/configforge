@@ -463,8 +463,8 @@ static void test_from_json(void) {
     NOT(ALL, "{\"i8\": 128}", "'i8': a number past the bits of its type");
     NOT(ALL, "{\"i8\": -129}", "'i8': a number past the bits of its type");
     NOT(ALL, "{\"u8\": 256}", "'u8': a number past the bits of its type");
-    NOT(ALL, "{\"u8\": -1}", "'u8': a number below 0, and its type has none");
-    NOT(ALL, "{\"u64\": -1}", "'u64': a number below 0, and its type has none");
+    NOT(ALL, "{\"u8\": -1}", "'u8': a number below 0, and its type has no sign");
+    NOT(ALL, "{\"u64\": -1}", "'u64': a number below 0, and its type has no sign");
     NOT(ALL, "{\"i32\": \"x\"}", "'i32': its type is a whole number");
     NOT(ALL, "{\"i32\": [1]}", "'i32': a table or a list, and its type is a single");
     NOT(ALL, "{\"level\": \"Loud\"}", "'level': no value of its enum has that name");

@@ -17,6 +17,7 @@
 #include "number_internal.h"
 #include "schema_internal.h"
 
+#include <float.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -195,7 +196,8 @@ cf_bool cfi_te_members(cfi_te* t, const cf_dom_node* node, unsigned of) {
             return cfi_te_fail(t, in, CF_REASON_STRUCTURE,
                                "the schema has no field of that name here");
         }
-        if (!cf_dom_value(in, &v) || (v.type != CF_TYPE_NULL)) {
+        if (!cf_dom_value(in, &v) || (v.type != CF_TYPE_NULL) ||
+            (t->nulls != CF_FALSE)) {
             const unsigned field = t->names[at].is;
 
             if ((t->nnotes != base) && (field < t->notes[t->nnotes - 1u].field)) {
@@ -268,6 +270,55 @@ const char* cfi_te_real(const cf_value* v, double* d) {
     return "its type is a number with a point";
 }
 #endif
+
+const char* cfi_te_point(cf_bool single, const cf_value* v, cf_u64* u) {
+#if CF_WITH_REAL
+    double            d   = 0.0;
+    const char* const bad = cfi_te_real(v, &d);
+
+    *u = 0u;
+    if (bad != NULL) {
+        return bad;
+    }
+    if (single != CF_FALSE) {
+        float  f;
+        cf_u32 bits = 0u;
+
+        if (((d > (double)FLT_MAX) && (d <= DBL_MAX)) ||
+            ((d < -(double)FLT_MAX) && (d >= -DBL_MAX))) {
+            return "a number past what a float holds";
+        }
+        f = (float)d;
+        (void)memcpy(&bits, &f, sizeof bits);
+        *u = (cf_u64)bits;
+    } else {
+        *u = cf_f64_bits(d);
+    }
+    return NULL;
+#else
+    (void)single;
+    (void)v;
+    *u = 0u;
+    return "this build has no floating point support";
+#endif
+}
+
+const char* cfi_te_integer(unsigned width, cf_bool minus, cf_i64 i, cf_u64* u) {
+    const unsigned bits = width - ((minus != CF_FALSE) ? 1u : 0u);
+
+    (void)memcpy(u, &i, sizeof *u);
+    if ((i < 0) && (minus == CF_FALSE)) {
+        return "a number below 0, and its type has no sign";
+    }
+    if (bits < 63u) {
+        const cf_u64 size = (i < 0) ? ~*u : *u; /* -1 as 0: the bits beside the sign */
+
+        if ((size >> bits) != 0u) {
+            return "a number past the bits of its type";
+        }
+    }
+    return NULL;
+}
 
 /* ---- the bytes ------------------------------------------------------------------- */
 

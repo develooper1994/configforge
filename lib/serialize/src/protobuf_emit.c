@@ -24,7 +24,6 @@
 #include "schema_internal.h"
 #include "tree_emit_internal.h"
 
-#include <float.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -182,38 +181,6 @@ static const char* pw_integer(pb_kind k, cf_i64 i, cf_u64* u) {
     return NULL;
 }
 
-/* A number with a point, or a whole one that it holds as it is. */
-static const char* pw_real(pb_kind k, const cf_value* v, cf_u64* u) {
-#if CF_WITH_REAL
-    double            d   = 0.0;
-    const char* const bad = cfi_te_real(v, &d);
-
-    if (bad != NULL) {
-        return bad;
-    }
-    if (k == PB_FLOAT) {
-        float  f;
-        cf_u32 bits = 0u;
-
-        if (((d > (double)FLT_MAX) && (d <= DBL_MAX)) ||
-            ((d < -(double)FLT_MAX) && (d >= -DBL_MAX))) {
-            return "a number past what a float holds";
-        }
-        f = (float)d;
-        (void)memcpy(&bits, &f, sizeof bits);
-        *u = (cf_u64)bits;
-    } else {
-        (void)memcpy(u, &d, sizeof *u);
-    }
-    return NULL;
-#else
-    (void)k;
-    (void)v;
-    *u = 0u;
-    return "this build has no floating point support";
-#endif
-}
-
 /* The value of a field that is no message and no string, as its wire type has it. */
 static const char* pw_number(const pw_out* w, const pb_field* f, const cf_value* v,
                              cf_u64* u) {
@@ -221,7 +188,7 @@ static const char* pw_number(const pw_out* w, const pb_field* f, const cf_value*
     switch ((int)f->kind) {
     case PB_DOUBLE:
     case PB_FLOAT:
-        return pw_real(f->kind, v, u);
+        return cfi_te_point((f->kind == PB_FLOAT) ? CF_TRUE : CF_FALSE, v, u);
     case PB_BYTES:
         return "bytes, which a configuration has no type for";
     case PB_BOOL:

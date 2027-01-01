@@ -1407,7 +1407,7 @@ a log.
 | Protocol Buffers | `CF_WITH_PROTOBUF` | read and written by the program's descriptor set (`cf_schema_codec`); written from a document (`cf_dom_write`), not by `cf_emit` (D-339); `bytes` refused by name (D-262) |
 | Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read and written by its compiler's JSON (`cf_schema_codec`); written from a document (`cf_dom_write`) (D-339); `binary` refused by name (D-264) |
 | FlatBuffers | `CF_WITH_FLATBUFFERS` | read and written by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
-| Cap'n Proto | `CF_WITH_CAPNP` | read only, plain or packed, by its compiled schema (`cf_schema_codec`); a field that has the schema's default is not there (D-266) |
+| Cap'n Proto | `CF_WITH_CAPNP` | read and written, plain or packed, by its compiled schema (`cf_schema_codec`); a number that has the schema's default is not there (D-266) |
 | Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read and written; a `.plist` file may be either; dates and data refused by name (D-143) |
 | HCL | `CF_WITH_HCL` | Terraform's, Nomad's and Vault's language (`.hcl`, `.tfvars`) as far as it is values, read and written; code is refused by name (D-144) |
 | HOCON | `CF_WITH_HOCON` | the JVM's `application.conf` (`.hocon`; a `.conf` by naming the format), one document of it, read and written; substitutions, includes and `+=` are refused by name (D-145) |
@@ -1689,6 +1689,10 @@ cf_schema_codec(&settings, &s, &err);
 number that has the schema's default is not there, as in FlatBuffers. The
 member of a union that is set is a key like the others. The command line
 has `--as capnp` and `--as capnp-packed`.
+
+`cf_dom_write` writes a document by the same codec. A number that is written
+with the schema's default is not there when the message is read again, so
+give the same defaults in your contract.
 
 On YAML in particular: a plain value is text until a definition types
 it, and the library has one spelling of a boolean, `true` and `false`,

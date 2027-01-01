@@ -3328,78 +3328,108 @@
 - struct bs_enc 23-30
 - typedef bs_enc_fits 33
 `lib/serialize/src/capnp.c`
-- struct cp_msg 39-44
-- struct cp_str 46-49
-- struct cp_seg 52-55
-- struct cp_struct 59-64
-- struct cp_list 66-72
-- enum cp_kind 74-82
-- cp_number 85-94
-- cp_signed 97-100
-- cp_half 102-104
-- cp_head 108-110
-- cp_segment 113-128
-- cp_open 131-168
-- cp_place 172-189
-- cp_follow 192-251
-- cp_sized 254-258
-- cp_struct_at 260-266
-- cp_list_at 268-297
-- cp_element 300-305
-- cp_ptr_at 308-310
-- cp_bits 314-325
-- cp_text_at 328-344
-- cp_tagged 347-353
-- cp_unpacked 359-390
-- cp_unpack 393-434
-- enum cp_base 441-462
-- struct cp_type 472-476
-- struct cp_field 478-485
-- struct cp_def 488-500
-- struct cp_schema 503-510
-- cp_bad 512-518
-- cp_get 521-529
-- cp_get_struct 531-544
-- cp_get_list 547-566
-- cp_get_name 568-581
-- cp_width 585-591
-- cp_find 594-612
-- cp_get_type 615-634
-- cp_get_field 637-672
-- cp_get_node 675-708
-- cp_get_each 712-717
-- cp_open_schema 720-752
-- cp_is 754-757
-- cp_named 760-765
-- cp_check_field 768-795
-- cp_check 799-834
-- cfi_capnp_check 836-854
-- struct cp_frame 861-874
-- struct cp_scan 876-888
-- cp_where 891-893
-- cp_wrong 895-897
-- cp_senseless 900-903
-- cp_walk 907-915
-- cp_tell 919-935
-- cp_push 937-951
-- cp_ready 954-978
-- cp_later 982-997
-- cp_enter 1000-1033
-- cp_emit 1035-1040
-- cp_symbol 1043-1060
-- cp_scalar 1063-1112
-- cp_text 1114-1136
-- cp_reads 1140-1155
-- cp_enter_list 1157-1195
-- cp_pointer 1199-1233
-- cp_member 1236-1301
-- cp_row 1305-1328
-- cp_item 1331-1356
-- cp_step 1359-1394
-- cp_load 1397-1430
-- cp_bytes 1433-1461
-- cp_starts 1465-1485
-- cfi_capnp_decode 1487-1539
+- cp_number 40-49
+- cp_signed 52-55
+- cp_half 57-59
+- cp_head 63-65
+- cp_segment 68-83
+- cp_open 86-123
+- cp_place 127-144
+- cp_follow 147-206
+- cp_sized 209-213
+- cp_struct_at 215-221
+- cp_list_at 223-252
+- cp_element 255-260
+- cp_ptr_at 263-265
+- cp_bits 269-280
+- cp_text_at 283-299
+- cp_tagged 302-308
+- cp_unpacked 314-345
+- cp_unpack 348-389
+- cfi_capnp_bad 399-405
+- cp_get 408-416
+- cp_get_struct 418-431
+- cp_get_list 434-453
+- cp_get_name 455-468
+- cfi_capnp_width 472-478
+- cp_find 481-499
+- cfi_capnp_type 502-521
+- cp_get_field 524-560
+- cp_get_node 563-596
+- cp_get_each 600-605
+- cp_open_schema 608-640
+- cp_is 642-645
+- cp_named 648-653
+- cp_check_field 656-683
+- cp_check 687-722
+- cfi_capnp_check 724-742
+- cp_where 749-751
+- cp_wrong 753-755
+- cfi_capnp_senseless 758-761
+- cp_walk 765-773
+- cp_tell 781-800
+- cp_push 802-816
+- cfi_capnp_ready 819-843
+- cp_later 847-862
+- cp_enter 865-898
+- cp_emit 900-905
+- cfi_capnp_symbol 908-925
+- cp_scalar 928-977
+- cp_text 979-1001
+- cp_reads 1005-1020
+- cp_enter_list 1022-1060
+- cp_pointer 1064-1098
+- cp_member 1101-1166
+- cp_row 1170-1193
+- cp_item 1196-1222
+- cp_step 1225-1260
+- cfi_capnp_load 1263-1296
+- cp_bytes 1299-1327
+- cp_starts 1331-1351
+- cfi_capnp_decode 1353-1404
+`lib/serialize/src/capnp_emit.c`
+- struct cw_place 37-41
+- struct cw_wait 44-50
+- struct cw_out 52-59
+- cw_room 64-83
+- cw_set 86-94
+- cw_point 97-100
+- cw_wait_add 102-113
+- cw_senseless 117-120
+- cw_fields 123-137
+- cw_symbol 140-163
+- cw_bits 168-213
+- cw_number 216-225
+- cw_later 230-246
+- cw_here 249-259
+- cw_member 262-287
+- cw_struct 290-331
+- cw_sizes 334-336
+- cw_new_struct 338-355
+- cw_text 357-373
+- cw_structs 376-402
+- cw_code 405-422
+- cw_list 424-477
+- cw_next 480-488
+- cw_zeros 493-501
+- cw_pack 506-555
+- cw_ready 558-573
+- cw_head 576-585
+- cfi_capnp_encode 587-629
+`lib/serialize/src/capnp_internal.h`
+- struct cp_msg 22-27
+- struct cp_str 29-32
+- struct cp_seg 35-38
+- struct cp_struct 42-47
+- struct cp_list 49-55
+- enum cp_kind 57-65
+- enum cp_base 68-89
+- struct cp_type 95-99
+- struct cp_field 101-108
+- struct cp_def 111-123
+- struct cp_schema 126-133
+- struct cp_frame 136-149
+- struct cp_scan 151-163
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
@@ -3846,35 +3876,33 @@
 - cfi_flatbuffers_load 1136-1161
 - cfi_flatbuffers_decode 1163-1206
 `lib/serialize/src/flatbuffers_emit.c`
-- struct fw_wait 37-43
-- struct fw_out 45-54
-- fw_room 60-79
-- fw_set 82-90
-- fw_wait_add 92-103
-- fw_is_struct 107-112
-- fw_align 115-133
-- fw_fields 136-151
-- fw_symbol 154-177
-- fw_real 181-210
-- fw_integer 213-232
-- fw_bits 235-276
-- fw_union 281-299
-- fw_value 303-342
-- fw_members 347-359
-- fw_struct 362-380
-- fw_whole 383-406
-- fw_layout 411-446
-- fw_list 450-479
-- fw_table 481-515
-- fw_elements 518-538
-- fw_count 540-549
-- fw_vector 551-584
-- fw_string 586-600
-- fw_there 603-626
-- fw_next 629-643
-- fw_ready 648-672
-- fw_head 675-694
-- cfi_flatbuffers_encode 696-732
+- struct fw_wait 35-41
+- struct fw_out 43-52
+- fw_room 58-77
+- fw_set 80-88
+- fw_wait_add 90-101
+- fw_is_struct 105-110
+- fw_align 113-131
+- fw_fields 134-149
+- fw_symbol 152-175
+- fw_bits 180-225
+- fw_union 230-248
+- fw_value 252-291
+- fw_members 296-308
+- fw_struct 311-329
+- fw_whole 332-355
+- fw_layout 360-395
+- fw_list 399-428
+- fw_table 430-464
+- fw_elements 467-487
+- fw_count 489-498
+- fw_vector 500-533
+- fw_string 535-549
+- fw_there 552-575
+- fw_next 578-592
+- fw_ready 597-621
+- fw_head 624-643
+- cfi_flatbuffers_encode 645-681
 `lib/serialize/src/flatbuffers_internal.h`
 - struct fb_bytes 20-23
 - struct fb_str 25-28
@@ -4597,35 +4625,34 @@
 - pb_step 2415-2454
 - cfi_protobuf_decode 2456-2496
 `lib/serialize/src/protobuf_emit.c`
-- enum pw_state 33-38
-- struct pw_open 41-49
-- struct pw_out 51-61
-- pw_grow 65-83
-- pw_room 86-88
-- pw_bytes 90-99
-- pw_varint 101-123
-- pw_fixed 126-139
-- pw_tag 141-143
-- pw_integer 148-183
-- pw_real 186-215
-- pw_number 218-248
-- pw_put 251-256
-- pw_typed 260-280
-- pw_scalar 284-321
-- pw_key 324-359
-- pw_push 363-381
-- pw_list 384-401
-- pw_whole 405-444
-- pw_message 447-465
-- pw_nested 468-475
-- pw_is_message 477-479
-- pw_packed 482-506
-- pw_field 509-529
-- pw_entry 532-540
-- pw_close 543-558
-- pw_step 561-600
-- pw_names 603-622
-- cfi_protobuf_encode 624-647
+- enum pw_state 32-37
+- struct pw_open 40-48
+- struct pw_out 50-60
+- pw_grow 64-82
+- pw_room 85-87
+- pw_bytes 89-98
+- pw_varint 100-122
+- pw_fixed 125-138
+- pw_tag 140-142
+- pw_integer 147-182
+- pw_number 185-215
+- pw_put 218-223
+- pw_typed 227-247
+- pw_scalar 251-288
+- pw_key 291-326
+- pw_push 330-348
+- pw_list 351-368
+- pw_whole 372-411
+- pw_message 414-432
+- pw_nested 435-442
+- pw_is_message 444-446
+- pw_packed 449-473
+- pw_field 476-496
+- pw_entry 499-507
+- pw_close 510-525
+- pw_step 528-567
+- pw_names 570-589
+- cfi_protobuf_encode 591-614
 `lib/serialize/src/protobuf_internal.h`
 - enum pb_kind 30-50
 - struct pb_str 52-55
@@ -4636,16 +4663,16 @@
 - struct pb_oneof 95-98
 - struct cfi_pb_tables 105-113
 `lib/serialize/src/schema_codec.c`
-- cfi_schema_bad 25-33
-- cfi_schema_extends 35-40
-- cfi_schema_hash 42-51
-- cfi_schema_room 53-83
-- cfi_schema_again 85-89
-- cfi_schema_merge 91-122
-- typedef sc_decode 129
-- sc_reader 133-188
-- sc_extend 192-209
-- cf_schema_codec_sized 211-282
+- cfi_schema_bad 26-34
+- cfi_schema_extends 36-41
+- cfi_schema_hash 43-52
+- cfi_schema_room 54-84
+- cfi_schema_again 86-90
+- cfi_schema_merge 92-123
+- typedef sc_decode 130
+- sc_reader 134-189
+- sc_extend 193-210
+- cf_schema_codec_sized 212-291
 `lib/serialize/src/schema_internal.h`
 - struct cfi_schema_order 76-79
 `lib/serialize/src/sink_internal.h`
@@ -5083,28 +5110,30 @@
 - struct toml_enc 23-39
 - typedef toml_enc_fits 42
 `lib/serialize/src/tree_emit.c`
-- dt_lend 25-27
-- cfi_te_open 29-46
-- cfi_te_fail 48-57
-- cfi_te_lacks 59-68
-- cfi_te_names 72-88
-- dt_slot 90-92
-- dt_is 94-98
-- cfi_te_named 100-113
-- dt_find 116-126
-- cfi_te_find 128-132
-- cfi_te_note_add 136-148
-- dt_sort 151-173
-- cfi_te_members 175-220
-- cfi_te_typed 224-232
-- cfi_te_whole 234-241
-- cfi_te_real 244-269
-- dt_grow 274-291
-- cfi_te_room 293-302
+- dt_lend 26-28
+- cfi_te_open 30-47
+- cfi_te_fail 49-58
+- cfi_te_lacks 60-69
+- cfi_te_names 73-89
+- dt_slot 91-93
+- dt_is 95-99
+- cfi_te_named 101-114
+- dt_find 117-127
+- cfi_te_find 129-133
+- cfi_te_note_add 137-149
+- dt_sort 152-174
+- cfi_te_members 176-222
+- cfi_te_typed 226-234
+- cfi_te_whole 236-243
+- cfi_te_real 246-271
+- cfi_te_point 274-304
+- cfi_te_integer 306-321
+- dt_grow 325-342
+- cfi_te_room 344-353
 `lib/serialize/src/tree_emit_internal.h`
-- struct cfi_te_name 32-37
-- struct cfi_te_note 40-43
-- struct cfi_te 45-59
+- struct cfi_te_name 33-38
+- struct cfi_te_note 41-44
+- struct cfi_te 46-61
 `lib/serialize/src/treescan.c`
 - cfi_cur_open 27-40
 - cfi_cur_here 42-46

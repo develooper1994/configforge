@@ -15,6 +15,7 @@
  */
 
 #include "binscan_internal.h"
+#include "capnp_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_numeric.h"
@@ -34,52 +35,6 @@
 
 /* As the format's own reader has it. */
 #define CP_SEGMENTS 512u
-
-/* A message: its bytes, and its table of segments, which begins with their number. */
-typedef struct cp_msg {
-    const unsigned char* p;
-    size_t               n;
-    unsigned             segments;
-    const size_t*        starts; /* of each segment, and the end of the last; or NULL */
-} cp_msg;
-
-typedef struct cp_str {
-    const char* p;
-    size_t      n;
-} cp_str;
-
-/* The bytes of a segment. */
-typedef struct cp_seg {
-    size_t lo;
-    size_t hi;
-} cp_seg;
-
-/* A struct where it is: its numbers from `at` on, `bits` of them, and then its
-   pointers. An element of a list is one too, of one number or of one pointer. */
-typedef struct cp_struct {
-    size_t   at;
-    cf_u32   bits;
-    unsigned ptrs;
-    cp_seg   seg;
-} cp_struct;
-
-typedef struct cp_list {
-    size_t    at; /* where its pointer leads */
-    cf_u64    n;
-    cf_u32    step;  /* the bits from one element to the next */
-    cf_bool   whole; /* its elements are structs, and may be read as such */
-    cp_struct first;
-} cp_list;
-
-typedef enum cp_kind { CP_NULL = 0, CP_STRUCT, CP_LIST, CP_OTHER } cp_kind;
-
-/* What a pointer leads to: its word, whose low half has no meaning after a far one. */
-typedef struct cp_ref {
-    cp_kind kind;
-    size_t  at;
-    cp_seg  seg;
-    cf_u32  high;
-} cp_ref;
 
 /* `width` bytes, the low one first. They are there. */
 static cf_u64 cp_number(const cp_msg* m, size_t at, unsigned width) {
@@ -437,79 +392,11 @@ static void cp_unpack(const unsigned char* p, size_t n, unsigned char* out) {
  * The schema: schema.capnp, by the places of its fields
  * ------------------------------------------------------------------ */
 
-/* schema.capnp's Type, by the tag of its union */
-typedef enum cp_base {
-    CP_VOID = 0,
-    CP_BOOL,
-    CP_INT8,
-    CP_INT16,
-    CP_INT32,
-    CP_INT64,
-    CP_UINT8,
-    CP_UINT16,
-    CP_UINT32,
-    CP_UINT64,
-    CP_FLOAT32,
-    CP_FLOAT64,
-    CP_TEXT,
-    CP_DATA,
-    CP_OF_LIST,
-    CP_ENUM,
-    CP_OF_STRUCT,
-    CP_INTERFACE,
-    CP_ANY,
-    CP_GROUP /* of a field, which is not a type there */
-} cp_base;
-
-#define CP_BASES 19u
-
 /* Its Node, by the tag of its union */
 #define CP_NODE_STRUCT 1u
 #define CP_NODE_ENUM 2u
 
-#define CP_NO_TAG 0xFFFFu
-
-typedef struct cp_type {
-    cp_base   base;
-    unsigned  of;   /* a struct's, a group's and an enum's node */
-    cp_struct elem; /* a list's element: its Type */
-} cp_type;
-
-typedef struct cp_field {
-    cp_str    name;
-    cp_type   type;
-    cf_u32    at;     /* a number's place, in its own width; a pointer's number */
-    unsigned  tag;    /* of a union's member; CP_NO_TAG of another field */
-    cf_u64    none;   /* the bits of its default */
-    cp_struct unless; /* its default as the schema has it */
-} cp_field;
-
-/* A node: a struct, a group, an enum or what no document has. */
-typedef struct cp_def {
-    cp_str    name; /* without its file */
-    cp_str    path; /* with it */
-    cf_u64    id;
-    unsigned  kind;
-    cf_bool   is_group;
-    unsigned  words; /* the struct's, as the schema has them */
-    unsigned  ptrs;
-    unsigned  tags; /* the members of its union, and where the tag is */
-    cf_u32    tag_at;
-    cp_list   list;   /* its fields, or its enumerants */
-    cp_field* fields; /* NULL until they are needed */
-} cp_def;
-
-/* The schema, with what is wrong with it and where when something is. */
-typedef struct cp_schema {
-    cp_msg                  m;
-    const char*             wrong;
-    size_t                  at;
-    cp_list                 nodes;
-    const cfi_schema_order* order; /* of the nodes, by their ids; NULL in the check */
-    cf_u64                  walked;
-} cp_schema;
-
-static cf_bool cp_bad(cp_schema* c, size_t at, const char* wrong) {
+cf_bool cfi_capnp_bad(cp_schema* c, size_t at, const char* wrong) {
     if (c->wrong == NULL) {
         c->wrong = wrong;
         c->at    = at;
@@ -525,7 +412,7 @@ static cf_bool cp_get(cp_schema* c, const cp_struct* t, unsigned i, cp_ref* r) {
     if (i < t->ptrs) {
         wrong = cp_follow(&c->m, t->seg, cp_ptr_at(t, i), r);
     }
-    return (wrong == NULL) ? CF_TRUE : cp_bad(c, t->at, wrong);
+    return (wrong == NULL) ? CF_TRUE : cfi_capnp_bad(c, t->at, wrong);
 }
 
 static cf_bool cp_get_struct(cp_schema* c, const cp_struct* t, unsigned i,
@@ -540,7 +427,7 @@ static cf_bool cp_get_struct(cp_schema* c, const cp_struct* t, unsigned i,
     if (r.kind == CP_STRUCT) {
         wrong = cp_struct_at(&r, to);
     }
-    return (wrong == NULL) ? CF_TRUE : cp_bad(c, t->at, wrong);
+    return (wrong == NULL) ? CF_TRUE : cfi_capnp_bad(c, t->at, wrong);
 }
 
 /* A list of structs; none is one of no elements. */
@@ -562,7 +449,7 @@ static cf_bool cp_get_list(cp_schema* c, const cp_struct* t, unsigned i, cp_list
     } else {
         /* none */
     }
-    return (wrong == NULL) ? CF_TRUE : cp_bad(c, t->at, wrong);
+    return (wrong == NULL) ? CF_TRUE : cfi_capnp_bad(c, t->at, wrong);
 }
 
 static cf_bool cp_get_name(cp_schema* c, const cp_struct* t, cp_str* s) {
@@ -577,12 +464,12 @@ static cf_bool cp_get_name(cp_schema* c, const cp_struct* t, cp_str* s) {
     if (r.kind == CP_LIST) {
         wrong = cp_text_at(&c->m, &r, s);
     }
-    return (wrong == NULL) ? CF_TRUE : cp_bad(c, t->at, wrong);
+    return (wrong == NULL) ? CF_TRUE : cfi_capnp_bad(c, t->at, wrong);
 }
 
 /* The bits that a value of a type has where it is; 0 for one that is a pointer, and for
    nothing. */
-static unsigned cp_width(cp_base base) {
+unsigned cfi_capnp_width(cp_base base) {
     static const unsigned char width[] = {0u,  1u,  8u,  16u, 32u, 64u, 8u,
                                           16u, 32u, 64u, 32u, 64u, 0u,  0u,
                                           0u,  16u, 0u,  0u,  0u,  0u};
@@ -612,12 +499,12 @@ static unsigned cp_find(const cp_schema* c, cf_u64 id) {
 }
 
 /* The type that the struct `t` is; with its node when the nodes are in order. */
-static cf_bool cp_get_type(cp_schema* c, const cp_struct* t, cp_type* type) {
+cf_bool cfi_capnp_type(cp_schema* c, const cp_struct* t, cp_type* type) {
     const cf_u64 base = cp_bits(&c->m, t, 0u, 16u);
 
     (void)memset(type, 0, sizeof *type);
     if (base >= (cf_u64)CP_BASES) {
-        return cp_bad(c, t->at, "a type that this version does not know");
+        return cfi_capnp_bad(c, t->at, "a type that this version does not know");
     }
     type->base = (cp_base)base;
     if (type->base == CP_OF_LIST) {
@@ -627,7 +514,7 @@ static cf_bool cp_get_type(cp_schema* c, const cp_struct* t, cp_type* type) {
         (c->order != NULL)) {
         type->of = cp_find(c, cp_bits(&c->m, t, 1u, 64u));
         if (type->of >= (unsigned)c->nodes.n) {
-            return cp_bad(c, t->at, "a type that is not in it");
+            return cfi_capnp_bad(c, t->at, "a type that is not in it");
         }
     }
     return CF_TRUE;
@@ -650,20 +537,21 @@ static cf_bool cp_get_field(cp_schema* c, const cp_struct* t, cp_field* f) {
         if (c->order != NULL) {
             f->type.of = cp_find(c, cp_bits(m, t, 2u, 64u));
             if (f->type.of >= (unsigned)c->nodes.n) {
-                return cp_bad(c, t->at, "a group that is not in it");
+                return cfi_capnp_bad(c, t->at, "a group that is not in it");
             }
         }
         return CF_TRUE;
     }
     if (kind != 0u) {
-        return cp_bad(c, t->at, "a field of a kind that this version does not know");
+        return cfi_capnp_bad(c, t->at,
+                             "a field of a kind that this version does not know");
     }
     f->at = (cf_u32)cp_bits(m, t, 1u, 32u);
-    if (!cp_get_struct(c, t, 2u, &type) || !cp_get_type(c, &type, &f->type) ||
+    if (!cp_get_struct(c, t, 2u, &type) || !cfi_capnp_type(c, &type, &f->type) ||
         !cp_get_struct(c, t, 3u, &f->unless)) {
         return CF_FALSE;
     }
-    width = cp_width(f->type.base);
+    width = cfi_capnp_width(f->type.base);
     if (width != 0u) {
         /* The default is in the first place of its width after the union's tag. */
         f->none = cp_bits(m, &f->unless, (width < 16u) ? (16u / width) : 1u, width);
@@ -713,7 +601,7 @@ static cf_bool cp_get_each(cp_schema* c, size_t at, cf_u64 n) {
     c->walked += n;
     return (c->walked <= (cf_u64)c->m.n)
                ? CF_TRUE
-               : cp_bad(c, at, "more in it than it has bytes for");
+               : cfi_capnp_bad(c, at, "more in it than it has bytes for");
 }
 
 /* The schema's root and its nodes. */
@@ -729,7 +617,7 @@ static cf_bool cp_open_schema(cp_schema* c, const cf_codec_schema* schema) {
     (void)memset(&root, 0, sizeof root);
     wrong = cp_open(&c->m, (const unsigned char*)schema->bytes, schema->n, &at);
     if (wrong != NULL) {
-        return cp_bad(c, 0u, none);
+        return cfi_capnp_bad(c, 0u, none);
     }
     wrong = cp_follow(&c->m, cp_segment(&c->m, 0u), at, &r);
     if ((wrong == NULL) && (r.kind == CP_STRUCT)) {
@@ -740,13 +628,13 @@ static cf_bool cp_open_schema(cp_schema* c, const cf_codec_schema* schema) {
         /* the pointer's */
     }
     if (wrong != NULL) {
-        return cp_bad(c, at, wrong);
+        return cfi_capnp_bad(c, at, wrong);
     }
     if (!cp_get_list(c, &root, 0u, &c->nodes)) {
         return CF_FALSE;
     }
     if ((c->nodes.n == 0u) || (c->nodes.step == 0u)) {
-        return cp_bad(c, at, none);
+        return cfi_capnp_bad(c, at, none);
     }
     return CF_TRUE;
 }
@@ -774,10 +662,10 @@ static cf_bool cp_check_field(cp_schema* c, const cp_def* d, const cp_struct* t)
         return CF_FALSE;
     }
     if (!cf_text_is_utf8(f.name.p, f.name.n)) {
-        return cp_bad(c, t->at, "a name that is not UTF-8");
+        return cfi_capnp_bad(c, t->at, "a name that is not UTF-8");
     }
     if ((f.tag != CP_NO_TAG) && (f.tag >= d->tags)) {
-        return cp_bad(c, t->at, "a member of a union that is not there");
+        return cfi_capnp_bad(c, t->at, "a member of a union that is not there");
     }
     type = f.type;
     while (type.base == CP_OF_LIST) {
@@ -785,9 +673,9 @@ static cf_bool cp_check_field(cp_schema* c, const cp_def* d, const cp_struct* t)
 
         ++depth;
         if (depth >= CF_MAX_DEPTH) {
-            return cp_bad(c, t->at, "a list nested deeper than CF_MAX_DEPTH");
+            return cfi_capnp_bad(c, t->at, "a list nested deeper than CF_MAX_DEPTH");
         }
-        if (!cp_get_each(c, elem.at, 8u) || !cp_get_type(c, &elem, &type)) {
+        if (!cp_get_each(c, elem.at, 8u) || !cfi_capnp_type(c, &elem, &type)) {
             return CF_FALSE;
         }
     }
@@ -825,7 +713,7 @@ static cf_bool cp_check(cp_schema* c, const cf_codec_schema* schema, unsigned* f
                 return CF_FALSE;
             }
             if (!cf_text_is_utf8(name.p, name.n)) {
-                return cp_bad(c, t.at, "a name that is not UTF-8");
+                return cfi_capnp_bad(c, t.at, "a name that is not UTF-8");
             }
         }
         *found += cp_named(&d, schema->message) ? 1u : 0u;
@@ -857,36 +745,6 @@ cf_bool cfi_capnp_check(const cf_codec_schema* schema, cf_error* err) {
  * The document
  * ------------------------------------------------------------------ */
 
-/* What is open: a struct, a group of one, or a list. */
-typedef struct cp_frame {
-    const cp_msg* m;  /* the message that it is in: the schema's for a default */
-    unsigned      of; /* a struct's and a group's node */
-    cf_bool       is_list;
-    cf_bool       told; /* the sink has been told of it */
-    cp_str        name;
-    cp_struct     is;
-    unsigned      tag; /* of its union */
-    cp_list       list;
-    cp_type       type; /* of an element */
-    cf_u64        next; /* the field, or the element, that is next */
-    cf_u64        n;    /* how many there are */
-    cfi_row_next  row;
-} cp_frame;
-
-typedef struct cp_scan {
-    cfi_bin                b;
-    cp_msg                 doc;
-    const cp_msg*          m;     /* the message that is read from: `doc` or `c.m` */
-    size_t                 shown; /* where in `doc` what is read from `c.m` stands */
-    cp_schema              c;
-    const cf_codec_schema* schema;
-    cp_def*                defs;
-    cp_frame*              stack;
-    int                    depth;
-    int                    told; /* how many of what is open the sink knows of */
-    cf_u64                 walked;
-} cp_scan;
-
 /* The place of the document that `at`, a place of the message read from, is told by. */
 static size_t cp_where(const cp_scan* s, const cp_msg* m, size_t at) {
     return (m == &s->doc) ? at : s->shown;
@@ -897,7 +755,7 @@ static cf_bool cp_wrong(cp_scan* s, size_t at, const char* wrong) {
 }
 
 /* The schema does not say what it has to: the program's fault, not the document's. */
-static cf_bool cp_senseless(cp_scan* s) {
+cf_bool cfi_capnp_senseless(cp_scan* s) {
     return cfi_schema_bad(s->schema, (const unsigned char*)s->schema->bytes + s->c.at,
                           CF_REASON_STRUCTURE, s->c.wrong, s->b.err);
 }
@@ -914,6 +772,10 @@ static cf_bool cp_walk(cp_scan* s, size_t at, cf_u64 n) {
                                 "parts that pointers share, to more bytes than", most);
 }
 
+/* What may be open: the levels of a document, and as many groups, which are looked
+   through for a value and are no level when they have none. */
+#define CP_FRAMES (2 * CF_MAX_DEPTH)
+
 /* The sink is told of all that is open: a group's table is there when something in it
    is. */
 static cf_bool cp_tell(cp_scan* s) {
@@ -922,6 +784,9 @@ static cf_bool cp_tell(cp_scan* s) {
     while (s->told <= s->depth) {
         cp_frame* const o = &s->stack[s->told];
 
+        if (s->told >= CF_MAX_DEPTH) {
+            return cfi_bin_deep(&s->b, cp_where(s, o->m, o->is.at));
+        }
         if (!((o->is_list != CF_FALSE)
                   ? out->begin_array(out->ctx, o->name.p, o->name.n)
                   : out->begin_table(out->ctx, o->name.p, o->name.n))) {
@@ -937,7 +802,7 @@ static cf_bool cp_tell(cp_scan* s) {
 static cp_frame* cp_push(cp_scan* s, size_t at, const cp_str* name) {
     cp_frame* o;
 
-    if ((s->depth + 1) >= CF_MAX_DEPTH) {
+    if ((s->depth + 1) >= CP_FRAMES) {
         (void)cfi_bin_deep(&s->b, cp_where(s, s->m, at));
         return NULL;
     }
@@ -951,15 +816,15 @@ static cp_frame* cp_push(cp_scan* s, size_t at, const cp_str* name) {
 }
 
 /* The fields of a struct or a group. */
-static cf_bool cp_ready(cp_scan* s, cp_def* d) {
+cf_bool cfi_capnp_ready(cp_scan* s, cp_def* d) {
     cf_u64 i;
 
     if (d->fields != NULL) {
         return CF_TRUE;
     }
     if (d->kind != CP_NODE_STRUCT) {
-        (void)cp_bad(&s->c, d->list.at, "a struct's type that is no struct");
-        return cp_senseless(s);
+        (void)cfi_capnp_bad(&s->c, d->list.at, "a struct's type that is no struct");
+        return cfi_capnp_senseless(s);
     }
     d->fields =
         (cp_field*)cfi_schema_again(&s->b, (unsigned)d->list.n + 1u, sizeof *d->fields);
@@ -971,7 +836,7 @@ static cf_bool cp_ready(cp_scan* s, cp_def* d) {
 
         if (!cp_get_field(&s->c, &t, &d->fields[(size_t)i])) {
             d->fields = NULL;
-            return cp_senseless(s);
+            return cfi_capnp_senseless(s);
         }
     }
     return CF_TRUE;
@@ -1002,7 +867,7 @@ static cf_bool cp_enter(cp_scan* s, const cp_struct* t, unsigned of,
     cp_def* const d = &s->defs[of];
     cp_frame*     o;
 
-    if (!cp_ready(s, d) || !cp_walk(s, t->at, 8u + d->list.n)) {
+    if (!cfi_capnp_ready(s, d) || !cp_walk(s, t->at, 8u + d->list.n)) {
         return CF_FALSE;
     }
     if ((s->schema->unknown != CF_SCHEMA_UNKNOWN_SKIP) && (d->is_group == CF_FALSE) &&
@@ -1040,20 +905,20 @@ static cf_bool cp_emit(cp_scan* s, size_t at, const cp_str* name, const cf_value
 }
 
 /* The name of an enum's value, "" when it has none. */
-static cf_bool cp_symbol(cp_scan* s, unsigned of, cf_u64 bits, cp_str* name) {
+cf_bool cfi_capnp_symbol(cp_scan* s, unsigned of, cf_u64 bits, cp_str* name) {
     const cp_def* const d = &s->defs[of];
 
     name->p = "";
     name->n = 0u;
     if (d->kind != CP_NODE_ENUM) {
-        (void)cp_bad(&s->c, d->list.at, "an enum's type that is no enum");
-        return cp_senseless(s);
+        (void)cfi_capnp_bad(&s->c, d->list.at, "an enum's type that is no enum");
+        return cfi_capnp_senseless(s);
     }
     if (bits < d->list.n) {
         const cp_struct t = cp_element(&d->list, bits);
 
         if (!cp_get_name(&s->c, &t, name)) {
-            return cp_senseless(s);
+            return cfi_capnp_senseless(s);
         }
     }
     return CF_TRUE;
@@ -1062,7 +927,7 @@ static cf_bool cp_symbol(cp_scan* s, unsigned of, cf_u64 bits, cp_str* name) {
 /* A value that is no pointer, of the bits that it has after its default. */
 static cf_bool cp_scalar(cp_scan* s, size_t at, const cp_type* type, cf_u64 bits,
                          const cp_str* name) {
-    const unsigned width = cp_width(type->base);
+    const unsigned width = cfi_capnp_width(type->base);
     cp_str         symbol;
     cf_value       v;
 
@@ -1082,7 +947,7 @@ static cf_bool cp_scalar(cp_scan* s, size_t at, const cp_type* type, cf_u64 bits
                             "this build has no floating point support");
 #endif
     }
-    if ((type->base == CP_ENUM) && !cp_symbol(s, type->of, bits, &symbol)) {
+    if ((type->base == CP_ENUM) && !cfi_capnp_symbol(s, type->of, bits, &symbol)) {
         return CF_FALSE;
     }
     if (type->base == CP_VOID) {
@@ -1138,7 +1003,7 @@ static cf_bool cp_text(cp_scan* s, size_t at, const cp_ref* r, const cp_str* nam
 /* Whether a list's elements may be read as a type's: a list of structs as the first
    field of each, and the other way round, as a schema may come to have it. */
 static cf_bool cp_reads(const cp_list* l, cp_base elem) {
-    const unsigned width = cp_width(elem);
+    const unsigned width = cfi_capnp_width(elem);
 
     if (elem == CP_VOID) {
         return CF_TRUE;
@@ -1163,8 +1028,8 @@ static cf_bool cp_enter_list(cp_scan* s, size_t at, const cp_type* type,
     cf_u64      cost;
 
     (void)memset(&l, 0, sizeof l);
-    if (!cp_get_type(&s->c, &type->elem, &elem)) {
-        return cp_senseless(s);
+    if (!cfi_capnp_type(&s->c, &type->elem, &elem)) {
+        return cfi_capnp_senseless(s);
     }
     if (r->kind != CP_NULL) {
         wrong = cp_list_at(s->m, r, &l);
@@ -1235,7 +1100,7 @@ static cf_bool cp_pointer(cp_scan* s, const cp_type* type, const cp_ref* r, size
 /* The next field of the struct `t` that is open. */
 static cf_bool cp_member(cp_scan* s, const cp_struct* t, unsigned tag,
                          const cp_field* f) {
-    const unsigned width = cp_width(f->type.base);
+    const unsigned width = cfi_capnp_width(f->type.base);
     /* The member that a union's tag names is a value whatever it has; the first, whose
        tag is 0, when it has something, since 0 is what an unwritten tag has. */
     const cf_bool said  = ((f->tag != CP_NO_TAG) && (tag != 0u)) ? CF_TRUE : CF_FALSE;
@@ -1291,7 +1156,7 @@ static cf_bool cp_member(cp_scan* s, const cp_struct* t, unsigned tag,
         if ((f->type.base == CP_TEXT) || (f->type.base == CP_OF_LIST) ||
             (f->type.base == CP_OF_STRUCT)) {
             if (!cp_get(&s->c, &f->unless, 0u, &r)) {
-                return cp_senseless(s);
+                return cfi_capnp_senseless(s);
             }
             s->shown = cp_where(s, s->m, at);
             s->m     = &s->c.m;
@@ -1312,7 +1177,7 @@ static CF_NOINLINE cf_bool cp_row(cp_scan* s, cp_frame* o) {
     r.at    = t.at;
     r.step  = (size_t)(o->list.step / 8u);
     r.left  = o->n - o->next;
-    r.width = cp_width(base) / 8u;
+    r.width = cfi_capnp_width(base) / 8u;
     r.big   = CF_FALSE;
     r.of    = CFI_ROW_UNSIGNED;
     if ((base == CP_FLOAT32) || (base == CP_FLOAT64)) {
@@ -1343,11 +1208,12 @@ static cf_bool cp_item(cp_scan* s, const cp_frame* o, cf_u64 i) {
         t.bits = 8u;
         return cp_scalar(s, at, &type, cp_bits(s->m, &t, (cf_u32)(i % 8u), 1u), &none);
     }
-    if ((type.base == CP_VOID) || (cp_width(type.base) != 0u)) {
-        return cp_scalar(
-            s, at, &type,
-            (type.base == CP_VOID) ? 0u : cp_bits(s->m, &t, 0u, cp_width(type.base)),
-            &none);
+    if ((type.base == CP_VOID) || (cfi_capnp_width(type.base) != 0u)) {
+        return cp_scalar(s, at, &type,
+                         (type.base == CP_VOID)
+                             ? 0u
+                             : cp_bits(s->m, &t, 0u, cfi_capnp_width(type.base)),
+                         &none);
     }
     at    = cp_ptr_at(&t, 0u);
     wrong = cp_follow(s->m, t.seg, at, &r);
@@ -1394,7 +1260,7 @@ static cf_bool cp_step(cp_scan* s) {
 }
 
 /* The schema's nodes, in the order of their ids, and which of them the document is. */
-static cf_bool cp_load(cp_scan* s, unsigned* which) {
+cf_bool cfi_capnp_load(cp_scan* s, unsigned* which) {
     cp_schema* const  c = &s->c;
     cfi_schema_order* order;
     unsigned          n;
@@ -1402,7 +1268,7 @@ static cf_bool cp_load(cp_scan* s, unsigned* which) {
 
     *which = 0u;
     if (!cp_open_schema(c, s->schema)) {
-        return cp_senseless(s);
+        return cfi_capnp_senseless(s);
     }
     n       = (unsigned)c->nodes.n;
     s->defs = (cp_def*)cfi_schema_again(&s->b, n, sizeof *s->defs);
@@ -1417,7 +1283,7 @@ static cf_bool cp_load(cp_scan* s, unsigned* which) {
         cp_def* const d = &s->defs[i];
 
         if (!cp_get_node(c, (cf_u64)i, d)) {
-            return cp_senseless(s);
+            return cfi_capnp_senseless(s);
         }
         order[i].number = cp_signed(d->id);
         order[i].at     = i;
@@ -1507,8 +1373,8 @@ cf_bool cfi_capnp_decode(const cf_codec* self, const cf_blob* in,
         return CF_FALSE;
     }
     s.stack =
-        (cp_frame*)cfi_schema_again(&s.b, (unsigned)CF_MAX_DEPTH, sizeof *s.stack);
-    if ((s.stack == NULL) || !cp_load(&s, &which) || !cp_bytes(&s, in, &p, &n)) {
+        (cp_frame*)cfi_schema_again(&s.b, 2u * (unsigned)CF_MAX_DEPTH, sizeof *s.stack);
+    if ((s.stack == NULL) || !cfi_capnp_load(&s, &which) || !cp_bytes(&s, in, &p, &n)) {
         return CF_FALSE;
     }
     s.m   = &s.doc;

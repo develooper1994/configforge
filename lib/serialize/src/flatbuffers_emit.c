@@ -17,7 +17,6 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_dom.h"
 #include "configforge/cf_error.h"
-#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
@@ -25,7 +24,6 @@
 #include "schema_internal.h"
 #include "tree_emit_internal.h"
 
-#include <float.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -178,63 +176,14 @@ static cf_bool fw_symbol(fw_out* w, unsigned index, const cf_text* name, cf_bool
 
 /* ---- a value of a few bytes ------------------------------------------------------ */
 
-static const char* fw_real(fb_base base, const cf_value* v, cf_u64* u) {
-#if CF_WITH_REAL
-    double            d   = 0.0;
-    const char* const bad = cfi_te_real(v, &d);
-
-    if (bad != NULL) {
-        return bad;
-    }
-    if (base == FB_FLOAT) {
-        float  f;
-        cf_u32 bits = 0u;
-
-        if (((d > (double)FLT_MAX) && (d <= DBL_MAX)) ||
-            ((d < -(double)FLT_MAX) && (d >= -DBL_MAX))) {
-            return "a number past what a float holds";
-        }
-        f = (float)d;
-        (void)memcpy(&bits, &f, sizeof bits);
-        *u = (cf_u64)bits;
-    } else {
-        *u = cf_f64_bits(d);
-    }
-    return NULL;
-#else
-    (void)base;
-    (void)v;
-    *u = 0u;
-    return "this build has no floating point support";
-#endif
-}
-
-/* A whole number in the bits of its type. */
-static const char* fw_integer(fb_base base, unsigned width, cf_i64 i, cf_u64* u) {
-    const cf_bool  minus = ((base == FB_BYTE) || (base == FB_SHORT) ||
-                            (base == FB_INT) || (base == FB_LONG))
-                               ? CF_TRUE
-                               : CF_FALSE;
-    const unsigned bits  = (width * 8u) - ((minus != CF_FALSE) ? 1u : 0u);
-
-    (void)memcpy(u, &i, sizeof *u);
-    if ((i < 0) && (minus == CF_FALSE)) {
-        return "a number below 0, and its type has none";
-    }
-    if (bits < 63u) {
-        const cf_u64 size = (i < 0) ? ~*u : *u; /* -1 as 0: the bits beside the sign */
-
-        if ((size >> bits) != 0u) {
-            return "a number past the bits of its type";
-        }
-    }
-    return NULL;
-}
-
 /* A number, a boolean or an enum's value, as its bits. */
 static cf_bool fw_bits(fw_out* w, const fb_type* type, const cf_dom_node* node,
                        cf_u64* u) {
     const unsigned width = (unsigned)cfi_flatbuffers_each(&w->s, type->base, type);
+    const cf_bool  minus = ((type->base == FB_BYTE) || (type->base == FB_SHORT) ||
+                            (type->base == FB_INT) || (type->base == FB_LONG))
+                               ? CF_TRUE
+                               : CF_FALSE;
     const char*    bad   = NULL;
     cf_bool        found = CF_FALSE;
     cf_value       v;
@@ -248,7 +197,7 @@ static cf_bool fw_bits(fw_out* w, const fb_type* type, const cf_dom_node* node,
 #if CF_WITH_REAL
         cfi_te_typed(node, CF_TYPE_REAL, &v);
 #endif
-        bad = fw_real(type->base, &v, u);
+        bad = cfi_te_point((type->base == FB_FLOAT) ? CF_TRUE : CF_FALSE, &v, u);
     } else if (type->base == FB_BOOL) {
         cfi_te_typed(node, CF_TYPE_BOOL, &v);
         if (v.type == CF_TYPE_BOOL) {
@@ -264,7 +213,7 @@ static cf_bool fw_bits(fw_out* w, const fb_type* type, const cf_dom_node* node,
         if (found == CF_FALSE) {
             cfi_te_typed(node, CF_TYPE_INT, &v);
             if (v.type == CF_TYPE_INT) {
-                bad = fw_integer(type->base, width, v.u.i, u);
+                bad = cfi_te_integer(width * 8u, minus, v.u.i, u);
             } else {
                 bad = ((v.type == CF_TYPE_TEXT) && (type->index != 0u))
                           ? "no value of its enum has that name"

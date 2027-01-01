@@ -19,7 +19,8 @@
 
 #include <stddef.h>
 
-#if (CF_WITH_PROTOBUF || CF_WITH_THRIFT || CF_WITH_AVRO || CF_WITH_FLATBUFFERS) &&     \
+#if (CF_WITH_PROTOBUF || CF_WITH_THRIFT || CF_WITH_AVRO || CF_WITH_FLATBUFFERS ||      \
+     CF_WITH_CAPNP) &&                                                                 \
     CF_WITH_EMIT && CF_WITH_DOM
 #define CFI_WITH_TREE_EMIT 1
 #else
@@ -53,7 +54,8 @@ typedef struct cfi_te {
     cfi_te_note*   notes;
     unsigned       nnotes;
     unsigned       cnotes;
-    unsigned char* buf; /* what is written, from the start */
+    cf_bool        nulls; /* a null too is a member */
+    unsigned char* buf;   /* what is written, from the start */
     size_t         n;
     size_t         cap;
 } cfi_te;
@@ -79,8 +81,8 @@ void cfi_te_named(cfi_te* t, unsigned of, unsigned is, const char* p, size_t n);
 unsigned cfi_te_find(const cfi_te* t, unsigned of, const char* p, size_t n);
 
 /* The members of the table `node`, whose fields are `of`'s, as notes after those that
-   are there, by their fields. A null is not there; a name that `of` has not and a field
-   given twice are refused. */
+   are there, by their fields. A null is not there, without `nulls`; a name that `of`
+   has not and a field given twice are refused. */
 CF_NODISCARD cf_bool cfi_te_members(cfi_te* t, const cf_dom_node* node, unsigned of);
 
 /* One note more. */
@@ -102,6 +104,13 @@ unsigned char* cfi_te_room(cfi_te* t, size_t n);
    text that a reader gives for one that is not finite. NULL, or what is wrong. */
 const char* cfi_te_real(const cf_value* v, double* d);
 #endif
+
+/* The same as its 64 bits, or with `single` the 32 of a float in the low ones. */
+const char* cfi_te_point(cf_bool single, const cf_value* v, cf_u64* u);
+
+/* A whole number of `width` bits, one of them a sign's with `minus`: its 64 bits. NULL,
+   or what is wrong. */
+const char* cfi_te_integer(unsigned width, cf_bool minus, cf_i64 i, cf_u64* u);
 
 #endif /* CFI_WITH_TREE_EMIT */
 

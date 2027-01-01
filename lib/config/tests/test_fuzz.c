@@ -912,6 +912,8 @@ static void feed_capnp(const blob* v) {
     feed_through(fz_capnp(1), v);
     feed_through(fz_capnp(2), v);
     feed_through(fz_capnp(3), v);
+    feed_written(fz_capnp(0), v);
+    feed_written(fz_capnp(2), v);
 }
 
 /* The bytes as a contract's JSON Schema. What is read is written as a schema, and

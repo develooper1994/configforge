@@ -8032,7 +8032,7 @@ program holds as its own tools wrote it.
 CF_NODISCARD CF_API cf_bool cf_schema_codec_sized(cf_codec* out, size_t out_size, const cf_codec_schema* schema, cf_error*              err);
 ```
 
-Implementation: [`cf_schema_codec_sized` (lib/serialize/src/schema_codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/schema_codec.c#L211).
+Implementation: [`cf_schema_codec_sized` (lib/serialize/src/schema_codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/schema_codec.c#L212).
 
 A codec that reads by `schema`, made in `out`: the program owns `out`, the
 schema and all it points to, and each must outlive every configuration

@@ -501,7 +501,7 @@ capnp compile -o- settings.capnp > settings.bin
 configforge codec convert app.capnp --to json --schema settings.bin --message Settings --as capnp
 ```
 
-`convert` writes Protocol Buffers, Thrift and FlatBuffers too (D-339). `--schema` and `--message` are
+`convert` writes all four too (D-339). `--schema` and `--message` are
 then the target's, and the input is any other format, or the same one:
 
 `convert app.yaml --to avro` needs no schema: it is made of the document (D-340). There
@@ -524,8 +524,8 @@ file as its compiler wrote it.
 Without `--message` and a format (`--as`, or `--to` of `convert`) the option is the usage, exit 2. A schema that
 is not one, a message that it does not have and a format this build left out
 are exit 2 with the library's message; a document that does not fit the schema
-is exit 1. None of the four is written, so `patch`, `select`, `redact` and
-`split` need a target that is: `--to`, or an `--out` with its extension.
+is exit 1. `convert` alone writes them, so `patch`, `select`, `redact` and
+`split` need another target: `--to`, or an `--out` with its extension.
 
 ### Converting between formats
 
