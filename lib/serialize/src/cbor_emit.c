@@ -59,11 +59,11 @@ CF_INLINE void cbor_put_text(cf_sink* out, const char* p, size_t n, cf_bool esca
 }
 
 static void cbor_put_int(cf_sink* out, cf_i64 i) {
-    if (i >= 0) {
-        cbor_put_head(out, 0, (cf_u64)i);
-    } else {
-        cbor_put_head(out, 1, (cf_u64)(-(i + 1))); /* -1 - i, never overflowing */
-    }
+    /* One below zero is -1 - i, which is every bit of it turned. */
+    const unsigned below = (i < 0) ? 1u : 0u;
+    const cf_u64   u     = (cf_u64)i;
+
+    cbor_put_head(out, below, u ^ ((cf_u64)0 - below));
 }
 
 #if CF_WITH_REAL

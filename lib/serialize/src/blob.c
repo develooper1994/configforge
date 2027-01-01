@@ -593,6 +593,40 @@ cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n) {
 }
 
 #if CF_WITH_EMIT
+void cfi_sink_low_last(cf_sink* s, cf_u64 v, size_t n) {
+    cf_u64 left = v;
+    char   b[8];
+    size_t i;
+
+    if (s->buf == NULL) {
+        s->len += n; /* a measuring sink */
+        return;
+    }
+    b[0] = '\0'; /* what no byte at all is written from */
+    for (i = 0; i < n; ++i) {
+        b[i] = (char)(unsigned char)(left & 0xFFu);
+        left = left >> 8;
+    }
+    cf_sink_write(s, b, n);
+}
+
+void cfi_sink_head_last(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
+    cf_u64 left = arg;
+    char   b[9];
+    size_t i;
+
+    if (s->buf == NULL) {
+        s->len += n + 1u;
+        return;
+    }
+    b[0] = (char)(unsigned char)first;
+    for (i = 0; i < n; ++i) {
+        b[n - i] = (char)(unsigned char)(left & 0xFFu);
+        left     = left >> 8;
+    }
+    cf_sink_write(s, b, n + 1u);
+}
+
 void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra) {
     size_t from = 0;
 

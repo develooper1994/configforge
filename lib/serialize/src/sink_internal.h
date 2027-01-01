@@ -76,13 +76,14 @@ CF_INLINE void cfi_sink_putc(cf_sink* s, char c) {
     s->len += 1u;
 }
 
+/* cfi_sink_low and cfi_sink_head where there is not room to spare, or no room at all: a
+   call, so that the other case is short. */
+void cfi_sink_low_last(cf_sink* s, cf_u64 v, size_t n);
+void cfi_sink_head_last(cf_sink* s, unsigned first, cf_u64 arg, size_t n);
+
 /* The low n bytes of v, which are eight at most, the lowest first. With room for all
    eight they go as one word, what is past the n being room that is written later. */
 CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
-    cf_u64 left = v;
-    char   b[8];
-    size_t i;
-
 #if CF_WORD_LITTLE
     if ((s->buf != NULL) && (s->len < s->cap) && ((s->cap - s->len) > 8u)) {
         (void)memcpy(&s->buf[s->len], &v, 8u);
@@ -90,21 +91,12 @@ CF_INLINE void cfi_sink_low(cf_sink* s, cf_u64 v, size_t n) {
         return;
     }
 #endif
-    b[0] = '\0'; /* what no byte at all is written from */
-    for (i = 0; i < n; ++i) {
-        b[i] = (char)(unsigned char)(left & 0xFFu);
-        left = left >> 8;
-    }
-    cf_sink_write(s, b, n);
+    cfi_sink_low_last(s, v, n);
 }
 
 /* What a value of a binary format begins with: the byte `first`, and the low n bytes of
    `arg`, which are eight at most, the highest first. */
 CF_INLINE void cfi_sink_head(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
-    cf_u64 left = arg;
-    char   b[9];
-    size_t i;
-
 #if CF_WORD_LITTLE
     /* All eight whatever n is, for that is what a processor cannot foresee; none of
        them counts for an n of 0. */
@@ -118,12 +110,7 @@ CF_INLINE void cfi_sink_head(cf_sink* s, unsigned first, cf_u64 arg, size_t n) {
         return;
     }
 #endif
-    b[0] = (char)(unsigned char)first;
-    for (i = 0; i < n; ++i) {
-        b[n - i] = (char)(unsigned char)(left & 0xFFu);
-        left     = left >> 8;
-    }
-    cf_sink_write(s, b, n + 1u);
+    cfi_sink_head_last(s, first, arg, n);
 }
 
 /* The bits of the single that holds the finite real of `bits` exactly, if there is one.

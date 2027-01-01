@@ -22,6 +22,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Protocol Buffers' packed lists of numbers are written about three to four times as fast, its records and texts 1.5 times (P-20)
 - A document tree takes 72 bytes a value instead of 104, and one of many keys or numbers is read up to 25 % faster in every format (P-20)
 - MessagePack, CBOR, UBJSON and Ion write a real with a third fewer instructions: whether a single holds it is told by its bits (P-20)
+- CBOR writes integers in 20 to 25 % less time, and small values of CBOR and MessagePack take about a tenth less (P-20)
 
 ### Fixed
 

@@ -3232,8 +3232,10 @@
 - literal_digits 527-548
 - literal_pass 551-588
 - cfi_sink_literal 590-593
-- cfi_sink_text_refs 596-609
-- cf_loc_text 619-648
+- cfi_sink_low_last 596-611
+- cfi_sink_head_last 613-628
+- cfi_sink_text_refs 630-643
+- cf_loc_text 653-682
 `lib/serialize/src/bplist.c`
 - struct bp_level 45-50
 - struct bp_scan 52-64
@@ -4689,10 +4691,10 @@
 - cfi_sink_put 57-64
 - cfi_sink_puts 67-69
 - cfi_sink_putc 72-77
-- cfi_sink_low 81-99
-- cfi_sink_head 103-127
-- cfi_real_single 131-159
-- cfi_name_bare 170-200
+- cfi_sink_low 86-95
+- cfi_sink_head 99-114
+- cfi_real_single 118-146
+- cfi_name_bare 157-187
 `lib/serialize/src/smile.c`
 - struct sm_table 40-43
 - struct sm_scan 45-52

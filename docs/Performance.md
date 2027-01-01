@@ -1287,21 +1287,24 @@ list as ours, and msgpack-c packs the tree that it read.
 
 | Document | MessagePack: mpack | MessagePack: msgpack-c | CBOR: tinycbor | BSON: libbson |
 | --- | ---: | ---: | ---: | ---: |
-| `keys-prefix` | 2.31, 2.40 | 1.54, 1.41 | 1.09, 1.06 | 3.03, 2.57 |
-| `records` | 1.57, 1.60 | 1.44, 1.43 | 0.98, 0.92 | 2.11, 1.63 |
-| `strings-plain` | 1.08, 1.03 | 1.09, 1.07 | 1.31, 1.28 | 1.32, 1.18 |
-| `strings-utf8` | 1.03, 0.97 | 1.24, 1.19 | 1.30, 1.19 | 1.24, 1.52 |
-| `array-huge` | 0.88, 0.74 | 1.42, 1.16 | 1.38, 1.33 | 1.29, 1.02 |
-| `numbers-int` | 0.86, 0.93 | 1.59, 1.54 | 0.85, 1.01 | 1.42, 1.12 |
-| `nest-deep` | 0.75, 0.81 | 1.28, 1.23 | 1.58, 1.62 | 1.96, 1.49 |
-| `table-wide` | 0.70, 0.92 | 2.09, 2.34 | 1.25, 1.36 | 2.01, 1.70 |
-| `numbers-edge` | 0.67, 0.50 | 1.25, 1.03 | 1.31, 1.20 | 1.36, 1.13 |
-| `mixed` | 0.62, 0.76 | 1.58, 1.68 | 1.27, 1.30 | 1.82, 1.59 |
+| `keys-prefix` | 2.52, 2.50 | 1.40, 1.59 | 1.26, 1.22 | 3.03, 2.57 |
+| `records` | 1.61, 1.79 | 1.46, 1.44 | 1.15, 1.21 | 2.11, 1.63 |
+| `strings-plain` | 0.98, 0.93 | 1.16, 1.14 | 1.41, 1.25 | 1.32, 1.18 |
+| `strings-utf8` | 0.93, 0.97 | 1.17, 1.21 | 1.35, 1.28 | 1.24, 1.52 |
+| `array-huge` | 0.86, 0.83 | 1.28, 1.46 | 1.31, 1.36 | 1.29, 1.02 |
+| `numbers-int` | 0.95, 0.98 | 1.54, 1.62 | 1.12, 1.29 | 1.42, 1.12 |
+| `nest-deep` | 0.92, 0.82 | 1.32, 1.22 | 1.43, 1.69 | 1.96, 1.49 |
+| `table-wide` | 0.66, 0.89 | 2.21, 2.35 | 1.43, 1.76 | 2.01, 1.70 |
+| `numbers-edge` | 0.63, 0.63 | 1.20, 1.21 | 1.93, 2.12 | 1.36, 1.13 |
+| `mixed` | 0.71, 0.98 | 1.84, 1.99 | 1.28, 1.60 | 1.82, 1.59 |
 
-BSON is ahead everywhere, and CBOR on all but records and short integers, which are about
-level. Against mpack, names and texts are level or ahead, and numbers
-and small values are behind: each of ours is a call through the sink's table, and mpack's
-is a direct one. Reals were at 0.47 of mpack's speed: each was made a single and back to
+BSON and CBOR are ahead everywhere. Against mpack, names and records are ahead, texts and
+short integers about level, and other numbers and small values behind: each of ours is a
+call through the sink's table, and mpack's is a direct one. What a value takes when its
+buffer is nearly full is a function of its own now, which the usual value does not carry
+(8 to 15% less time for `mixed`), and the sign of a CBOR integer is worked out and not
+asked about (20 to 25% less for `numbers-int`). A real's length worked out in the same way
+made GCC's code slower, and was taken back. Reals were at 0.47 of mpack's speed: each was made a single and back to
 see whether that holds it. Now its bits say so, with no conversion, in MessagePack, CBOR,
 UBJSON and Ion alike, which is 30% fewer instructions for a list of reals and long
 integers, and half the wrong guesses. The new way was held against the old one on every
