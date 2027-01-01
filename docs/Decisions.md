@@ -358,6 +358,7 @@ gets reopened every six months.
 | [D-336](decisions/D-336.md) | One large JSON Lines file is checked in pieces, and nothing else is cut | — | Built |
 | [D-337](decisions/D-337.md) | A few values are picked in one pass, with no index and no reading past the last | — | Built |
 | [D-338](decisions/D-338.md) | A program that reads no place says so, and a binary reader leaves it out | adds to D-149 | Built |
+| [D-339](decisions/D-339.md) | A format with a schema is written from a whole document, by `encode_tree` | adds to D-92, D-262 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

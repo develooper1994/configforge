@@ -3196,7 +3196,8 @@ const cf_codec cf_codec_toml = {sizeof(cf_codec),
                                 sizeof(toml_enc),
                                 NULL,
                                 NULL,
-                                TOML_STREAM};
+                                TOML_STREAM,
+                                NULL};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -3209,7 +3210,8 @@ const cf_codec cf_codec_toml = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                TOML_STREAM};
+                                TOML_STREAM,
+                                NULL};
 
 #endif /* CF_WITH_EMIT */
 

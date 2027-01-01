@@ -596,7 +596,8 @@ const cf_codec cf_codec_smile = {sizeof(cf_codec),
                                  sizeof(sm_enc),
                                  NULL,
                                  NULL,
-                                 SM_STREAM};
+                                 SM_STREAM,
+                                 NULL};
 
 #else /* read only */
 
@@ -610,7 +611,8 @@ const cf_codec cf_codec_smile = {sizeof(cf_codec),
                                  0,
                                  NULL,
                                  NULL,
-                                 SM_STREAM};
+                                 SM_STREAM,
+                                 NULL};
 
 #endif /* CF_WITH_EMIT */
 

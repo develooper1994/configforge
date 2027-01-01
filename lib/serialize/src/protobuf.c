@@ -22,6 +22,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+#include "protobuf_internal.h"
 #include "schema_internal.h"
 #include "window_internal.h"
 
@@ -34,44 +35,6 @@
 /* The set, a file and the messages in one another. */
 #define PB_SCHEMA_DEPTH 24
 #define PB_NUMBER_MAX 536870911u
-#define PB_U32_MAX 0xFFFFFFFFu
-
-/* The wire types. */
-#define PB_VARINT 0u
-#define PB_FIXED64 1u
-#define PB_LEN 2u
-#define PB_START 3u
-#define PB_END 4u
-#define PB_FIXED32 5u
-
-/* The types of a field, by descriptor.proto's numbers. */
-typedef enum pb_kind {
-    PB_NONE = 0,
-    PB_DOUBLE,
-    PB_FLOAT,
-    PB_INT64,
-    PB_UINT64,
-    PB_INT32,
-    PB_F64, /* fixed64 */
-    PB_F32,
-    PB_BOOL,
-    PB_STRING,
-    PB_GROUP,
-    PB_MESSAGE,
-    PB_BYTES,
-    PB_UINT32,
-    PB_ENUM,
-    PB_SF32,
-    PB_SF64,
-    PB_SINT32,
-    PB_SINT64
-} pb_kind;
-
-typedef struct pb_str {
-    const char* p;
-    size_t      n;
-} pb_str;
-
 /* ------------------------------------------------------------------ *
  * The wire format
  * ------------------------------------------------------------------ */
@@ -340,6 +303,7 @@ static pb_str pb_named(pb_cur c, unsigned number) {
 typedef struct pb_def {
     const unsigned char* p; /* its descriptor */
     size_t               n;
+    pb_rec               file; /* that it is defined in */
     pb_str               package;
     pb_str               name;
     unsigned             up;      /* the message it is in, from 1; 0 is none */
@@ -351,6 +315,7 @@ typedef struct pb_def {
 /* An extension, where the program asks for them (D-282). */
 typedef struct pb_ext {
     pb_rec   of; /* its descriptor */
+    pb_rec   file;
     pb_str   package;
     unsigned up;   /* the message that it is declared in, from 1; 0 is none */
     unsigned next; /* of the same message; 0 is none */
@@ -372,10 +337,11 @@ typedef struct pb_scan pb_scan;
 typedef struct pb_walk {
     const cf_codec_schema* schema;
     pb_str                 want;
-    unsigned               n;       /* the definitions so far */
-    unsigned               found;   /* the wanted one, from 1 */
-    pb_scan*               s;       /* where they are kept; NULL, nowhere */
-    pb_cur                 c;       /* in the level that is open */
+    unsigned               n;     /* the definitions so far */
+    unsigned               found; /* the wanted one, from 1 */
+    pb_scan*               s;     /* where they are kept; NULL, nowhere */
+    pb_cur                 c;     /* in the level that is open */
+    pb_rec                 file;
     pb_str                 package; /* the file's */
     int                    depth;
     pb_level               open[PB_SCHEMA_DEPTH];
@@ -405,8 +371,7 @@ static size_t pb_meets(const pb_str* want, size_t met, const pb_str* s) {
 }
 
 static cf_bool pb_keep(pb_scan* s, const pb_def* d, unsigned n);
-static cf_bool pb_extend(pb_scan* s, const pb_rec* r, const pb_str* package,
-                         unsigned up);
+static cf_bool pb_extend(const pb_walk* w, const pb_rec* r, unsigned up);
 
 static const char pb_not_utf8[] = "a name that is not UTF-8";
 
@@ -419,6 +384,7 @@ static cf_bool pb_define(pb_walk* w, const pb_rec* r, cf_bool symbols, cf_error*
 
     d.p       = r->p;
     d.n       = (size_t)r->u;
+    d.file    = w->file;
     d.package = w->package;
     d.name    = pb_named(pb_over(d.p, d.n), 1u);
     d.up      = in->up;
@@ -462,6 +428,7 @@ static void pb_file(pb_walk* w, const pb_rec* r) {
     pb_level* const to = &w->open[1];
 
     w->depth   = 1;
+    w->file    = *r;
     w->c       = pb_over(r->p, (size_t)r->u);
     w->package = pb_named(w->c, 2u);
     to->end    = w->c.end;
@@ -524,7 +491,7 @@ static cf_bool pb_index(const cf_codec_schema* schema, pb_scan* s, unsigned* fou
         } else if (r.number == ((w.depth == 1) ? 5u : 4u)) {
             ok = pb_define(&w, &r, CF_TRUE, err);
         } else if ((extends != CF_FALSE) && (r.number == ((w.depth == 1) ? 7u : 6u))) {
-            ok = pb_extend(s, &r, &w.package, w.open[w.depth].up);
+            ok = pb_extend(&w, &r, w.open[w.depth].up);
         } else {
             /* a default, the options and what else no value needs */
         }
@@ -550,38 +517,6 @@ cf_bool cfi_protobuf_check(const cf_codec_schema* schema, cf_error* err) {
 /* ------------------------------------------------------------------ *
  * The tables of the types that the message reaches
  * ------------------------------------------------------------------ */
-
-typedef struct pb_field {
-    pb_str   name;
-    unsigned number;
-    pb_kind  kind;
-    cf_bool  repeated;
-    cf_bool  required;
-    unsigned type;  /* of a message and an enum */
-    unsigned oneof; /* from 1; 0 is none */
-    /* while a message is gone through */
-    cf_u64   turn; /* the last message that had it */
-    unsigned group;
-} pb_field;
-
-typedef struct pb_symbol {
-    pb_str name;
-    cf_i64 number;
-} pb_symbol;
-
-typedef struct pb_type {
-    unsigned def;
-    unsigned first; /* of its fields, or its symbols, which are by number */
-    unsigned n;
-    unsigned required; /* how many fields a message has to have */
-    cf_bool  map;      /* the entry of a map: a key and a value */
-    cf_i64   normal;   /* an enum's value where none is said: its first */
-} pb_type;
-
-typedef struct pb_oneof {
-    cf_u64   turn;
-    unsigned field; /* the member that the message has */
-} pb_oneof;
 
 /* ------------------------------------------------------------------ *
  * What is gathered of a message
@@ -700,9 +635,9 @@ static cf_bool pb_keep(pb_scan* s, const pb_def* d, unsigned n) {
     return CF_TRUE;
 }
 
-static cf_bool pb_extend(pb_scan* s, const pb_rec* r, const pb_str* package,
-                         unsigned up) {
-    pb_ext* const to =
+static cf_bool pb_extend(const pb_walk* w, const pb_rec* r, unsigned up) {
+    pb_scan* const s = w->s;
+    pb_ext* const  to =
         (pb_ext*)cfi_schema_room(&s->b, s->exts, s->nexts, &s->cexts, sizeof *to);
 
     if (to == NULL) {
@@ -710,7 +645,8 @@ static cf_bool pb_extend(pb_scan* s, const pb_rec* r, const pb_str* package,
     }
     s->exts              = to;
     to[s->nexts].of      = *r;
-    to[s->nexts].package = *package;
+    to[s->nexts].file    = w->file;
+    to[s->nexts].package = w->package;
     to[s->nexts].up      = up;
     to[s->nexts].next    = 0u;
     ++s->nexts;
@@ -762,7 +698,8 @@ static cf_bool pb_table(pb_scan* s, unsigned d, unsigned* type) {
         }
         s->types = to;
         (void)memset(&to[s->ntypes], 0, sizeof to[s->ntypes]);
-        to[s->ntypes].def = d;
+        to[s->ntypes].def     = d;
+        to[s->ntypes].symbols = s->defs[d].symbols;
         ++s->ntypes;
         s->defs[d].type = s->ntypes;
     }
@@ -861,26 +798,43 @@ static cf_bool pb_refer(pb_scan* s, const pb_str* name, pb_field* f) {
     return pb_table(s, d, &f->type);
 }
 
-/* Whether a field's options are an edition's features.field_presence = LEGACY_REQUIRED,
-   which has no label of its own. */
-static cf_bool pb_legacy(const pb_rec* options) {
-    pb_cur  c   = pb_over(options->p, (size_t)options->u);
-    cf_bool yes = CF_FALSE;
-    pb_rec  r;
+/* What a FeatureSet says of how a field is written, over what was said before. */
+static void pb_features(const pb_rec* set, pb_says* says) {
+    pb_cur c = pb_over(set->p, (size_t)set->u);
+    pb_rec r;
+
+    while ((c.p != c.end) && (pb_next(&c, &r) == NULL)) {
+        if ((r.wire != PB_VARINT) || (r.u == 0u) || (r.u > 3u)) {
+            continue;
+        }
+        if (r.number == 1u) {
+            says->presence = (unsigned char)r.u;
+        } else if (r.number == 3u) {
+            says->lists = (unsigned char)r.u;
+        } else if (r.number == 5u) {
+            says->messages = (unsigned char)r.u;
+        } else {
+            /* what the bytes do not show */
+        }
+    }
+}
+
+/* A field's options: what they say, and whether by an edition's feature it is
+   required. */
+static cf_bool pb_legacy(const pb_rec* options, pb_says* says) {
+    pb_cur c = pb_over(options->p, (size_t)options->u);
+    pb_rec r;
 
     while ((c.p != c.end) && (pb_next(&c, &r) == NULL)) {
         if ((r.number == 21u) && (r.wire == PB_LEN)) {
-            pb_cur in = pb_over(r.p, (size_t)r.u);
-            pb_rec of;
-
-            while ((in.p != in.end) && (pb_next(&in, &of) == NULL)) {
-                if ((of.number == 1u) && (of.wire == PB_VARINT)) {
-                    yes = (of.u == 3u) ? CF_TRUE : CF_FALSE;
-                }
-            }
+            pb_features(&r, says);
+        } else if ((r.number == 2u) && (r.wire == PB_VARINT)) {
+            says->lists = (r.u != 0u) ? 1u : 2u; /* [packed = true] */
+        } else {
+            /* what the bytes do not show */
         }
     }
-    return yes;
+    return (says->presence == 3u) ? CF_TRUE : CF_FALSE;
 }
 
 /* A kind that is told apart by the type that the field names. */
@@ -898,9 +852,10 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
     pb_field  f;
     pb_str    type;
     pb_field* to;
-    cf_u64    kind   = 0u;
-    cf_u64    num    = 0u;
-    cf_bool   legacy = CF_FALSE;
+    cf_u64    kind     = 0u;
+    cf_u64    num      = 0u;
+    cf_bool   legacy   = CF_FALSE;
+    cf_bool   optional = CF_FALSE;
 
     (void)memset(&f, 0, sizeof f);
     type.p  = "";
@@ -918,7 +873,7 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
         } else if ((r.wire == PB_LEN) && (r.number == 6u)) {
             type = pb_text(&r);
         } else if ((r.wire == PB_LEN) && (r.number == 8u)) {
-            legacy = pb_legacy(&r);
+            legacy = pb_legacy(&r, &f.says);
         } else if ((r.wire == PB_VARINT) && (r.number == 3u)) {
             num = r.u;
         } else if ((r.wire == PB_VARINT) && (r.number == 4u)) {
@@ -926,6 +881,8 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
             f.repeated = (r.u == 3u) ? CF_TRUE : CF_FALSE;
         } else if ((r.wire == PB_VARINT) && (r.number == 5u)) {
             kind = r.u;
+        } else if ((r.wire == PB_VARINT) && (r.number == 17u) && (r.u != 0u)) {
+            optional = CF_TRUE; /* `optional` of a proto3 file */
         } else if ((r.wire == PB_VARINT) && (r.number == 9u)) {
             if (r.u > (cf_u64)PB_NUMBER_MAX) {
                 return pb_senseless(s, r.p, "a oneof that the message does not have");
@@ -947,6 +904,9 @@ static cf_bool pb_field_of(pb_scan* s, const pb_rec* of, cf_bool* chosen,
     }
     if (legacy != CF_FALSE) {
         f.required = CF_TRUE;
+    }
+    if (optional != CF_FALSE) {
+        f.says.presence = 1u;
     }
     f.number = (unsigned)num;
     f.kind   = (pb_kind)kind;
@@ -1253,6 +1213,7 @@ static cf_bool pb_load_message(pb_scan* s, unsigned type) {
     /* its extensions, after what is its own */
     unsigned                ext = (s->nexts != 0u) ? s->heads[s->types[type].def] : 0u;
     const cf_bool           extended = (ext != 0u) ? CF_TRUE : CF_FALSE;
+    unsigned                from     = 0u;
     char*                   names    = NULL;
     const cfi_schema_order* by       = NULL;
     unsigned                i;
@@ -1278,6 +1239,7 @@ static cf_bool pb_load_message(pb_scan* s, unsigned type) {
                 return CF_FALSE;
             }
             x        = &s->exts[ext - 1u];
+            from     = ext;
             ext      = x->next;
             r        = x->of;
             r.number = 2u; /* one more field */
@@ -1293,6 +1255,7 @@ static cf_bool pb_load_message(pb_scan* s, unsigned type) {
                 if (!pb_extension(s, x, by, &names)) {
                     return CF_FALSE;
                 }
+                s->fields[s->nfields - 1u].ext = from;
             } else if (chosen != CF_FALSE) {
                 s->fields[s->nfields - 1u].oneof = oneofs + one + 1u;
             } else {
@@ -1471,6 +1434,148 @@ static cf_bool pb_load(pb_scan* s) {
     return CF_TRUE;
 }
 
+#if CF_WITH_EMIT && CF_WITH_DOM
+/* The features in the options that are number `options` of a descriptor, number
+   `features` of them, over what was said before. */
+static void pb_said(const unsigned char* p, size_t n, unsigned options,
+                    unsigned features, pb_says* says) {
+    pb_cur c = pb_over(p, n);
+    pb_rec r;
+
+    while ((c.p != c.end) && (pb_next(&c, &r) == NULL)) {
+        if ((r.number == options) && (r.wire == PB_LEN)) {
+            pb_cur in = pb_over(r.p, (size_t)r.u);
+            pb_rec of;
+
+            while ((in.p != in.end) && (pb_next(&in, &of) == NULL)) {
+                if ((of.number == features) && (of.wire == PB_LEN)) {
+                    pb_features(&of, says);
+                }
+            }
+        }
+    }
+}
+
+/* What a file says: by its syntax, and in an edition by its features. */
+static pb_says pb_file_says(const pb_rec* file) {
+    const pb_str syntax = pb_named(pb_over(file->p, (size_t)file->u), 12u);
+    pb_says      says;
+
+    says.presence = 1u;
+    says.lists    = 1u;
+    says.messages = 1u;
+    if (pb_same(&syntax, "proto3", 6u)) {
+        says.presence = 2u;
+    } else if ((syntax.n == 0u) || pb_same(&syntax, "proto2", 6u)) {
+        says.lists = 2u;
+    } else {
+        pb_said(file->p, (size_t)file->u, 8u, 50u, &says);
+    }
+    return says;
+}
+
+/* What the file and the messages around say to what is in the message `up`, from 1;
+   0 is the file itself. */
+static pb_says pb_around(const pb_scan* s, const pb_rec* file, unsigned up) {
+    pb_says  says = pb_file_says(file);
+    unsigned chain[PB_SCHEMA_DEPTH];
+    unsigned n  = 0u;
+    unsigned at = up;
+
+    while ((at != 0u) && (n < (unsigned)PB_SCHEMA_DEPTH)) {
+        chain[n] = at - 1u;
+        ++n;
+        at = s->defs[at - 1u].up;
+    }
+    while (n != 0u) {
+        const pb_def* d;
+
+        --n;
+        d = &s->defs[chain[n]];
+        pb_said(d->p, d->n, 7u, 12u, &says);
+    }
+    return says;
+}
+
+/* A field's own over what is around it, and what no schema can ask of its type. */
+static void pb_settle(const pb_scan* s, pb_field* f, const pb_says* around,
+                      cf_bool map) {
+    const unsigned wire = cfi_protobuf_wire(f->kind);
+    const cf_bool  entry =
+        ((f->kind == PB_MESSAGE) && (s->types[f->type].map != CF_FALSE)) ? CF_TRUE
+                                                                         : CF_FALSE;
+
+    if (f->says.presence == 0u) {
+        f->says.presence = around->presence;
+    }
+    if (f->says.lists == 0u) {
+        f->says.lists = around->lists;
+    }
+    if (f->says.messages == 0u) {
+        f->says.messages = around->messages;
+    }
+    if ((f->oneof != 0u) || (f->ext != 0u) || (wire == PB_START) ||
+        (f->kind == PB_MESSAGE)) {
+        f->says.presence = 1u;
+    }
+    if ((wire == PB_LEN) || (wire == PB_START)) {
+        f->says.lists = 2u;
+    }
+    if (f->kind == PB_GROUP) {
+        f->says.messages = 2u;
+    } else if ((f->kind != PB_MESSAGE) || entry || map) {
+        f->says.messages = 1u;
+    } else {
+        /* as the schema says */
+    }
+}
+
+cf_bool cfi_protobuf_tables(const cf_codec_schema* schema, const cf_doc_sink* lend,
+                            cfi_pb_tables* to, cf_error* err) {
+    cf_blob  none;
+    pb_scan  s;
+    unsigned i;
+
+    (void)memset(&none, 0, sizeof none);
+    (void)memset(&s, 0, sizeof s);
+    cfi_bin_blob(&s.b, &none, lend, "Protobuf", "<protobuf>", err);
+    s.schema = schema;
+    if (!pb_load(&s)) {
+        return CF_FALSE;
+    }
+    for (i = 0u; i < s.ntypes; ++i) {
+        const pb_type* const t = &s.types[i];
+        pb_says              around;
+        unsigned             k;
+
+        if (t->symbols != CF_FALSE) {
+            continue;
+        }
+        around = pb_around(&s, &s.defs[t->def].file, t->def + 1u);
+        for (k = t->first; k < (t->first + t->n); ++k) {
+            pb_field* const f = &s.fields[k];
+
+            if (f->ext != 0u) {
+                const pb_ext* const x    = &s.exts[f->ext - 1u];
+                const pb_says       says = pb_around(&s, &x->file, x->up);
+
+                pb_settle(&s, f, &says, CF_FALSE);
+            } else {
+                pb_settle(&s, f, &around, t->map);
+            }
+        }
+    }
+    to->types    = s.types;
+    to->ntypes   = s.ntypes;
+    to->fields   = s.fields;
+    to->nfields  = s.nfields;
+    to->symbols  = s.symbols;
+    to->nsymbols = s.nsymbols;
+    to->oneofs   = s.oneofs;
+    return CF_TRUE;
+}
+#endif
+
 /* ------------------------------------------------------------------ *
  * Values
  * ------------------------------------------------------------------ */
@@ -1480,7 +1585,7 @@ static cf_bool pb_fail(pb_scan* s, size_t at, int reason, const char* what) {
 }
 
 /* The wire type of a field's value. */
-static unsigned pb_wire(pb_kind k) {
+unsigned cfi_protobuf_wire(pb_kind k) {
     static const unsigned char wires[] = {
         PB_VARINT,  PB_FIXED64, PB_FIXED32, PB_VARINT, PB_VARINT, PB_VARINT, PB_FIXED64,
         PB_FIXED32, PB_VARINT,  PB_LEN,     PB_LEN,    PB_LEN,    PB_LEN,    PB_VARINT,
@@ -1660,7 +1765,7 @@ static cf_bool pb_message_kind(const pb_field* f) {
 /* A field's value has the wire type of its kind, or many of them are packed in one;
    what a message is in, a length or a group, the editions let the schema say. */
 static cf_bool pb_fits(const pb_field* f, unsigned wire) {
-    const unsigned own = pb_wire(f->kind);
+    const unsigned own = cfi_protobuf_wire(f->kind);
 
     if ((wire == own) || ((wire == PB_START) && pb_message_kind(f))) {
         return CF_TRUE;
@@ -2123,7 +2228,7 @@ static cf_bool pb_doubles(pb_scan* s, pb_open* o) {
 /* The numbers that are packed at the cursor of `o`, as far as they are plain ones with
    eight bytes in hand: pb_element reads what is left, and says what is wrong. */
 static cf_bool pb_packed(pb_scan* s, pb_open* o, pb_kind k) {
-    const unsigned wire = pb_wire(k);
+    const unsigned wire = cfi_protobuf_wire(k);
     cf_value       v;
 
 #if CF_WITH_REAL
@@ -2175,7 +2280,7 @@ static cf_bool pb_element(pb_scan* s, pb_open* o, cf_bool* done) {
         if (pb_message_kind(f) != CF_FALSE) {
             return pb_enter(s, f->type, i, CF_TRUE, s->nhaves, s->nitems, NULL, 0u);
         }
-        if (v.wire == pb_wire(f->kind)) {
+        if (v.wire == cfi_protobuf_wire(f->kind)) {
             return pb_emit(s, f, &v, NULL, 0u);
         }
         o->p   = &s->b.v.base[v.at];
@@ -2196,7 +2301,7 @@ static cf_bool pb_element(pb_scan* s, pb_open* o, cf_bool* done) {
         pb_rec      r;
         const char* bad;
 
-        r.wire = pb_wire(f->kind);
+        r.wire = cfi_protobuf_wire(f->kind);
         r.u    = 0u;
         v.at   = (size_t)(o->p - s->b.v.base);
         bad    = pb_plain(&c, &r);

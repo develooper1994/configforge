@@ -480,7 +480,8 @@ const cf_codec cf_codec_bson = {sizeof(cf_codec),
                                 sizeof(bs_enc),
                                 NULL,
                                 NULL,
-                                BS_STREAM};
+                                BS_STREAM,
+                                NULL};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -494,7 +495,8 @@ const cf_codec cf_codec_bson = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                BS_STREAM};
+                                BS_STREAM,
+                                NULL};
 
 #endif /* CF_WITH_EMIT */
 

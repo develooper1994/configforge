@@ -153,6 +153,7 @@ static const cf_codec directives_codec = {sizeof(cf_codec),
                                           0,
                                           NULL,
                                           NULL,
+                                          NULL,
                                           NULL};
 
 static cf_config* load(const char* text, cf_error* err) {

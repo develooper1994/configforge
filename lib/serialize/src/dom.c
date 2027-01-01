@@ -934,6 +934,30 @@ static cf_bool dom_deepen(const cf_dom* d, const cf_codec* c, size_t max_depth,
     return CF_TRUE;
 }
 
+/* By a codec that takes the whole tree, held to the levels that are asked for, or
+   that the tree was read with. */
+static cf_bool dom_write_tree(const cf_dom* dom, const cf_codec* c, size_t max_depth,
+                              cf_sink* out, cf_error* err) {
+    const size_t asked = (max_depth != 0u) ? max_depth : dom->most;
+    const size_t most  = (asked != 0u) ? asked : (size_t)CF_MAX_DEPTH;
+
+    if (most > (size_t)CF_DEPTH_CEILING) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
+                           "%s: %zu levels are asked for, and the most is %d", c->name,
+                           most, (int)CF_DEPTH_CEILING);
+        cf_error_place_at(err, CF_REASON_DEPTH, 0, 0, (size_t)-1);
+        return CF_FALSE;
+    }
+    if (dom->deep > most) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
+                           "%s: the document nests deeper than %zu levels", c->name,
+                           most);
+        cf_error_place_at(err, CF_REASON_DEPTH, 0, 0, (size_t)-1);
+        return CF_FALSE;
+    }
+    return c->encode_tree(c, dom, most, out, err);
+}
+
 cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_depth,
                             cf_sink* out, cf_error* err) {
     cf_doc_sink sink;
@@ -951,6 +975,9 @@ cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_dep
         return cf_error_set(
             err, CF_E_CAPABILITY, NULL, NULL,
             "a document tree is written with a tree, a codec and a sink");
+    }
+    if (((c->caps & CF_CODEC_WRITE) != 0u) && cfi_codec_has_tree(c)) {
+        return dom_write_tree(dom, c, max_depth, out, err);
     }
     if (((c->caps & CF_CODEC_WRITE) == 0u) || (c->encoder == NULL)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, c->name,

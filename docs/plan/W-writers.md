@@ -45,7 +45,7 @@ What holds for every card here:
   * 2027-01-01, before step 2: the tables can be shared. `pb_load` makes them of the schema alone, with room that a `cfi_bin` lends, and no byte of a message is asked.
   * upb writes a message from its end to its start: a length is known when its message has been written, so nothing is counted in a pass of its own. The document is a tree here, so the same can be done, and it takes the place of the two passes decided above.
   * An encoder gets events in the order of the document and cannot go backwards. So the codec's last member is not `encoder_self` but one that takes the tree (`encode_tree`), which `cf_dom_write` asks first. `cf_emit`, which has events only, refuses such a codec and names `cf_dom_write`.
-  * Step 1 is done: `test_written` of `unit.test_protobuf`, red until the writer is there.
+  * Steps 1 and 2 are done (D-339): `protobuf_emit.c`, and random messages of random schemas have the bytes of Google's protobuf. Left: `codec convert --to protobuf --schema`, whose tool still refuses a codec without an `encoder`, the round trip in `unit.test_fuzz`, and step 4.
 
 <a id="w-7"></a>
 ## W-7 - A writer of Thrift by its compiler's JSON

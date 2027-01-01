@@ -979,7 +979,8 @@ const cf_codec cf_codec_ion = {sizeof(cf_codec),
                                sizeof(ion_enc),
                                NULL,
                                NULL,
-                               ION_STREAM};
+                               ION_STREAM,
+                               NULL};
 #else
 const cf_codec cf_codec_ion = {sizeof(cf_codec),
                                "ion",
@@ -991,7 +992,8 @@ const cf_codec cf_codec_ion = {sizeof(cf_codec),
                                0,
                                NULL,
                                NULL,
-                               ION_STREAM};
+                               ION_STREAM,
+                               NULL};
 #endif
 
 #endif /* CF_WITH_ION */

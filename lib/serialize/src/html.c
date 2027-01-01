@@ -862,6 +862,7 @@ const cf_codec cf_codec_html = {sizeof(cf_codec),
                                 0u,
                                 NULL,
                                 NULL,
+                                NULL,
                                 NULL};
 
 #endif /* CF_WITH_HTML */

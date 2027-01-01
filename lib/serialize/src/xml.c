@@ -2395,6 +2395,7 @@ const cf_codec cf_codec_xml = {sizeof(cf_codec),
                                sizeof(xml_enc),
                                NULL,
                                NULL,
+                               NULL,
                                NULL};
 
 #else /* !CF_WITH_EMIT: read only */
@@ -2406,6 +2407,7 @@ const cf_codec cf_codec_xml = {sizeof(cf_codec),
                                xml_decode,
                                NULL,
                                0,
+                               NULL,
                                NULL,
                                NULL,
                                NULL};

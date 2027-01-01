@@ -607,7 +607,8 @@ const cf_codec cf_codec_msgpack = {sizeof(cf_codec),
                                    sizeof(mp_enc),
                                    NULL,
                                    NULL,
-                                   MP_STREAM};
+                                   MP_STREAM,
+                                   NULL};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -621,7 +622,8 @@ const cf_codec cf_codec_msgpack = {sizeof(cf_codec),
                                    0,
                                    NULL,
                                    NULL,
-                                   MP_STREAM};
+                                   MP_STREAM,
+                                   NULL};
 
 #endif /* CF_WITH_EMIT */
 

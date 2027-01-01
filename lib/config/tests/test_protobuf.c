@@ -107,10 +107,16 @@ static void codecs(void) {
     check(cf_schema_codec(&g_in, &g_s[3], &err), err.message);
     check(strcmp(g_all.name, "settings") == 0 && strcmp(g_all.extensions, ".pb") == 0,
           "the codec has the schema's name and extensions");
-    check((g_all.caps & (CF_CODEC_READ | CF_CODEC_SCHEMA | CF_CODEC_NAMED_ONLY |
-                         CF_CODEC_BINARY | CF_CODEC_WRITE)) ==
+    check((g_all.caps &
+           (CF_CODEC_READ | CF_CODEC_SCHEMA | CF_CODEC_NAMED_ONLY | CF_CODEC_BINARY)) ==
               (CF_CODEC_READ | CF_CODEC_SCHEMA | CF_CODEC_NAMED_ONLY | CF_CODEC_BINARY),
-          "it reads only, by its name only");
+          "it reads, by its name only");
+#if CF_WITH_EMIT && CF_WITH_DOM
+    check((g_all.caps & CF_CODEC_WRITE) != 0u && g_all.encode_tree != NULL,
+          "and writes a whole document");
+#else
+    check((g_all.caps & CF_CODEC_WRITE) == 0u, "and writes none");
+#endif
     cf_error_clear(&err);
 }
 
@@ -190,6 +196,125 @@ static void test_written(void) {
         check(written(&g_all, first, n, again, sizeof again, &err) == n &&
                   memcmp(first, again, n) == 0,
               "and written once more, the same");
+        cf_error_clear(&err);
+    }
+}
+#endif
+
+#if CF_WITH_DOM && CF_WITH_EMIT && CF_WITH_JSON
+/* A JSON document written by `c`: `want` its bytes, or NULL and the words of the
+   refusal. */
+static void from_json(const cf_codec* c, const char* json, const char* want, size_t n,
+                      const char* words) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  out;
+    cf_dom*  tree;
+    char     to[256];
+
+    memset(&in, 0, sizeof in);
+    in.p    = json;
+    in.n    = strlen(json);
+    in.name = "<json>";
+    cf_sink_init(&out, to, sizeof to);
+    tree = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    check(tree != NULL, err.message);
+    if (want != NULL) {
+        check(cf_dom_write(tree, c, &out, &err), err.message);
+        check(out.len == n && memcmp(to, want, n) == 0, json);
+    } else {
+        check(!cf_dom_write(tree, c, &out, &err), json);
+        has(err.message, words, words);
+        check(out.len == 0u, "nothing is written of what is refused");
+    }
+    cf_dom_free(tree);
+    cf_error_clear(&err);
+}
+
+#define GIVES(c, json, bytes) from_json(c, json, bytes, sizeof(bytes) - 1u, NULL)
+#define NOT(c, json, words) from_json(c, json, NULL, 0u, words)
+
+static void test_from_json(void) {
+    char deep[256];
+    int  i;
+
+    /* By number, whatever the order; a proto3 field of its type's own value is not
+       written, one that is optional is, and a null is not there. */
+    GIVES(&g_all, "{\"s\": \"a\", \"i32\": 1}",
+          "\x28\x01\x4A\x01"
+          "a");
+    GIVES(&g_all, "{\"s\": \"\", \"i32\": 0, \"b\": false, \"level\": \"DEBUG\"}", "");
+    GIVES(&g_all, "{\"maybe\": 0, \"s\": null}", "\xA0\x01\x00");
+    GIVES(&g_all, "{\"level\": \"NOTE\"}", "\x70\x01");
+    GIVES(&g_all, "{\"level\": -7}", "\x70\xF9\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\x01");
+    GIVES(&g_all, "{\"s32\": -1, \"list\": [1, 2], \"parts\": []}",
+          "\x88\x01\x01\xC2\x01\x02\x01\x02");
+    GIVES(&g_all, "{\"by_id\": {\"-5\": \"\"}}",
+          "\xFA\x01\x0D\x08\xFB\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\x01\x12\x00");
+    GIVES(&g_old, "{\"port\": 0, \"host\": \"\", \"rule\": [{}]}",
+          "\x0A\x00\x10\x00\x1B\x1C");
+    GIVES(&g_all, "{}", "");
+#if CF_WITH_REAL
+    GIVES(&g_all, "{\"f\": 2}", "\x15\x00\x00\x00\x40");
+    NOT(&g_all, "{\"f\": 1e39}", "'f': a number past what a float holds");
+    NOT(&g_all, "{\"d\": 9007199254740993}",
+        "'d': a whole number that no double holds");
+    NOT(&g_all, "{\"i32\": 1.5}", "'i32': its type is a whole number");
+#endif
+
+    NOT(&g_all, "{\"nope\": 1}",
+        "settings: 'nope': its message has no field of that name");
+    NOT(&g_all, "{\"one\": {\"more\": [{}, {\"n\": \"x\"}]}}",
+        "'one.more[1].n': its type is a whole number");
+    NOT(&g_all, "{\"by_flag\": {\"true\": {\"in\": {\"x\": 1}}}}",
+        "'by_flag.true.in.x': its");
+    NOT(&g_all, "{\"by_flag\": {\"yes\": {}}}",
+        "'by_flag.yes': a map's key that is neither");
+    NOT(&g_all, "{\"by_id\": {\"01\": \"\"}}",
+        "'by_id.01': a map's key that is no whole");
+    NOT(&g_all, "{\"by_id\": {\"2147483648\": \"\"}}", "a number past 32 bits");
+    NOT(&g_all, "{\"by_id\": []}", "'by_id': its type is a map");
+    NOT(&g_all, "{\"list\": 1}", "'list': its type is a list");
+    NOT(&g_all, "{\"list\": [1, [2]]}",
+        "'list[1]': a table or a list, and its type is a");
+    NOT(&g_all, "{\"texts\": [\"a\", null]}", "'texts[1]': its type is a text");
+    NOT(&g_all, "{\"one\": 1}", "'one': its type is a message");
+    NOT(&g_all, "{\"b\": 1}", "'b': its type is a boolean");
+    NOT(&g_all, "{\"s\": 1}", "'s': its type is a text");
+    NOT(&g_all, "{\"i32\": 2147483648}", "'i32': a number past 32 bits");
+    NOT(&g_all, "{\"u32\": -1}", "'u32': a number below 0");
+    NOT(&g_all, "{\"u64\": -1}", "'u64': a number below 0");
+    NOT(&g_all, "{\"level\": \"LOUD\"}", "'level': no value of its enum has that name");
+    NOT(&g_all, "{\"raw\": \"x\"}",
+        "'raw': bytes, which a configuration has no type for");
+    NOT(&g_all, "{\"name\": \"a\", \"number\": 1}",
+        "'number': another member of its oneof");
+    NOT(&g_old, "{\"port\": 1}", "settings: the message '' has to have 'host'");
+    NOT(&g_all, "{\"old\": {}}", "settings: the message 'old' has to have 'host'");
+
+    /* One level more than is allowed. */
+    strcpy(deep, "{\"one\":");
+    for (i = 0; i < 3; ++i) {
+        strcat(deep, "{\"in\":");
+    }
+    strcat(deep, "{}}}}}");
+    {
+        cf_error err = CF_ERROR_INIT;
+        cf_blob  in;
+        cf_sink  out;
+        cf_dom*  tree;
+        char     to[64];
+
+        memset(&in, 0, sizeof in);
+        in.p = deep;
+        in.n = strlen(deep);
+        tree = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+        check(tree != NULL, err.message);
+        cf_sink_init(&out, to, sizeof to);
+        check(cf_dom_write_within(tree, &g_all, 5u, &out, &err), err.message);
+        check(!cf_dom_write_within(tree, &g_all, 4u, &out, &err), "a fifth level");
+        has(err.message, "nests deeper than 4 levels", "the levels are said");
+        cf_dom_free(tree);
         cf_error_clear(&err);
     }
 }
@@ -830,6 +955,9 @@ int main(void) {
     test_vectors();
 #if CF_WITH_DOM && CF_WITH_EMIT
     test_written();
+#if CF_WITH_JSON
+    test_from_json();
+#endif
 #endif
     test_freedoms();
     test_refusals();

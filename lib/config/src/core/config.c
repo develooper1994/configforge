@@ -1754,7 +1754,8 @@ static cf_bool builder_codec_ok(const cf_codec* codec) {
     if (((codec->caps & CF_CODEC_READ) != 0u) && !cf_codec_can_read(codec)) {
         return CF_FALSE;
     }
-    if (((codec->caps & CF_CODEC_WRITE) != 0u) && (codec->encoder == NULL)) {
+    if (((codec->caps & CF_CODEC_WRITE) != 0u) && (codec->encoder == NULL) &&
+        !cfi_codec_has_tree(codec)) {
         return CF_FALSE;
     }
     return CF_TRUE;

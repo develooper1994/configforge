@@ -165,6 +165,7 @@ cfi_builder_app_files
 cfi_builder_create_predicted
 cfi_builder_open_run
 cfi_cand_source
+cfi_codec_has_tree
 cfi_command_at
 cfi_command_in
 cfi_command_named

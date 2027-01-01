@@ -1342,7 +1342,8 @@ const cf_codec cf_codec_cbor = {sizeof(cf_codec),
                                 sizeof(cbor_enc),
                                 NULL,
                                 NULL,
-                                CBOR_STREAM};
+                                CBOR_STREAM,
+                                NULL};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -1356,7 +1357,8 @@ const cf_codec cf_codec_cbor = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                CBOR_STREAM};
+                                CBOR_STREAM,
+                                NULL};
 
 #endif /* CF_WITH_EMIT */
 

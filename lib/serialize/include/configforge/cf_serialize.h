@@ -434,6 +434,8 @@ enum {
     CF_REFUSES_NULL = 0x10000u
 };
 
+struct cf_dom; /* a document as a tree, cf_dom.h's */
+
 /* `size` is sizeof(cf_codec) where the codec was compiled (D-51). */
 typedef struct cf_codec {
     size_t      size;
@@ -474,7 +476,21 @@ typedef struct cf_codec {
        when the codec has none. */
     cf_bool (*decode_stream)(const struct cf_codec* self, cf_feed* in,
                              const cf_doc_sink* out, cf_error* err);
+
+    /* (2.17, D-339) Writing a whole document, which a format needs that has a
+       length before what it measures, or a name that a schema has to have: taken
+       by cf_dom_write when `size` reaches it and it is not NULL. A codec with
+       CF_CODEC_WRITE and no `encoder` has this, and cf_emit, which has the values
+       one after another, does not write by it. `max_depth` is cf_dom_write_within's,
+       which has held the tree to it. */
+    cf_bool (*encode_tree)(const struct cf_codec* self, const struct cf_dom* tree,
+                           size_t max_depth, cf_sink* out, cf_error* err);
 } cf_codec;
+
+#if CF_INTERNAL_API
+/* Whether the codec has encode_tree: compiled with it, and set. */
+CF_NODISCARD CF_API cf_bool cfi_codec_has_tree(const cf_codec* c);
+#endif
 
 /* The most encoder state cf_emit can hold, on its own frame. It follows
    the limits, as an encoder's state does - a key-sized path and a few

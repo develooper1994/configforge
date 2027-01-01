@@ -1284,6 +1284,7 @@ const cf_codec cf_codec_avro = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                AV_STREAM};
+                                AV_STREAM,
+                                NULL};
 
 #endif /* CF_WITH_AVRO */
