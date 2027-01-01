@@ -21,7 +21,7 @@ file(
   sources
   "${SRC}/lib/*.c"
   "${SRC}/lib/*.h"
-  "${SRC}/tools/doctor/include/configforge/*.h")
+  "${SRC}/doctor/include/configforge/*.h")
 # The tests under lib/<component>/tests are programs that use the library,
 # and check what it prints; they are not library code.
 list(

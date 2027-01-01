@@ -42,10 +42,11 @@ if(ALL)
     RELATIVE "${REPO}"
     "${REPO}/lib/*.c"
     "${REPO}/lib/*.h"
-    "${REPO}/tools/doctor/include/configforge/*.h"
+    "${REPO}/doctor/include/configforge/*.h"
     "${REPO}/lib/*.hpp"
     "${REPO}/tests/*.c"
     "${REPO}/tests/*.cpp"
+    "${REPO}/doctor/*.c"
     "${REPO}/tools/*.c"
     "${REPO}/examples/*.c"
     "${REPO}/bench/*.c"
@@ -61,6 +62,7 @@ if(ALL)
     "${REPO}/lib/*.cmake"
     "${REPO}/tests/*CMakeLists.txt"
     "${REPO}/tests/*.cmake"
+    "${REPO}/doctor/CMakeLists.txt"
     "${REPO}/tools/*CMakeLists.txt"
     "${REPO}/examples/*CMakeLists.txt"
     "${REPO}/bench/CMakeLists.txt")
@@ -87,7 +89,7 @@ foreach(f ${files})
   endif()
   if(f MATCHES "^(lib|tests|tools|examples|bench)/.*\\.(c|cpp)$"
      OR f MATCHES
-        "^(lib/|tools/doctor/include/configforge/|bench/compare/).*\\.(h|hpp)$")
+        "^(lib/|doctor/include/configforge/|bench/compare/).*\\.(h|hpp)$")
     list(APPEND c_files "${f}")
   elseif(f MATCHES "(^|/)CMakeLists\\.txt$" OR f MATCHES "\\.cmake$")
     list(APPEND cmake_files "${f}")

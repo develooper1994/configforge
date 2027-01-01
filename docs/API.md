@@ -3171,7 +3171,7 @@ CF_DOCTOR_API cf_doctor* cf_doctor_new(void);
 CF_DOCTOR_API void cf_doctor_free(cf_doctor* d);
 ```
 
-Implementation: [`cf_doctor_new` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2712), [`cf_doctor_free` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2722).
+Implementation: [`cf_doctor_new` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2712), [`cf_doctor_free` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2722).
 
 A context, or NULL when there is no memory for one.
 
@@ -3180,7 +3180,7 @@ CF_DOCTOR_API cf_bool cf_doctor_accept(cf_doctor* d, const char* rule, const cha
 CF_DOCTOR_API cf_bool cf_doctor_baseline(cf_doctor* d, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_doctor_accept` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2802), [`cf_doctor_baseline` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2814).
+Implementation: [`cf_doctor_accept` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2802), [`cf_doctor_baseline` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2814).
 
 A finding already accepted - "CFD001", "server.port" - so it is
 counted and not reported. cf_doctor_baseline reads them from a file,
@@ -3192,7 +3192,7 @@ CF_DOCTOR_API cf_bool cf_doctor_severity(cf_doctor* d, const char* rule, const c
 CF_DOCTOR_API cf_bool cf_doctor_severity_file(cf_doctor* d, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_doctor_severity` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2822), [`cf_doctor_severity_file` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2845).
+Implementation: [`cf_doctor_severity` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2822), [`cf_doctor_severity_file` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2845).
 
 Where a project disagrees with a rule's default: `level` is "error",
 "warning", "info" or "off", for every profile or only `profile`.
@@ -3205,7 +3205,7 @@ CF_DOCTOR_API cf_bool cf_doctor_lint_report(cf_doctor* d, const char* json, size
 CF_DOCTOR_API cf_bool cf_doctor_lint_file(cf_doctor* d, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_doctor_lint` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2923), [`cf_doctor_lint_report` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2892), [`cf_doctor_lint_file` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2908).
+Implementation: [`cf_doctor_lint` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2923), [`cf_doctor_lint_report` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2892), [`cf_doctor_lint_file` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2908).
 
 Lint one configuration. A cf_config is reported in memory, with every
 value, so the type and range rules can run; `profile` is the one the
@@ -3219,7 +3219,7 @@ CF_DOCTOR_API cf_bool cf_doctor_only_changed_file(cf_doctor* d, const char* path
 CF_DOCTOR_API size_t cf_doctor_unchanged_count(const cf_doctor* d);
 ```
 
-Implementation: [`cf_doctor_only_changed_file` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2760), [`cf_doctor_unchanged_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2786).
+Implementation: [`cf_doctor_only_changed_file` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2760), [`cf_doctor_unchanged_count` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2786).
 
 `doctor lint --base B --only-changed`: from now on a lint reports only
 what a change touched - the keys whose candidates differ from the
@@ -3232,7 +3232,7 @@ recorded. A later call replaces the base. (1.2)
 CF_DOCTOR_API cf_bool cf_doctor_contract_file(cf_doctor* d, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_doctor_contract_file` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2737).
+Implementation: [`cf_doctor_contract_file` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2737).
 
 `doctor lint --schema F`: from now on every report is held to the contract in
 `path` too, a JSON Schema as cf_schema_write and `configforge gen schema` write
@@ -3247,7 +3247,7 @@ contract. False with `err` set when the file is none. (2.8)
 CF_DOCTOR_API void cf_doctor_redact_all(cf_doctor* d, cf_bool on);
 ```
 
-Implementation: [`cf_doctor_redact_all` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2790).
+Implementation: [`cf_doctor_redact_all` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2790).
 
 From now on, nothing this context reports shows the value of any
 key, as if each were sensitive: a finding says that a value
@@ -3260,7 +3260,7 @@ pull-request comment.
 CF_DOCTOR_API void cf_doctor_drift_by_source(cf_doctor* d, cf_bool on);
 ```
 
-Implementation: [`cf_doctor_drift_by_source` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2796).
+Implementation: [`cf_doctor_drift_by_source` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2796).
 
 Compare and show the kind of source of each value in drift findings.
 Guarantee: nothrow. A null context is allowed.
@@ -3271,7 +3271,7 @@ CF_DOCTOR_API cf_bool cf_doctor_diff_report(cf_doctor* d, const char* a, size_t 
 CF_DOCTOR_API cf_bool cf_doctor_diff_files(cf_doctor* d, const char* a, const char* b, cf_error* err);
 ```
 
-Implementation: [`cf_doctor_diff` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2977), [`cf_doctor_diff_report` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2939), [`cf_doctor_diff_files` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2959).
+Implementation: [`cf_doctor_diff` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2977), [`cf_doctor_diff_report` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2939), [`cf_doctor_diff_files` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L2959).
 
 Compare two: what one has and the other lacks, values from sources
 of different kinds, overrides in one and not the other, and every
@@ -3282,7 +3282,7 @@ CF_DOCTOR_API cf_bool cf_doctor_history_files(cf_doctor* d, const char* const* p
 CF_DOCTOR_API cf_bool cf_doctor_blame_files(cf_doctor* d, const char* const* paths, size_t n, const char* key, cf_error* err);
 ```
 
-Implementation: [`cf_doctor_history_files` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3051), [`cf_doctor_blame_files` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3071).
+Implementation: [`cf_doctor_history_files` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3051), [`cf_doctor_blame_files` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3071).
 
 A sequence of reports, oldest first - one service's report from each
 deployment - in the order given; a report's own date is not trusted
@@ -3303,7 +3303,7 @@ result.
 CF_DOCTOR_API cf_bool cf_doctor_drift_files(cf_doctor* d, const char* const* paths, size_t n, const char* key, cf_error* err);
 ```
 
-Implementation: [`cf_doctor_drift_files` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3187).
+Implementation: [`cf_doctor_drift_files` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3187).
 
 A set of reports, in no order - one host's report each (1.9.0). For
 each key on which they do not all agree, cf_doctor_drift_files adds a
@@ -3323,7 +3323,7 @@ CF_DOCTOR_API size_t cf_doctor_count(const cf_doctor* d);
 CF_DOCTOR_API const cf_finding* cf_doctor_finding(cf_doctor* d, size_t i);
 ```
 
-Implementation: [`cf_doctor_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3095), [`cf_doctor_finding` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3099).
+Implementation: [`cf_doctor_count` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3095), [`cf_doctor_finding` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3099).
 
 The findings so far, in the order they were found.
 
@@ -3331,7 +3331,7 @@ The findings so far, in the order they were found.
 CF_DOCTOR_API size_t cf_doctor_count_at(const cf_doctor* d, const char* level);
 ```
 
-Implementation: [`cf_doctor_count_at` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3114).
+Implementation: [`cf_doctor_count_at` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3114).
 
 How many at a level - "error", "warning", "info" - or "accepted", for
 the ones the baseline accepted.
@@ -3341,7 +3341,7 @@ CF_DOCTOR_API size_t cf_doctor_stale_count(const cf_doctor* d);
 CF_DOCTOR_API cf_bool cf_doctor_stale(const cf_doctor* d, size_t i, const char** rule, const char** key);
 ```
 
-Implementation: [`cf_doctor_stale_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3133), [`cf_doctor_stale` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3147).
+Implementation: [`cf_doctor_stale_count` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3133), [`cf_doctor_stale` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3147).
 
 Baseline entries that matched nothing: a fix worth noticing, or a
 rule that quietly stopped working.
@@ -3366,7 +3366,7 @@ it, with the running configuration left serving:
 CF_DOCTOR_API cf_bool cf_doctor_live_check(void* user, const cf_config* running, const cf_config* next, cf_error* err);
 ```
 
-Implementation: [`cf_doctor_live_check` (tools/doctor/gate.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/gate.c#L35).
+Implementation: [`cf_doctor_live_check` (doctor/src/gate.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/gate.c#L35).
 
 A cf_live_check_fn: `user` is a cf_doctor_gate, or NULL for the
 defaults. Refuses `next` when a finding reaches `fail_on`, the first
@@ -3381,7 +3381,7 @@ CF_DOCTOR_API const char* cf_doctor_rule_id(size_t i);
 CF_DOCTOR_API const char* cf_doctor_rule_text(const char* id);
 ```
 
-Implementation: [`cf_doctor_rule_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3168), [`cf_doctor_rule_id` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3172), [`cf_doctor_rule_text` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3176).
+Implementation: [`cf_doctor_rule_count` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3168), [`cf_doctor_rule_id` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3172), [`cf_doctor_rule_text` (doctor/src/engine.c)](https://github.com/develooper1994/configforge/blob/main/doctor/src/engine.c#L3176).
 
 The rule catalogue (Doctor.md): each rule's id and what it finds.
 

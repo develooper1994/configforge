@@ -30,7 +30,7 @@
 #include "../args.h"
 #include "../stdout_done.h"
 #include "adapters.h"
-#include "engine.h"
+#include "../../doctor/src/engine.h"
 #include "../control.h"
 #include "../say.h"
 

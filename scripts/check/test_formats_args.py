@@ -42,6 +42,7 @@ class Formats(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             (root / "lib/x/src").mkdir(parents=True)
+            (root / "doctor").mkdir()
             (root / "tools").mkdir()
             (root / "build").mkdir()
             path = root / "lib/x/src/x.c"

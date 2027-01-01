@@ -56,7 +56,7 @@ foreach(
   lib/baked/include/
   lib/config/include/
   lib/cxx/include/
-  tools/doctor/include/)
+  doctor/include/)
   install(
     DIRECTORY ${cf_inc}
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}

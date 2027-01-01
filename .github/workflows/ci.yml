@@ -91,7 +91,7 @@ jobs:
             fi
             if git diff --name-only "$range" > "$RUNNER_TEMP/changed"; then
               grep -Ev '^tests/work/' "$RUNNER_TEMP/changed" > "$RUNNER_TEMP/code-paths" || true
-              grep -Eq '^((lib|tools|bindings|cmake|examples|tests|packaging|bench/format_modes)/|(CMakeLists\.txt|CMakePresets\.json|conanfile\.py|pyproject\.toml)$)' "$RUNNER_TEMP/code-paths" && code=true
+              grep -Eq '^((lib|doctor|tools|bindings|cmake|examples|tests|packaging|bench/format_modes)/|(CMakeLists\.txt|CMakePresets\.json|conanfile\.py|pyproject\.toml)$)' "$RUNNER_TEMP/code-paths" && code=true
               grep -Eq '^\.github/' "$RUNNER_TEMP/changed" && workflows=true
               if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
                  grep -Eq '^(scripts/check/sizes\.cmake|docs/sizes-cortexm\.txt|cmake/toolchains/arm-none-eabi\.cmake|tests/matrix/sizes-arm\.cmake)$' "$RUNNER_TEMP/changed"; then
@@ -1681,8 +1681,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/cft"
           "$RUNNER_TEMP/cft/bin/pip" install --quiet clang-format==22.1.8
           git ls-files -z 'lib/*.c' 'lib/*.h' 'lib/*.hpp' \
-            'tools/doctor/include/configforge/*.h' 'tests/*.c' 'tests/*.cpp' \
-            'tools/*.c' 'examples/*.c' 'examples/*.cpp' 'bench/*.c' \
+            'doctor/include/configforge/*.h' 'tests/*.c' 'tests/*.cpp' \
+            'doctor/*.c' 'tools/*.c' 'examples/*.c' 'examples/*.cpp' 'bench/*.c' \
             'bench/compare/*.cpp' 'bench/compare/*.h' \
             'bench/compare/adapters/*.cpp' 'bench/compare/size/*.cpp' |
             xargs -0 "$RUNNER_TEMP/cft/bin/clang-format" -i

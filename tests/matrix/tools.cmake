@@ -32,6 +32,15 @@ if(NOT PARENT)
   endforeach()
   configured(two "${SRC}" "-- tools: codec diff --" -DCF_TOOLS=diff,Codec)
   configured(none "${SRC}" "-- tools: none --" -DCF_TOOLS=none)
+  # Doctor's rules are the SDK's (D-345): there without a program, and never
+  # missing behind one that was asked for.
+  configured(rules "${SRC}" "-- tools: none --" -DCF_TOOLS=none
+             -DCF_BUILD_DOCTOR=ON -DCF_BUILD_TESTING=OFF)
+  if(NOT EXISTS "${WORK}/rules/doctor")
+    message(FATAL_ERROR "tools: CF_BUILD_DOCTOR=ON has no library")
+  endif()
+  configured(ruleless "${SRC}" "CF_TOOLS: gen needs" -DCF_TOOLS=gen
+             -DCF_BUILD_DOCTOR=OFF)
   configured(unknown "${SRC}" "CF_TOOLS: 'docter' is no program"
              -DCF_TOOLS=docter)
   configured(alone "${SRC}" "CF_TOOLS: 'none' stands alone"

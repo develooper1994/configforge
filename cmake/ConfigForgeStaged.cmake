@@ -7,7 +7,7 @@
 # (cmake/ConfigForgeOptions.cmake) and an installed copy have it.
 set(CF_STAGED_DIR "${CF_BUILD_ROOT}/staged/include")
 file(GLOB cf_staged_headers "${CF_REPO_ROOT}/lib/*/include/configforge/*"
-     "${CF_REPO_ROOT}/tools/doctor/include/configforge/*")
+     "${CF_REPO_ROOT}/doctor/include/configforge/*")
 foreach(h ${cf_staged_headers})
   get_filename_component(name "${h}" NAME)
   if(NOT name STREQUAL "cf_build_options.h")

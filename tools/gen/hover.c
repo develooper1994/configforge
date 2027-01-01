@@ -21,7 +21,7 @@
 #include "../out_file.h"
 #include "gen.h"
 
-#include "../doctor/engine.h"
+#include "../../doctor/src/engine.h"
 
 #include <configforge/cf_platform.h>
 #include <configforge/cf_report.h>

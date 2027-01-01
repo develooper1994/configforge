@@ -84,7 +84,7 @@ if(PART STREQUAL "serialize")
   endforeach()
 else()
   file(GLOB headers "${SRC}/lib/*/include/configforge/*.h"
-       "${SRC}/tools/doctor/include/configforge/*.h")
+       "${SRC}/doctor/include/configforge/*.h")
 endif()
 list(SORT headers)
 set(declared "")

@@ -83,30 +83,24 @@ foreach(tool codec diff)
   endif()
 endforeach()
 
-# Doctor reads reports (JSON) and its adapters write them. Its rules are a
-# library, which gen and the preflight examples link: the directory is there
-# for either, and the program only where it is chosen.
-if(CF_WITH_JSON AND CF_WITH_REPORT)
-  if(tool_doctor OR tool_gen)
-    add_subdirectory(doctor)
+# Both are written over Doctor's rules, a library of the SDK (doctor/, D-345),
+# which is there where CF_WITH_JSON, CF_WITH_REPORT and CF_BUILD_DOCTOR are; gen
+# reads and writes the contract besides.
+set(doctor_needs "CF_WITH_JSON and CF_WITH_REPORT")
+set(gen_needs "CF_WITH_SCHEMA and CF_WITH_REPORT")
+foreach(tool doctor gen)
+  if(NOT TARGET configforge_doctor OR (tool STREQUAL "gen" AND NOT
+                                                              CF_WITH_SCHEMA))
+    if(tool IN_LIST tools_asked)
+      message(FATAL_ERROR "CF_TOOLS: ${tool} needs ${${tool}_needs}, and "
+                          "CF_BUILD_DOCTOR not OFF")
+    elseif(tool_${tool})
+      message(STATUS "${tool} needs ${${tool}_needs}; not built")
+    endif()
+  elseif(tool_${tool})
+    add_subdirectory(${tool})
   endif()
-elseif("doctor" IN_LIST tools_asked)
-  message(FATAL_ERROR "CF_TOOLS: doctor needs CF_WITH_JSON and CF_WITH_REPORT")
-elseif(tool_doctor)
-  message(STATUS "doctor needs CF_WITH_JSON and CF_WITH_REPORT; not built")
-endif()
-
-# The contract's program reads the contract with the JSON reader and
-# writes it through cf_schema_write: built where Doctor is.
-if(CF_WITH_SCHEMA AND CF_WITH_REPORT)
-  if(tool_gen)
-    add_subdirectory(gen)
-  endif()
-elseif("gen" IN_LIST tools_asked)
-  message(FATAL_ERROR "CF_TOOLS: gen needs CF_WITH_SCHEMA and CF_WITH_REPORT")
-elseif(tool_gen)
-  message(STATUS "gen needs CF_WITH_SCHEMA and CF_WITH_REPORT; not built")
-endif()
+endforeach()
 
 # One SQL statement over documents and SQLite tables (D-246). AUTO preserves
 # the existing default, while ON can use SQLite just for this executable.

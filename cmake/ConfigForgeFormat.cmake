@@ -12,10 +12,11 @@ file(
   CF_C_SOURCES
   "${CF_REPO_ROOT}/lib/*.c"
   "${CF_REPO_ROOT}/lib/*.h"
-  "${CF_REPO_ROOT}/tools/doctor/include/configforge/*.h"
+  "${CF_REPO_ROOT}/doctor/include/configforge/*.h"
   "${CF_REPO_ROOT}/lib/*.hpp"
   "${CF_REPO_ROOT}/tests/*.c"
   "${CF_REPO_ROOT}/tests/*.cpp"
+  "${CF_REPO_ROOT}/doctor/*.c"
   "${CF_REPO_ROOT}/tools/*.c"
   "${CF_REPO_ROOT}/examples/*.c"
   "${CF_REPO_ROOT}/bench/*.c"
@@ -39,6 +40,7 @@ file(
   "${CF_REPO_ROOT}/lib/*.cmake"
   "${CF_REPO_ROOT}/tests/CMakeLists.txt"
   "${CF_REPO_ROOT}/tests/*/CMakeLists.txt"
+  "${CF_REPO_ROOT}/doctor/CMakeLists.txt"
   "${CF_REPO_ROOT}/tools/CMakeLists.txt"
   "${CF_REPO_ROOT}/tools/*/CMakeLists.txt"
   "${CF_REPO_ROOT}/examples/CMakeLists.txt"
@@ -149,7 +151,7 @@ endif()
 if(CODESPELL_EXE)
   add_test(
     NAME gate.codespell
-    COMMAND ${CODESPELL_EXE} --skip=lib/*/tests docs lib tools README.md
+    COMMAND ${CODESPELL_EXE} --skip=lib/*/tests docs lib doctor tools README.md
             CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md
     WORKING_DIRECTORY ${CF_REPO_ROOT})
 else()
