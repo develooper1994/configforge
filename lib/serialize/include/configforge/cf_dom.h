@@ -136,6 +136,10 @@ CF_NODISCARD CF_API cf_bool cf_dom_write_within(const cf_dom* dom, const cf_code
 /* The reader's flag of a value, as it gave it: the document has no types, or
    this one is spelt as text. CF_FALSE for a table, an array and NULL. */
 CF_NODISCARD CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
+
+/* Where `n` is in its document, "a.b[2].c", cut to `cap` bytes with the
+   terminator; "" for the document itself. */
+CF_API void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap);
 #endif
 
 #ifdef __cplusplus

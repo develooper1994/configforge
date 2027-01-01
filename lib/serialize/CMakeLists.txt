@@ -95,6 +95,11 @@ endif()
 if(CF_WITH_EMIT AND (CF_WITH_HCL OR CF_WITH_HOCON))
   list(APPEND cf_serialize_sources src/braces_emit.c)
 endif()
+if(CF_WITH_EMIT
+   AND CF_WITH_DOM
+   AND (CF_WITH_PROTOBUF OR CF_WITH_THRIFT))
+  list(APPEND cf_serialize_sources src/tree_emit.c)
+endif()
 list(APPEND cf_serialize_sources ${cf_serialize_files})
 if(CF_SERIALIZE_PROJECT)
   cf_serialize_target()

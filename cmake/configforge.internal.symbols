@@ -181,6 +181,7 @@ cfi_doc_home
 cfi_doc_splice
 cfi_docedit
 cfi_docedit_bare
+cfi_dom_path
 cfi_dom_textual
 cfi_edit_config
 cfi_edit_refuse

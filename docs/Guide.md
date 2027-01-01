@@ -1405,7 +1405,7 @@ a log.
 | Bencode | `CF_WITH_BENCODE` | BEP 3, read and written, the keys in order; a string that is not UTF-8 refused by name, so a torrent with its `pieces` is (D-142) |
 | Avro | `CF_WITH_AVRO` | an object container file (`.avro`) of one record, not compressed, read only; the file carries its schema; `bytes` and `fixed` refused by name (D-148); needs `CF_WITH_JSON` |
 | Protocol Buffers | `CF_WITH_PROTOBUF` | read and written by the program's descriptor set (`cf_schema_codec`); written from a document (`cf_dom_write`), not by `cf_emit` (D-339); `bytes` refused by name (D-262) |
-| Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read only, by its compiler's JSON (`cf_schema_codec`); `binary` refused by name (D-264) |
+| Thrift | `CF_WITH_THRIFT` | the binary and the compact protocol, read and written by its compiler's JSON (`cf_schema_codec`); written from a document (`cf_dom_write`) (D-339); `binary` refused by name (D-264) |
 | FlatBuffers | `CF_WITH_FLATBUFFERS` | read only, by its compiler's binary schema (`cf_schema_codec`); a scalar that has the schema's default is not in the file (D-265) |
 | Cap'n Proto | `CF_WITH_CAPNP` | read only, plain or packed, by its compiled schema (`cf_schema_codec`); a field that has the schema's default is not there (D-266) |
 | Property lists | `CF_WITH_PLIST` | Apple's, in XML (`plist`) and binary (`bplist`), read and written; a `.plist` file may be either; dates and data refused by name (D-143) |
@@ -1644,7 +1644,8 @@ cf_schema_codec(&settings, &s, &err);
 The file is one struct, as the serializers of Thrift's libraries write it,
 and the bytes do not say in which protocol: you do. `merge` puts the types
 of included files in the JSON too. The keys, a field that is absent and
-one that the schema does not have are as for Protocol Buffers. `--as
+one that the schema does not have are as for Protocol Buffers, and
+`cf_dom_write` writes either protocol as it writes those. `--as
 thrift-binary` and `thrift-compact` are the command line's names for the two.
 
 ### A FlatBuffers table

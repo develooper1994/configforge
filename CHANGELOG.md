@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - Protocol Buffers messages are written by their schema, to the bytes that Google's protobuf writes: `configforge codec convert app.yaml --to protobuf --schema settings.pb --message acme.Settings`, and `cf_dom_write`. What the schema does not have is refused with its path (W-6, D-339)
+- Thrift structs are written by their schema in both protocols: `convert --to thrift-compact`, `--to thrift-binary`, and `cf_dom_write` (W-7)
 - `cf_codec.encode_tree`: a codec that writes a whole document, for a format whose lengths stand before what they measure (D-339)
 
 ## 2.16.0 — 2027-01-01

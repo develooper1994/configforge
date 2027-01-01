@@ -335,4 +335,4 @@
 | D-336 | One large JSON Lines file is checked in pieces, and nothing else is cut | `codec.jobs`. |
 | D-337 | A few values are picked in one pass, with no index and no reading past the last | `unit.test_lazy`. |
 | D-338 | A program that reads no place says so, and a binary reader leaves it out | `unit.test_inplace`, `unit.test_place`. |
-| D-339 | A format with a schema is written from a whole document, by `encode_tree` | `unit.test_protobuf`. |
+| D-339 | A format with a schema is written from a whole document, by `encode_tree` | `unit.test_protobuf`, `unit.test_thrift`. |

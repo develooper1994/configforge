@@ -10,6 +10,7 @@
 #include "binscan_internal.h"
 #include "protobuf_internal.h"
 #include "schema_internal.h"
+#include "thrift_internal.h"
 
 #include <limits.h>
 #include <stddef.h>
@@ -260,6 +261,14 @@ cf_bool cf_schema_codec_sized(cf_codec* out, size_t out_size,
     if ((schema->kind == CF_SCHEMA_PROTOBUF) && (out_size >= sizeof *out)) {
         out->caps |= CF_CODEC_WRITE;
         out->encode_tree = cfi_protobuf_encode;
+    }
+#endif
+#if CF_WITH_THRIFT && CF_WITH_EMIT && CF_WITH_DOM
+    if (((schema->kind == CF_SCHEMA_THRIFT_BINARY) ||
+         (schema->kind == CF_SCHEMA_THRIFT_COMPACT)) &&
+        (out_size >= sizeof *out)) {
+        out->caps |= CF_CODEC_WRITE;
+        out->encode_tree = cfi_thrift_encode;
     }
 #endif
     return CF_TRUE;

@@ -19,6 +19,7 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
 #include "schema_internal.h"
+#include "thrift_internal.h"
 #include "window_internal.h"
 
 #include <stddef.h>
@@ -26,71 +27,8 @@
 
 #if CF_WITH_THRIFT
 
-typedef enum th_kind {
-    TH_NONE = 0,
-    TH_BOOL,
-    TH_BYTE,
-    TH_I16,
-    TH_I32,
-    TH_I64,
-    TH_DOUBLE,
-    TH_STRING,
-    TH_UUID,
-    TH_STRUCT,
-    TH_LIST,
-    TH_SET,
-    TH_MAP,
-    TH_BINARY, /* a string's bytes on the wire, */
-    TH_ENUM    /* and an i32's: only a schema says these */
-} th_kind;
-
-typedef struct th_str {
-    const char* p;
-    size_t      n;
-} th_str;
-
-/* A type. Number 0 is none. */
-typedef struct th_type {
-    th_kind  kind;
-    unsigned key;  /* of a map */
-    unsigned elem; /* of a map, a list and a set */
-    th_str   name; /* of a struct and an enum */
-    unsigned is;   /* and which it is, from 1 when it was found */
-} th_type;
-
-typedef struct th_field {
-    th_str   name;
-    cf_i64   id;
-    cf_bool  numbered; /* the schema said the id */
-    cf_bool  required;
-    unsigned type;
-} th_field;
-
-typedef struct th_symbol {
-    th_str name;
-    cf_i64 number;
-} th_symbol;
-
-/* A struct and its fields, or an enum and its symbols. */
-typedef struct th_def {
-    th_str   name;
-    unsigned first;
-    unsigned n;
-    unsigned required;
-    cf_bool  one;    /* a union, which has one field */
-    cf_bool  sorted; /* by their numbers, and looked over */
-} th_def;
-
-/* A list that grows. */
-typedef struct th_defs {
-    th_def*                 is;
-    unsigned                n;
-    unsigned                cap;
-    const cfi_schema_order* by; /* the hash of the name */
-} th_defs;
-
 /* What is open in the document. */
-typedef struct th_open {
+struct th_open {
     th_kind  kind;
     cf_bool  past; /* passed over, and nothing of it to the sink */
     unsigned of;   /* the struct, or the type of a list, a set and a map */
@@ -107,32 +45,8 @@ typedef struct th_open {
     th_kind      key; /* what the document says they are */
     th_kind      elem;
     cfi_row_next row;
-} th_open;
-
-typedef struct th_scan {
-    cfi_bin                b;
-    const cf_codec_schema* schema;
-    cf_bool                compact;
-    th_type*               types;
-    unsigned               ntypes;
-    unsigned               ctypes;
-    th_field*              fields;
-    unsigned               nfields;
-    unsigned               cfields;
-    th_symbol*             symbols;
-    unsigned               nsymbols;
-    unsigned               csymbols;
-    th_defs                structs;
-    th_defs                enums;
-    th_open*               stack;
-    int                    depth;
-    unsigned*              seen; /* a bit for each field of each open struct */
-    unsigned               nseen;
-    unsigned               cseen;
-    unsigned               bare;     /* a boolean that its field's head has: 1 or 2 */
-    char                   key[40];  /* a map's, when it is a number or a UUID */
-    char                   text[40]; /* a UUID */
-} th_scan;
+};
+typedef struct th_open th_open;
 
 static size_t th_at(const th_scan* s) {
     return cfi_view_at(&s->b.v);
@@ -610,7 +524,7 @@ static void* th_reserve_work(void* ctx, size_t n) {
 
 /* The schema makes no sense, found by the document that needs it: the program's
    mistake, with the name of what it is in. */
-static cf_bool th_senseless(const th_scan* s, const th_str* in, const char* what) {
+cf_bool cfi_thrift_senseless(const th_scan* s, const th_str* in, const char* what) {
     (void)cf_error_set(s->b.err, CF_E_DEFINITION, NULL, s->schema->name,
                        "schema '%s', '%S': %s", s->schema->name,
                        (in->p != NULL) ? in->p : "", in->n, what);
@@ -631,7 +545,7 @@ static cf_bool th_index(th_scan* s, th_defs* d) {
         const th_str* const name = &d->is[i].name;
 
         if (name->n == 0u) {
-            return th_senseless(s, name, "a struct or an enum without a name");
+            return cfi_thrift_senseless(s, name, "a struct or an enum without a name");
         }
         order[i].number = (cf_i64)cfi_schema_hash(CFI_SCHEMA_HASH, name->p, name->n);
         order[i].at     = i;
@@ -723,12 +637,12 @@ static cf_bool th_find(const th_scan* s, const th_defs* d, const th_str* name,
         }
     }
     if (met != 1u) {
-        return th_senseless(s, name,
-                            (met == 0u)
-                                ? "a type that the schema does not define; `thrift "
-                                  "--gen json:merge` writes those of the files that "
-                                  "it includes"
-                                : "a name that the schema defines twice");
+        return cfi_thrift_senseless(
+            s, name,
+            (met == 0u) ? "a type that the schema does not define; `thrift "
+                          "--gen json:merge` writes those of the files that "
+                          "it includes"
+                        : "a name that the schema defines twice");
     }
     return CF_TRUE;
 }
@@ -756,7 +670,7 @@ static cf_bool th_apart(th_scan* s, const th_def* d) {
             const th_str* const name = &f[by[i].at].name;
 
             if (th_is(&f[by[k - 1u].at].name, name->p, name->n) != CF_FALSE) {
-                return th_senseless(s, &d->name, "two fields of one name");
+                return cfi_thrift_senseless(s, &d->name, "two fields of one name");
             }
         }
     }
@@ -764,7 +678,7 @@ static cf_bool th_apart(th_scan* s, const th_def* d) {
 }
 
 /* The fields of the struct `which` in the order of their numbers, looked over. */
-static cf_bool th_ready(th_scan* s, unsigned which) {
+cf_bool cfi_thrift_ready(th_scan* s, unsigned which) {
     th_def* const           d = &s->structs.is[which];
     th_field*               f;
     th_field*               was;
@@ -785,7 +699,8 @@ static cf_bool th_ready(th_scan* s, unsigned which) {
     (void)memcpy(was, f, (size_t)d->n * sizeof *was);
     for (i = 0u; i < d->n; ++i) {
         if ((f[i].numbered == CF_FALSE) || (f[i].name.n == 0u)) {
-            return th_senseless(s, &d->name, "a field without a name or a number");
+            return cfi_thrift_senseless(s, &d->name,
+                                        "a field without a name or a number");
         }
         order[i].number = f[i].id;
         order[i].at     = i;
@@ -794,7 +709,7 @@ static cf_bool th_ready(th_scan* s, unsigned which) {
     for (i = 0u; i < d->n; ++i) {
         f[i] = was[by[i].at];
         if ((i != 0u) && (f[i].id == f[i - 1u].id)) {
-            return th_senseless(s, &d->name, "two fields of one number");
+            return cfi_thrift_senseless(s, &d->name, "two fields of one number");
         }
     }
     if (!th_apart(s, d)) {
@@ -802,6 +717,38 @@ static cf_bool th_ready(th_scan* s, unsigned which) {
     }
     d->sorted = CF_TRUE;
     return CF_TRUE;
+}
+
+/* Which definition of `d` the type is, found once. */
+static cf_bool th_which(th_scan* s, const th_defs* d, unsigned type, unsigned* which) {
+    th_type* const t = &s->types[type];
+
+    if (t->is == 0u) {
+        if (!th_find(s, d, &t->name, &t->is)) {
+            return CF_FALSE;
+        }
+        ++t->is;
+    }
+    *which = t->is - 1u;
+    return CF_TRUE;
+}
+
+cf_bool cfi_thrift_struct(th_scan* s, unsigned type, unsigned* which) {
+    return (th_which(s, &s->structs, type, which) && cfi_thrift_ready(s, *which))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+cf_bool cfi_thrift_enum(th_scan* s, unsigned type, unsigned* which) {
+    return th_which(s, &s->enums, type, which);
+}
+
+cf_bool cfi_thrift_load(th_scan* s, unsigned* top) {
+    th_str name;
+
+    name.p = s->schema->message;
+    name.n = strlen(name.p);
+    return (th_load(s) && th_find(s, &s->structs, &name, top)) ? CF_TRUE : CF_FALSE;
 }
 
 /* The field of the number `id`; d->n when the struct has none. */
@@ -829,20 +776,17 @@ static unsigned th_field_of(const th_scan* s, const th_def* d, unsigned next,
 /* The name of an enum's number; NULL when it has none. */
 static cf_bool th_symbol_of(th_scan* s, unsigned type, cf_i64 number,
                             const th_symbol** symbol) {
-    th_type* const t = &s->types[type];
-    th_def*        d;
-    th_symbol*     of;
-    unsigned       lo = 0u;
-    unsigned       hi;
+    unsigned   which = 0u;
+    th_def*    d;
+    th_symbol* of;
+    unsigned   lo = 0u;
+    unsigned   hi;
 
     *symbol = NULL;
-    if (t->is == 0u) {
-        if (!th_find(s, &s->enums, &t->name, &t->is)) {
-            return CF_FALSE;
-        }
-        ++t->is;
+    if (!cfi_thrift_enum(s, type, &which)) {
+        return CF_FALSE;
     }
-    d = &s->enums.is[t->is - 1u];
+    d = &s->enums.is[which];
     if (d->n == 0u) {
         return CF_TRUE;
     }
@@ -1138,7 +1082,7 @@ static cf_bool th_enter(th_scan* s, size_t start, unsigned which, const char* na
     th_open*       o;
     unsigned       i;
 
-    if (!th_ready(s, which)) {
+    if (!cfi_thrift_ready(s, which)) {
         return CF_FALSE;
     }
     o = th_push(s, start, TH_STRUCT, CF_FALSE, name, nlen);
@@ -1268,7 +1212,7 @@ static cf_bool th_container(th_scan* s, size_t start, unsigned type, const char*
     }
     o->of = type;
     if ((t->elem == 0u) || ((t->kind == TH_MAP) && (t->key == 0u))) {
-        return th_senseless(s, &t->name, "a list, a set or a map of no type");
+        return cfi_thrift_senseless(s, &t->name, "a list, a set or a map of no type");
     }
     if ((o->elem != TH_NONE) &&
         ((o->elem != th_wire(s->types[t->elem].kind)) ||
@@ -1285,15 +1229,16 @@ static cf_bool th_container(th_scan* s, size_t start, unsigned type, const char*
 
 /* The value at the cursor, of the type numbered `type`. */
 static cf_bool th_value(th_scan* s, unsigned type, const char* name, size_t nlen) {
-    const size_t   start = th_at(s);
-    th_type* const t     = &s->types[type];
-    const char*    p     = NULL;
-    size_t         n     = 0u;
-    cf_i64         i     = 0;
-    cf_bool        yes   = CF_FALSE;
-    cf_value       v;
+    const size_t  start = th_at(s);
+    const th_kind kind  = s->types[type].kind;
+    unsigned      which = 0u;
+    const char*   p     = NULL;
+    size_t        n     = 0u;
+    cf_i64        i     = 0;
+    cf_bool       yes   = CF_FALSE;
+    cf_value      v;
 
-    switch ((int)t->kind) {
+    switch ((int)kind) {
     case TH_BOOL:
         if (!th_boolean(s, start, &yes)) {
             return CF_FALSE;
@@ -1304,7 +1249,7 @@ static cf_bool th_value(th_scan* s, unsigned type, const char* name, size_t nlen
     case TH_I16:
     case TH_I32:
     case TH_I64:
-        if (!th_integer(s, start, t->kind, &i)) {
+        if (!th_integer(s, start, kind, &i)) {
             return CF_FALSE;
         }
         cf_value_int(&v, i);
@@ -1331,13 +1276,10 @@ static cf_bool th_value(th_scan* s, unsigned type, const char* name, size_t nlen
         }
         break;
     case TH_STRUCT:
-        if (t->is == 0u) {
-            if (!th_find(s, &s->structs, &t->name, &t->is)) {
-                return CF_FALSE;
-            }
-            ++t->is;
-        }
-        return th_enter(s, start, t->is - 1u, name, nlen);
+        return (cfi_thrift_struct(s, type, &which) &&
+                th_enter(s, start, which, name, nlen))
+                   ? CF_TRUE
+                   : CF_FALSE;
     default: /* a list, a set and a map */
         return th_container(s, start, type, name, nlen);
     }
@@ -1594,7 +1536,7 @@ static cf_bool th_member(th_scan* s, th_open* o, cf_bool* done) {
         ++o->required;
     }
     if (s->types[f->type].kind == TH_NONE) {
-        return th_senseless(s, &d->name, "a field without a type");
+        return cfi_thrift_senseless(s, &d->name, "a field without a type");
     }
     if (kind != th_wire(s->types[f->type].kind)) {
         return th_named(s, start, CF_REASON_STRUCTURE, "the field", &f->name,
@@ -1627,7 +1569,6 @@ static cf_bool th_step(th_scan* s) {
 cf_bool cfi_thrift_decode(const cf_codec* self, const cf_blob* in,
                           const cf_doc_sink* out, cf_error* err) {
     unsigned which = 0u;
-    th_str   name;
     th_scan  s;
 
     (void)memset(&s, 0, sizeof s);
@@ -1641,9 +1582,7 @@ cf_bool cfi_thrift_decode(const cf_codec* self, const cf_blob* in,
     s.compact = (s.schema->kind == CF_SCHEMA_THRIFT_COMPACT) ? CF_TRUE : CF_FALSE;
     s.depth   = -1;
     s.stack = (th_open*)cfi_schema_again(&s.b, (unsigned)CF_MAX_DEPTH, sizeof *s.stack);
-    name.p  = s.schema->message;
-    name.n  = strlen(name.p);
-    if ((s.stack == NULL) || !th_load(&s) || !th_find(&s, &s.structs, &name, &which)) {
+    if ((s.stack == NULL) || !cfi_thrift_load(&s, &which)) {
         return CF_FALSE;
     }
     if (cfi_view_left(&s.b.v) == 0u) {

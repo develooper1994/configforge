@@ -464,6 +464,49 @@ cf_bool cfi_dom_textual(const cf_dom_node* n) {
     return ((n != NULL) && (n->kind == CF_DOM_SCALAR)) ? n->textual : CF_FALSE;
 }
 
+/* The node `up` levels over `n`. */
+static const cf_dom_node* dom_over(const cf_dom_node* n, size_t up) {
+    const cf_dom_node* at = n;
+    size_t             i;
+
+    for (i = 0u; i < up; ++i) {
+        at = at->parent;
+    }
+    return at;
+}
+
+void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap) {
+    const cf_dom_node* at    = n;
+    size_t             level = 0u;
+    cf_sink            s;
+
+    cf_sink_init(&s, to, cap);
+    while ((at != NULL) && (at->parent != NULL)) {
+        ++level;
+        at = at->parent;
+    }
+    while (level != 0u) {
+        --level;
+        at = dom_over(n, level);
+        if (at->parent->kind == CF_DOM_ARRAY) {
+            const cf_dom_node* before = at->parent->first;
+            size_t             i      = 0u;
+
+            while (before != at) {
+                before = before->next;
+                ++i;
+            }
+            cf_sink_fmt(&s, "[%zu]", i);
+        } else {
+            if (s.len != 0u) {
+                cf_sink_putc(&s, '.');
+            }
+            cf_sink_write(&s, at->name, at->nlen);
+        }
+    }
+    cf_sink_terminate(&s);
+}
+
 /* One node's opening event, or its value. */
 static cf_bool dom_put(const cf_doc_sink* s, const cf_dom_node* n) {
     if (n->kind == CF_DOM_TABLE) {
@@ -1093,6 +1136,13 @@ cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_dep
 cf_bool cfi_dom_textual(const cf_dom_node* n) {
     (void)n;
     return CF_FALSE;
+}
+
+void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap) {
+    (void)n;
+    if (cap != 0u) {
+        to[0] = '\0';
+    }
 }
 
 #endif /* CF_WITH_DOM */

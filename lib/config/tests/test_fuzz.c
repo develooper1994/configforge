@@ -645,7 +645,7 @@ static void feed_written(const cf_codec* c, const blob* v) {
     size_t      n   = 0u;
     int         i;
 
-    for (i = 0; i < 2; ++i) {
+    for (i = 0; c != NULL && i < 2; ++i) {
         cf_blob in;
         cf_dom* tree;
         cf_sink out;
@@ -756,6 +756,7 @@ static void feed_thrift(const blob* v) {
 
     for (i = 0; i < 4; ++i) {
         feed_through(fz_thrift(i), v);
+        feed_written(fz_thrift(i), v);
     }
 }
 

@@ -263,11 +263,11 @@ static void test_from_json(void) {
 #endif
 
     NOT(&g_all, "{\"nope\": 1}",
-        "settings: 'nope': its message has no field of that name");
+        "settings: 'nope': the schema has no field of that name here");
     NOT(&g_all, "{\"one\": {\"more\": [{}, {\"n\": \"x\"}]}}",
         "'one.more[1].n': its type is a whole number");
     NOT(&g_all, "{\"by_flag\": {\"true\": {\"in\": {\"x\": 1}}}}",
-        "'by_flag.true.in.x': its");
+        "'by_flag.true.in.x': the schema");
     NOT(&g_all, "{\"by_flag\": {\"yes\": {}}}",
         "'by_flag.yes': a map's key that is neither");
     NOT(&g_all, "{\"by_id\": {\"01\": \"\"}}",
@@ -289,8 +289,8 @@ static void test_from_json(void) {
         "'raw': bytes, which a configuration has no type for");
     NOT(&g_all, "{\"name\": \"a\", \"number\": 1}",
         "'number': another member of its oneof");
-    NOT(&g_old, "{\"port\": 1}", "settings: the message '' has to have 'host'");
-    NOT(&g_all, "{\"old\": {}}", "settings: the message 'old' has to have 'host'");
+    NOT(&g_old, "{\"port\": 1}", "settings: '': it has to have 'host'");
+    NOT(&g_all, "{\"old\": {}}", "settings: 'old': it has to have 'host'");
 
     /* One level more than is allowed. */
     strcpy(deep, "{\"one\":");

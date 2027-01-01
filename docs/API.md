@@ -95,7 +95,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_docedit.h`](#cf_docedith) - 12
 - [`cf_docedit_engine.h`](#cf_docedit_engineh) - 7
 - [`cf_doctor.h`](#cf_doctorh) - 29
-- [`cf_dom.h`](#cf_domh) - 14
+- [`cf_dom.h`](#cf_domh) - 15
 - [`cf_edit.h`](#cf_edith) - 12
 - [`cf_emit.h`](#cf_emith) - 4
 - [`cf_encoding.h`](#cf_encodingh) - 4
@@ -3327,7 +3327,7 @@ cf_dom_write then refuse with CF_E_CAPABILITY and name the option.
 CF_NODISCARD CF_API cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err);
 ```
 
-Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1100).
+Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1150).
 
 The document `in` read through `c` into a tree in an arena from `alloc`
 (NULL: cf_default_allocator()). NULL with `err` set when the codec
@@ -3443,7 +3443,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1105).
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1155).
 
 The tree through `c`'s encoder into `out`, the events in the tree's
 order: the bytes are those the encoder writes when the decoder's events
@@ -3465,7 +3465,7 @@ Guarantee: basic. The tree is not changed; `out` may hold a part.
 CF_NODISCARD CF_API cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_depth, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L961).
+Implementation: [`cf_dom_write_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1004).
 
 cf_dom_write of at most `max_depth` levels, the document the first: 0 is the
 build's CF_MAX_DEPTH, which is the readers' too; a larger number raises it up
@@ -3483,6 +3483,17 @@ Implementation: [`cfi_dom_textual` (lib/serialize/src/dom.c)](https://github.com
 
 The reader's flag of a value, as it gave it: the document has no types, or
 this one is spelt as text. CF_FALSE for a table, an array and NULL.
+
+```c
+CF_API void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_dom_path` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L478).
+
+Where `n` is in its document, "a.b[2].c", cut to `cap` bytes with the
+terminator; "" for the document itself.
 
 ## cf_edit.h
 
@@ -8021,7 +8032,7 @@ program holds as its own tools wrote it.
 CF_NODISCARD CF_API cf_bool cf_schema_codec_sized(cf_codec* out, size_t out_size, const cf_codec_schema* schema, cf_error*              err);
 ```
 
-Implementation: [`cf_schema_codec_sized` (lib/serialize/src/schema_codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/schema_codec.c#L209).
+Implementation: [`cf_schema_codec_sized` (lib/serialize/src/schema_codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/schema_codec.c#L210).
 
 A codec that reads by `schema`, made in `out`: the program owns `out`, the
 schema and all it points to, and each must outlive every configuration

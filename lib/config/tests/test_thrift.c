@@ -5,6 +5,7 @@
  * document may cost.
  */
 
+#include <configforge/cf_dom.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
@@ -76,6 +77,130 @@ static void test_vectors(void) {
         one_vector(&g_c, v->compact, v->ncompact, v->is);
     }
 }
+
+#if CF_WITH_DOM && CF_WITH_EMIT
+static char g_to[4096];
+
+/* What `from` reads in `p`, written by `c`: `want`, or the words of the refusal. */
+static void written(const cf_codec* from, const cf_codec* c, const char* p, size_t n,
+                    const char* want, size_t want_n, const char* words) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  out;
+    cf_dom*  tree;
+
+    memset(&in, 0, sizeof in);
+    in.p    = p;
+    in.n    = n;
+    in.name = "<in>";
+    cf_sink_init(&out, g_to, sizeof g_to);
+    tree = cf_dom_read(from, &in, NULL, &err);
+    check(tree != NULL, err.message);
+    if (words == NULL) {
+        check(cf_dom_write(tree, c, &out, &err), err.message);
+        check(out.len == want_n && memcmp(g_to, want, want_n) == 0, "the bytes");
+    } else {
+        check(!cf_dom_write(tree, c, &out, &err), words);
+        has(err.message, words, words);
+        check(out.len == 0u, "nothing is written of what is refused");
+    }
+    cf_dom_free(tree);
+    cf_error_clear(&err);
+}
+
+/* Each of Apache's structs, in its own protocol and from the other one. */
+static void test_written(void) {
+    size_t i;
+
+    for (i = 0; i < sizeof tv_vectors / sizeof tv_vectors[0]; ++i) {
+        const tv_vector* v = &tv_vectors[i];
+        const char*      b = (const char*)v->binary;
+        const char*      c = (const char*)v->compact;
+
+        written(&g_b, &g_b, b, v->nbinary, b, v->nbinary, NULL);
+        written(&g_c, &g_c, c, v->ncompact, c, v->ncompact, NULL);
+        written(&g_c, &g_b, c, v->ncompact, b, v->nbinary, NULL);
+        written(&g_b, &g_c, b, v->nbinary, c, v->ncompact, NULL);
+    }
+}
+
+#if CF_WITH_JSON
+#define GIVES(c, json, bytes)                                                          \
+    written(cf_codec_by_name("json"), c, json, strlen(json), bytes,                    \
+            sizeof(bytes) - 1u, NULL)
+#define NOT(json, words)                                                               \
+    written(cf_codec_by_name("json"), &g_b, json, strlen(json), NULL, 0u, words);      \
+    written(cf_codec_by_name("json"), &g_c, json, strlen(json), NULL, 0u, words)
+
+static void test_from_json(void) {
+    /* By number, whatever the order; a null is not there. */
+    GIVES(&g_b, "{\"i8\": -1, \"b\": true, \"s\": null}",
+          "\x02\x00\x01\x01\x03\x00\x02\xFF\x00");
+    GIVES(&g_c, "{\"i8\": -1, \"b\": true, \"s\": null}", "\x11\x13\xFF\x00");
+    GIVES(&g_c, "{\"b\": false, \"last\": 1}", "\x12\x05\xD8\x04\x02\x00");
+    GIVES(&g_c, "{\"level\": \"LOST\"}", "\x85\x03\x00");
+    GIVES(&g_c, "{\"level\": 77}", "\x85\x9A\x01\x00");
+    GIVES(&g_c, "{\"counts\": {}}", "\xDB\x00\x00");
+    GIVES(&g_b, "{\"counts\": {}}", "\x0D\x00\x0D\x0B\x08\x00\x00\x00\x00\x00");
+    GIVES(&g_c, "{\"by_level\": {\"WARN\": 1, \"-9\": 2}}",
+          "\x0B\x20\x02\x53\x0A\x01\x11\x02\x00");
+    GIVES(&g_c, "{}", "\x00");
+
+    NOT("{\"nope\": 1}", "'nope': the schema has no field of that name here");
+    NOT("{\"b\": 1}", "'b': its type is a boolean");
+    NOT("{\"b\": []}", "'b': a table or a list, and its type is a single value");
+    NOT("{\"i8\": 128}", "'i8': a number past the bits of its type");
+    NOT("{\"i16\": -32769}", "'i16': a number past");
+    NOT("{\"i32\": 2147483648}", "'i32': a number past");
+    NOT("{\"i32\": \"1\"}", "'i32': its type is a whole number");
+    NOT("{\"s\": 1}", "'s': its type is a text");
+    NOT("{\"d\": true}", "'d': ");
+    NOT("{\"level\": \"LOUD\"}", "'level': no value of its enum has that name");
+    NOT("{\"raw\": \"x\"}", "'raw': bytes, which a configuration has no type for");
+    NOT("{\"texts\": [\"a\", null]}", "'texts[1]': its type is a text");
+    NOT("{\"texts\": {}}", "'texts': its type is a list");
+    NOT("{\"counts\": []}", "'counts': its type is a map");
+    NOT("{\"by_id\": {\"1\": {\"n\": []}}}", "'by_id.1.n': a table or a list");
+    NOT("{\"by_id\": {\"01\": {}}}", "'by_id.01': a map's key that is no whole number");
+    NOT("{\"by_id\": {\"32768\": {}}}", "'by_id.32768': a number past");
+    NOT("{\"by_flag\": {\"yes\": \"\"}}", "'by_flag.yes': a map's key that is neither");
+    NOT("{\"by_level\": {\"LOUD\": 1}}", "'by_level.LOUD': a map's key that is no");
+    NOT("{\"choice\": {}}", "'choice': a union has one field and no other");
+    NOT("{\"choice\": {\"name\": \"a\", \"number\": 1}}", "'choice': a union has one");
+    NOT("{\"rule\": {}}", "'rule': it has to have 'path'");
+    NOT("{\"rule\": 1}", "'rule': its type is a struct");
+    NOT("{\"grid\": [[1], [2, \"\"]]}", "'grid[1][1]': its type is a whole number");
+}
+
+/* A UUID, which no struct above has. */
+static void test_uuid_written(void) {
+    static const char schema[] =
+        "{\"structs\": [{\"name\": \"U\", \"fields\": ["
+        "{\"key\": 1, \"name\": \"id\", \"typeId\": \"uuid\"},"
+        "{\"key\": 2, \"name\": \"of\", \"typeId\": \"map\", \"type\": "
+        "{\"typeId\": \"map\", \"keyTypeId\": \"uuid\", \"valueTypeId\": \"i8\"}}]}]}";
+#define U_TEXT "00112233-4455-6677-8899-aabbccddeeff"
+#define U_BYTES "\x00\x11\x22\x33\x44\x55\x66\x77\x88\x99\xAA\xBB\xCC\xDD\xEE\xFF"
+    cf_codec_schema          s    = named(COMPACT, schema, sizeof schema - 1u, "U");
+    cf_error                 err  = CF_ERROR_INIT;
+    const cf_codec*          json = cf_codec_by_name("json");
+    cf_codec                 c;
+    size_t                   i;
+    static const char* const bad[] = {
+        "{\"id\": \"\"}", "{\"id\": \"0011223344556677-8899-aabbccddeeff00\"}",
+        "{\"id\": \"00112233-4455-6677-8899-aabbccddeefg\"}", "{\"id\": 1}",
+        "{\"of\": {\"x\": 1}}"};
+
+    check(cf_schema_codec(&c, &s, &err), err.message);
+    GIVES(&c, "{\"id\": \"" U_TEXT "\", \"of\": {\"" U_TEXT "\": 3}}",
+          "\x1D" U_BYTES "\x1B\x01\xD3" U_BYTES "\x03\x00");
+    for (i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        written(json, &c, bad[i], strlen(bad[i]), NULL, 0u, "its type is a UUID");
+    }
+    cf_error_clear(&err);
+}
+#endif
+#endif
 
 /* A struct may be written in more ways than one. */
 static void test_freedoms(void) {
@@ -422,6 +547,13 @@ int main(void) {
 #if CF_WITH_THRIFT
     codecs();
     test_vectors();
+#if CF_WITH_DOM && CF_WITH_EMIT
+    test_written();
+#if CF_WITH_JSON
+    test_from_json();
+    test_uuid_written();
+#endif
+#endif
     test_freedoms();
     test_unknown();
     test_refusals();

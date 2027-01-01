@@ -40,7 +40,7 @@ What holds for every card here:
 * **accept**: Apache's Python library reads random structs in both protocols to the same values.
 * **stop if**: as W-6.
 * **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: empty.
+* **notes**: done (D-339); the shared part of the two writers is `tree_emit.c`, which W-8 and W-9 take.
 
 <a id="w-8"></a>
 ## W-8 - A writer of Avro's container file

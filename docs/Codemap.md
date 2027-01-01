@@ -3740,14 +3740,16 @@
 - cf_dom_value 443-449
 - cf_dom_at 451-461
 - cfi_dom_textual 463-465
-- dom_put 468-476
-- struct dom_columns 483-490
-- dom_column_at 493-500
-- dom_columns_grow 503-524
-- dom_columns_of 527-568
-- dom_record 571-600
-- dom_rows_in 604-664
-- dom_write_rows 666-678
+- dom_over 468-476
+- cfi_dom_path 478-508
+- dom_put 511-519
+- struct dom_columns 526-533
+- dom_column_at 536-543
+- dom_columns_grow 546-567
+- dom_columns_of 570-611
+- dom_record 614-643
+- dom_rows_in 647-707
+- dom_write_rows 709-721
 `lib/serialize/src/escapes_internal.h`
 - escapes_letter 20-27
 - escapes_digit 38-42
@@ -4527,46 +4529,35 @@
 - pb_step 2415-2454
 - cfi_protobuf_decode 2456-2496
 `lib/serialize/src/protobuf_emit.c`
-- enum pw_state 35-40
-- struct pw_open 43-51
-- struct pw_note 54-57
-- struct pw_out 59-75
-- pw_path 81-108
-- pw_fail 110-119
-- pw_lacks 122-132
-- pw_grow 136-154
-- pw_room 157-159
-- pw_bytes 161-170
-- pw_varint 172-194
-- pw_fixed 197-210
-- pw_tag 212-214
-- pw_hash 218-220
-- pw_named 222-225
-- pw_names 229-262
-- pw_find 265-282
-- pw_integer 287-322
-- pw_endless 326-337
-- pw_real 341-378
-- pw_number 381-411
-- pw_put 414-419
-- pw_typed 423-446
-- pw_scalar 450-487
-- pw_key 490-526
-- pw_add 530-541
-- pw_push 543-561
-- pw_list 564-581
-- pw_sorted 584-614
-- pw_whole 618-660
-- pw_message 663-705
-- pw_nested 708-715
-- pw_is_message 717-719
-- pw_packed 722-745
-- pw_field 748-768
-- pw_entry 771-779
-- pw_close 782-797
-- pw_step 800-839
-- pw_lend 841-843
-- cfi_protobuf_encode 845-879
+- enum pw_state 33-38
+- struct pw_open 41-49
+- struct pw_out 51-61
+- pw_grow 65-83
+- pw_room 86-88
+- pw_bytes 90-99
+- pw_varint 101-123
+- pw_fixed 126-139
+- pw_tag 141-143
+- pw_integer 148-183
+- pw_real 186-215
+- pw_number 218-248
+- pw_put 251-256
+- pw_typed 260-280
+- pw_scalar 284-321
+- pw_key 324-359
+- pw_push 363-381
+- pw_list 384-401
+- pw_whole 405-444
+- pw_message 447-465
+- pw_nested 468-475
+- pw_is_message 477-479
+- pw_packed 482-506
+- pw_field 509-529
+- pw_entry 532-540
+- pw_close 543-558
+- pw_step 561-600
+- pw_names 603-622
+- cfi_protobuf_encode 624-647
 `lib/serialize/src/protobuf_internal.h`
 - enum pb_kind 30-50
 - struct pb_str 52-55
@@ -4577,16 +4568,16 @@
 - struct pb_oneof 95-98
 - struct cfi_pb_tables 105-113
 `lib/serialize/src/schema_codec.c`
-- cfi_schema_bad 23-31
-- cfi_schema_extends 33-38
-- cfi_schema_hash 40-49
-- cfi_schema_room 51-81
-- cfi_schema_again 83-87
-- cfi_schema_merge 89-120
-- typedef sc_decode 127
-- sc_reader 131-186
-- sc_extend 190-207
-- cf_schema_codec_sized 209-266
+- cfi_schema_bad 24-32
+- cfi_schema_extends 34-39
+- cfi_schema_hash 41-50
+- cfi_schema_room 52-82
+- cfi_schema_again 84-88
+- cfi_schema_merge 90-121
+- typedef sc_decode 128
+- sc_reader 132-187
+- sc_extend 191-208
+- cf_schema_codec_sized 210-275
 `lib/serialize/src/schema_internal.h`
 - struct cfi_schema_order 75-78
 `lib/serialize/src/sink_internal.h`
@@ -4647,80 +4638,114 @@
 - struct sm_enc 15-22
 - typedef sm_enc_fits 25
 `lib/serialize/src/thrift.c`
-- enum th_kind 29-45
-- struct th_str 47-50
-- struct th_type 53-59
-- struct th_field 61-67
-- struct th_symbol 69-72
-- struct th_def 75-82
-- struct th_defs 85-90
-- struct th_open 93-110
-- struct th_scan 112-135
-- th_at 137-139
-- th_is 141-144
-- th_same 146-149
-- th_quoted 156-175
-- th_blank 177-180
-- cfi_thrift_check 182-248
-- enum th_place 255-267
-- struct th_level 269-272
-- struct th_build 274-282
-- th_wrong 284-287
-- th_copy 289-296
-- th_more_type 299-310
-- th_more_def 312-324
-- th_more_field 326-340
-- th_more_symbol 342-354
-- th_part 358-370
-- th_push_place 372-380
-- th_begin_table 382-423
-- th_begin_array 425-442
-- th_end 444-449
-- th_word 452-482
-- th_name 484-490
-- th_number 492-499
-- th_of_field 502-524
-- th_of_type 527-543
-- th_scalar 545-590
-- th_reserve_text 592-605
-- th_reserve_work 607-609
-- th_senseless 613-619
-- th_index 622-641
-- th_load 643-687
-- th_least 695-709
-- th_find 712-734
-- th_apart 737-764
-- th_ready 767-805
-- th_field_of 808-827
-- th_symbol_of 830-887
-- th_code 894-917
-- th_varint 920-946
-- th_wide 949-962
-- th_integer 965-994
-- th_count 997-1006
-- th_boolean 1008-1025
-- th_string 1027-1034
-- th_past 1037-1043
-- th_sized 1047-1085
-- th_wire 1092-1103
-- th_push 1106-1132
-- th_enter 1135-1160
-- th_ignore 1163-1190
-- th_enum 1193-1206
-- th_uuid 1209-1231
-- th_double 1233-1257
-- th_container 1261-1284
-- th_value 1287-1345
-- th_key 1348-1396
-- th_row 1400-1445
-- th_element 1448-1477
-- th_head 1480-1508
-- th_no_field 1510-1517
-- th_named 1519-1526
-- th_whole 1529-1551
-- th_member 1554-1607
-- th_step 1610-1625
-- cfi_thrift_decode 1627-1664
+- struct th_open 31-48
+- typedef th_open 49
+- th_at 51-53
+- th_is 55-58
+- th_same 60-63
+- th_quoted 70-89
+- th_blank 91-94
+- cfi_thrift_check 96-162
+- enum th_place 169-181
+- struct th_level 183-186
+- struct th_build 188-196
+- th_wrong 198-201
+- th_copy 203-210
+- th_more_type 213-224
+- th_more_def 226-238
+- th_more_field 240-254
+- th_more_symbol 256-268
+- th_part 272-284
+- th_push_place 286-294
+- th_begin_table 296-337
+- th_begin_array 339-356
+- th_end 358-363
+- th_word 366-396
+- th_name 398-404
+- th_number 406-413
+- th_of_field 416-438
+- th_of_type 441-457
+- th_scalar 459-504
+- th_reserve_text 506-519
+- th_reserve_work 521-523
+- cfi_thrift_senseless 527-533
+- th_index 536-555
+- th_load 557-601
+- th_least 609-623
+- th_find 626-648
+- th_apart 651-678
+- cfi_thrift_ready 681-720
+- th_which 723-734
+- cfi_thrift_struct 736-740
+- cfi_thrift_enum 742-744
+- cfi_thrift_load 746-752
+- th_field_of 755-774
+- th_symbol_of 777-831
+- th_code 838-861
+- th_varint 864-890
+- th_wide 893-906
+- th_integer 909-938
+- th_count 941-950
+- th_boolean 952-969
+- th_string 971-978
+- th_past 981-987
+- th_sized 991-1029
+- th_wire 1036-1047
+- th_push 1050-1076
+- th_enter 1079-1104
+- th_ignore 1107-1134
+- th_enum 1137-1150
+- th_uuid 1153-1175
+- th_double 1177-1201
+- th_container 1205-1228
+- th_value 1231-1287
+- th_key 1290-1338
+- th_row 1342-1387
+- th_element 1390-1419
+- th_head 1422-1450
+- th_no_field 1452-1459
+- th_named 1461-1468
+- th_whole 1471-1493
+- th_member 1496-1549
+- th_step 1552-1567
+- cfi_thrift_decode 1569-1603
+`lib/serialize/src/thrift_emit.c`
+- struct tw_open 29-36
+- struct tw_out 38-45
+- tw_byte 49-57
+- tw_big 60-74
+- tw_varint 76-95
+- tw_integer 98-118
+- tw_count 121-128
+- tw_code 131-140
+- tw_list_names 146-159
+- tw_symbol 162-180
+- tw_ranged 182-199
+- tw_double 201-226
+- tw_hex 228-241
+- tw_uuid 244-275
+- tw_string 277-291
+- tw_yes 294-298
+- tw_scalar 301-355
+- tw_key 358-397
+- tw_push 401-417
+- tw_whole 421-442
+- tw_struct 444-457
+- tw_container 460-506
+- tw_value 508-523
+- tw_member 527-582
+- tw_element 585-599
+- tw_ready 602-611
+- cfi_thrift_encode 613-649
+`lib/serialize/src/thrift_internal.h`
+- enum th_kind 21-37
+- struct th_str 39-42
+- struct th_type 45-51
+- struct th_field 53-59
+- struct th_symbol 61-64
+- struct th_def 67-74
+- struct th_defs 77-82
+- struct th_scan 86-109
 `lib/serialize/src/tlv.c`
 - tlv_hex 55-63
 - struct tlv_set 71-76
@@ -4989,6 +5014,29 @@
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 23-39
 - typedef toml_enc_fits 42
+`lib/serialize/src/tree_emit.c`
+- dt_lend 25-27
+- cfi_te_open 29-46
+- cfi_te_fail 48-57
+- cfi_te_lacks 59-68
+- cfi_te_names 72-88
+- dt_slot 90-92
+- dt_is 94-98
+- cfi_te_named 100-113
+- dt_find 116-126
+- cfi_te_find 128-132
+- cfi_te_note_add 136-148
+- dt_sort 151-173
+- cfi_te_members 175-220
+- cfi_te_typed 224-232
+- cfi_te_whole 234-241
+- cfi_te_real 244-269
+- dt_grow 274-291
+- cfi_te_room 293-302
+`lib/serialize/src/tree_emit_internal.h`
+- struct cfi_te_name 31-36
+- struct cfi_te_note 39-42
+- struct cfi_te 44-58
 `lib/serialize/src/treescan.c`
 - cfi_cur_open 27-40
 - cfi_cur_here 42-46

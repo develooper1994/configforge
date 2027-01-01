@@ -158,6 +158,20 @@ if(PROTOBUF AND EMIT AND JSON)
   endif()
 endif()
 
+# And Thrift, in both of its protocols (W-7).
+if(THRIFT AND EMIT AND JSON)
+  file(WRITE ${WORK}/w.json
+       "{\"s\": \"a\", \"i32\": -5, \"level\": \"WARN\", \"flags\": [true], \"b\": false}")
+  file(WRITE ${WORK}/bad.json "{\"i32\": \"x\"}")
+  foreach(kind thrift-binary thrift-compact)
+    set(by --schema thrift.schema.bin --message All)
+    try(0 "^$" "^$" convert w.json --to ${kind} ${by} --out w.thrift)
+    try(0 "\ti32\tint\t-5\n.*\tflags.0\tbool\ttrue\n" "^$" dump w.thrift ${by} --as
+        ${kind})
+    try(1 "^$" "'i32': its type is a whole number" convert bad.json --to ${kind} ${by})
+  endforeach()
+endif()
+
 # A compressed document is unpacked first; the schema is taken as it is.
 if(PROTOBUF AND COMPRESS AND (ZLIB OR INFLATE))
   set(by --message t.All --as protobuf)
