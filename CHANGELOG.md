@@ -9,6 +9,15 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - `CF_FORMATS` chooses the formats of a build in one list of names and families: `-DCF_FORMATS=text,cbor`. What it does not name is off, an unknown name or a contradiction is a configure error, and the formats that are in are printed (D-342)
 - `CF_WITH_ENV=OFF` leaves the environment out of a build: `cf_app_builder` begins without it, and `cf_builder_env` is refused by the option's name (D-343)
+- `CF_TOOLS` chooses the command-line programs of a build: `-DCF_TOOLS=codec,query`, `all` or `none`. The library needs none of them (D-344)
+
+### Changed
+
+- A project that takes ConfigForge in with `add_subdirectory` or `FetchContent` gets the library alone: the command-line programs, the tests and the examples are off there unless it asks for them, as with `-DCF_TOOLS=all` (D-344)
+
+### Fixed
+
+- `add_subdirectory` and `FetchContent` of the whole repository configure again. They stopped with missing files, since the build looked for its own under the other project (D-344)
 
 ## 2.17.0 — 2027-01-01
 

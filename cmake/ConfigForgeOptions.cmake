@@ -41,8 +41,9 @@ set(CF_FORMAT_TABLE
 # option decides. Given, a format that it does not name is off.
 set(CF_FORMATS
     ""
-    CACHE STRING
-          "The formats to build, as names and the families text, binary, all or none; empty: each CF_WITH_ option decides"
+    CACHE
+      STRING
+      "The formats to build, as names and the families text, binary, all or none; empty: each CF_WITH_ option decides"
 )
 # What was given by hand in this run, read before the profile and option() give
 # each a text of their own.
@@ -63,9 +64,10 @@ cf_profile_load()
 # The two families (D-150): OFF leaves out every format of the family,
 # whatever its own option says; ON lets each format's option decide. JSON is
 # in neither: Report Replay and Doctor read it.
-option(CF_WITH_TEXT_FORMATS
-       "the text formats: INI, TOML, YAML, XML, Java .properties, CSV, JSON Lines, HCL and HOCON"
-       ON)
+option(
+  CF_WITH_TEXT_FORMATS
+  "the text formats: INI, TOML, YAML, XML, Java .properties, CSV, JSON Lines, HCL and HOCON"
+  ON)
 option(CF_WITH_BINARY_FORMATS "the binary formats: CBOR, MessagePack and TLV"
        ON)
 option(CF_WITH_INI "the INI codec" ON)
@@ -83,10 +85,12 @@ option(CF_WITH_SMILE "the SMILE codec" ON)
 option(CF_WITH_ION "the ION codec" ON)
 option(CF_WITH_BENCODE "the BENCODE codec" ON)
 option(CF_WITH_AVRO "the Avro container codec" ON)
-option(CF_WITH_PROTOBUF "the Protocol Buffers codec made from a descriptor set" ON)
+option(CF_WITH_PROTOBUF "the Protocol Buffers codec made from a descriptor set"
+       ON)
 option(CF_WITH_THRIFT "the Thrift codec made from the compiler's JSON" ON)
 option(CF_WITH_FLATBUFFERS "the FlatBuffers codec made from a binary schema" ON)
-option(CF_WITH_CAPNP "Cap'n Proto by its compiled schema, through cf_schema_codec" ON)
+option(CF_WITH_CAPNP
+       "Cap'n Proto by its compiled schema, through cf_schema_codec" ON)
 option(CF_WITH_HCL "the HCL codec" ON)
 option(CF_WITH_HOCON "the HOCON codec" ON)
 option(CF_WITH_KDL "the KDL codec" ON)
@@ -105,9 +109,10 @@ option(
   CF_WITH_INFLATE
   "gzip read with no dependency, by a built-in inflate (requires CF_WITH_COMPRESS, and never with CF_WITH_ZLIB)"
   OFF)
-option(CF_WITH_ZSTD
-       "zstd through libzstd (requires zstd 1.5.0 or later and CF_WITH_COMPRESS)"
-       OFF)
+option(
+  CF_WITH_ZSTD
+  "zstd through libzstd (requires zstd 1.5.0 or later and CF_WITH_COMPRESS)"
+  OFF)
 option(
   CF_WITH_LZMA
   "xz through liblzma (requires liblzma 5.2.0 or later, not 5.6.0 or 5.6.1, and CF_WITH_COMPRESS)"
@@ -142,22 +147,28 @@ if(NOT CF_FORMATS STREQUAL "")
     endif()
   endforeach()
   foreach(name ${_cf_asked})
-    if(NOT name IN_LIST _cf_names AND NOT name MATCHES "^(TEXT|BINARY|ALL|NONE)$")
+    if(NOT name IN_LIST _cf_names AND NOT name MATCHES
+                                      "^(TEXT|BINARY|ALL|NONE)$")
       string(REPLACE ";" " " _cf_names "${_cf_names}")
       string(TOLOWER "${name}" name)
       string(TOLOWER "${_cf_names}" _cf_names)
-      message(FATAL_ERROR "CF_FORMATS: '${name}' is no format. They are: ${_cf_names}; "
-                          "and text, binary, all, none")
+      message(
+        FATAL_ERROR
+          "CF_FORMATS: '${name}' is no format. They are: ${_cf_names}; "
+          "and text, binary, all, none")
     endif()
   endforeach()
   list(LENGTH _cf_asked _cf_count)
   if("NONE" IN_LIST _cf_asked AND _cf_count GREATER 1)
-    message(FATAL_ERROR "CF_FORMATS: 'none' stands alone, not in \"${CF_FORMATS}\"")
+    message(
+      FATAL_ERROR "CF_FORMATS: 'none' stands alone, not in \"${CF_FORMATS}\"")
   endif()
   foreach(name TEXT_FORMATS BINARY_FORMATS)
     if(name IN_LIST _cf_formats_by_hand)
-      message(FATAL_ERROR "CF_WITH_${name} and CF_FORMATS are two ways to say one thing: "
-                          "give one of them")
+      message(
+        FATAL_ERROR
+          "CF_WITH_${name} and CF_FORMATS are two ways to say one thing: "
+          "give one of them")
     endif()
     set(CF_WITH_${name} ON)
   endforeach()
@@ -167,7 +178,8 @@ if(NOT CF_FORMATS STREQUAL "")
       set(_cf_on ON)
     endif()
     if(name IN_LIST _cf_formats_by_hand
-       AND ((CF_WITH_${name} AND NOT _cf_on) OR (_cf_on AND NOT CF_WITH_${name})))
+       AND ((CF_WITH_${name} AND NOT _cf_on) OR (_cf_on AND NOT CF_WITH_${name})
+           ))
       message(FATAL_ERROR "CF_WITH_${name}=${CF_WITH_${name}} contradicts "
                           "CF_FORMATS=\"${CF_FORMATS}\"")
     endif()
@@ -181,7 +193,9 @@ foreach(entry ${CF_FORMAT_TABLE})
   list(GET entry 1 family)
   list(GET entry 2 needs)
   # JSON is in neither of the two switches: D-150.
-  if((family STREQUAL "text" AND NOT CF_WITH_TEXT_FORMATS AND NOT name STREQUAL "JSON")
+  if((family STREQUAL "text"
+      AND NOT CF_WITH_TEXT_FORMATS
+      AND NOT name STREQUAL "JSON")
      OR (family STREQUAL "binary" AND NOT CF_WITH_BINARY_FORMATS)
      OR (needs AND NOT CF_WITH_${needs}))
     set(CF_WITH_${name} OFF)
@@ -212,7 +226,8 @@ endif()
 option(CF_WITH_DOCEDIT "a document changed in its own bytes, cf_docedit" ON)
 # It reads a tree and writes a value: with either part off it is off, and says so.
 if(CF_WITH_DOCEDIT AND NOT (CF_WITH_EMIT AND CF_WITH_DOM))
-  message(STATUS "CF_WITH_DOCEDIT needs CF_WITH_EMIT and CF_WITH_DOM: it is off")
+  message(
+    STATUS "CF_WITH_DOCEDIT needs CF_WITH_EMIT and CF_WITH_DOM: it is off")
   set(CF_WITH_DOCEDIT OFF)
 endif()
 option(CF_WITH_SCHEMA "a JSON Schema read as the contract, cf_defset_schema" ON)
@@ -226,9 +241,11 @@ option(CF_WITH_LIVE "reloading a configuration, cf_live" ON)
 option(CF_WITH_MEMBERS
        "a contract for the tables of a list, and for tables a user names" ON)
 option(CF_WITH_STREAM
-       "documents read a window at a time; without it a stream is read whole" ON)
+       "documents read a window at a time; without it a stream is read whole"
+       ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
-option(CF_WITH_INSITU "cf_codec_decode_insitu, JSON and CBOR read in the caller's buffer" ON)
+option(CF_WITH_INSITU
+       "cf_codec_decode_insitu, JSON and CBOR read in the caller's buffer" ON)
 option(CF_WITH_LAZY "a few values of a large JSON or CBOR document, cf_lazy" ON)
 option(CF_WITH_IMAGE_SHARE
        "a configuration's image in a sealed read-only shared object" OFF)
@@ -293,8 +310,7 @@ set(CF_MAX_DEPTH
 # and ahead over a cf_feed. A value or a look-back past it is refused.
 set(CF_STREAM_WINDOW
     4096
-    CACHE STRING
-          "Bytes a streaming reader looks back and ahead (256-1048576)")
+    CACHE STRING "Bytes a streaming reader looks back and ahead (256-1048576)")
 set(CF_STACK_BUDGET
     2048
     CACHE
@@ -397,8 +413,12 @@ set(CF_FEATURES
     REPORT
     PREFERENCES)
 
-option(CF_BUILD_TESTING "Build the test suite" ON)
-option(CF_BUILD_EXAMPLES "Build the examples" ON)
+# Off in a project that takes this one in (the top CMakeLists.txt, D-344).
+if(NOT DEFINED CF_BY_ITSELF)
+  set(CF_BY_ITSELF ON)
+endif()
+option(CF_BUILD_TESTING "Build the test suite" ${CF_BY_ITSELF})
+option(CF_BUILD_EXAMPLES "Build the examples" ${CF_BY_ITSELF})
 option(
   CF_RUST
   "Run the Rust binding's examples (needs cargo, which builds the crate itself)"
@@ -407,7 +427,7 @@ option(
   CF_GO
   "Run the Go binding's tests and example (needs go, which compiles the library itself)"
   OFF)
-option(CF_ENABLE_GATES "Run conformance and symbol gates in CI" ON)
+option(CF_ENABLE_GATES "Run conformance and symbol gates in CI" ${CF_BY_ITSELF})
 
 # The definitions as a list of -D flags, for the places that compile by
 # hand rather than through a target: the differential amalgamation check
@@ -421,7 +441,13 @@ foreach(f ${CF_FEATURES})
     list(APPEND _CF_OPTION_DEFS "-DCF_WITH_${f}=0")
   endif()
 endforeach()
-foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH CF_STREAM_WINDOW)
+foreach(
+  lim
+  CF_KEY_MAX
+  CF_MESSAGE_MAX
+  CF_PATH_MAX
+  CF_MAX_DEPTH
+  CF_STREAM_WINDOW)
   list(APPEND _CF_OPTION_DEFS "-D${lim}=${${lim}}")
 endforeach()
 if(CF_FORCE_PORTABLE)
@@ -486,7 +512,7 @@ function(configforge_generate_options tgt)
            "\n#ifndef CF_FORCE_PORTABLE\n#define CF_FORCE_PORTABLE 1\n#endif")
   endif()
 
-  set(gen_root "${CMAKE_BINARY_DIR}/generated")
+  set(gen_root "${CF_BUILD_ROOT}/generated")
   if(DEFINED CF_GENERATED_DIR)
     set(gen_root "${CF_GENERATED_DIR}")
   endif()

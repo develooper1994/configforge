@@ -21,19 +21,39 @@ add_test(
     "${CMAKE_CURRENT_SOURCE_DIR}/sizes-arm.cmake")
 
 # The writers are files of their own, linked only with cf_emit (D-150).
-add_test(NAME matrix.emit_apart
-         COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
-                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/emit-apart" -P
-                 "${CMAKE_CURRENT_SOURCE_DIR}/emit_apart.cmake")
+add_test(
+  NAME matrix.emit_apart
+  COMMAND
+    ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/emit-apart" -P
+    "${CMAKE_CURRENT_SOURCE_DIR}/emit_apart.cmake")
 
 # A family switched off takes each of its formats with it (D-150).
-add_test(NAME matrix.families
-         COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
-                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/families" -P
-                 "${CMAKE_CURRENT_SOURCE_DIR}/families.cmake")
+add_test(
+  NAME matrix.families
+  COMMAND
+    ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/families" -P
+    "${CMAKE_CURRENT_SOURCE_DIR}/families.cmake")
 
 # And each source by itself (D-343).
-add_test(NAME matrix.sources
-         COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
-                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sources" -P
-                 "${CMAKE_CURRENT_SOURCE_DIR}/sources.cmake")
+add_test(
+  NAME matrix.sources
+  COMMAND
+    ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sources" -P
+    "${CMAKE_CURRENT_SOURCE_DIR}/sources.cmake")
+
+# And each program (D-344).
+add_test(
+  NAME matrix.tools
+  COMMAND
+    ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/tools" -P
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools.cmake")
+add_test(
+  NAME matrix.taken_in
+  COMMAND
+    ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/taken-in" -DPARENT=ON -P
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools.cmake")

@@ -13,6 +13,11 @@
 
 include_guard(GLOBAL)
 
+# Where the files a build writes go; the whole project has set its own.
+if(NOT CF_BUILD_ROOT)
+  set(CF_BUILD_ROOT "${CMAKE_BINARY_DIR}")
+endif()
+
 # A component built alone, as the top project, needs what the top-level
 # CMakeLists.txt gives the whole project: the compiler's warnings, the
 # analysis helpers, ctest, and the repository's cmake/ on the module path.
@@ -67,7 +72,7 @@ function(
   set(CF_COMPONENT_DEPENDENCY ON)
   foreach(d ${deps})
     if(NOT TARGET cf_${d})
-      add_subdirectory("${dir}/../${d}" "${CMAKE_BINARY_DIR}/${d}")
+      add_subdirectory("${dir}/../${d}" "${CF_BUILD_ROOT}/${d}")
     endif()
   endforeach()
 
@@ -186,7 +191,7 @@ function(cf_component name)
 
   if(CF_WHOLE_PROJECT)
     cf_component_whole("${dir}" "${sources}" "${serialize_sources}")
-    set(repo_root "${CMAKE_SOURCE_DIR}")
+    set(repo_root "${CF_REPO_ROOT}")
   elseif(CF_SERIALIZE_PROJECT)
     set(repo_root "${CF_REPO_ROOT}")
     if(serialize_sources)

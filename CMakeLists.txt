@@ -10,8 +10,8 @@ cmake_minimum_required(VERSION 3.10)
 # Not in the source tree: a build there writes CMakeFiles/ and a cache
 # among the sources, which is how one was found at the root. Refused
 # before project(), so that nothing is written.
-get_filename_component(cf_src "${CMAKE_SOURCE_DIR}" REALPATH)
-get_filename_component(cf_bin "${CMAKE_BINARY_DIR}" REALPATH)
+get_filename_component(cf_src "${CMAKE_CURRENT_SOURCE_DIR}" REALPATH)
+get_filename_component(cf_bin "${CMAKE_CURRENT_BINARY_DIR}" REALPATH)
 if(cf_src STREQUAL cf_bin)
   message(FATAL_ERROR "ConfigForge is built outside its source tree: "
                       "cmake -S . -B build (or cmake --preset default)")
@@ -19,7 +19,17 @@ endif()
 
 # What the modules name a file of the repository by. A component built alone
 # sets it to its own repository (cmake/ConfigForgeComponent.cmake).
-set(CF_REPO_ROOT "${CMAKE_SOURCE_DIR}")
+# CF_BUILD_ROOT is the same of the build tree. Neither is CMake's top directory,
+# which is another project's where that project takes this one in.
+set(CF_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
+set(CF_BUILD_ROOT "${CMAKE_CURRENT_BINARY_DIR}")
+# A project that takes this one in with add_subdirectory gets the library: the
+# programs, the tests, the examples and the gates are there if it asks (D-344).
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  set(CF_BY_ITSELF ON)
+else()
+  set(CF_BY_ITSELF OFF)
+endif()
 # The sources of each component go into the two libraries below, not into
 # a library of its own.
 set(CF_WHOLE_PROJECT ON)
@@ -116,7 +126,7 @@ endif()
 
 add_subdirectory(lib)
 # What the components declared, for gate.layering, which runs with -P.
-cf_write_layers("${CMAKE_BINARY_DIR}/layers.cmake")
+cf_write_layers("${CF_BUILD_ROOT}/layers.cmake")
 include(ConfigForgeStaged)
 if(CF_WITH_YAML)
   target_link_libraries(configforge PRIVATE ${CF_YAML_LIBRARY})
@@ -174,7 +184,19 @@ set_target_properties(
              C_STANDARD_REQUIRED ON
              C_EXTENSIONS OFF)
 
-option(CF_BUILD_TOOLS "Build ConfigForge Doctor" ON)
+# The programs are apart from the library (D-344): they show what it can do, and
+# a project that takes it in by add_subdirectory gets them only if it asks.
+set(CF_TOOLS
+    ""
+    CACHE
+      STRING
+      "The programs to build, of codec, diff, doctor, gen, query and jq, or all or none; empty: what the build's parts allow"
+)
+set(tools_default ${CF_BY_ITSELF})
+if(CF_TOOLS)
+  set(tools_default ON)
+endif()
+option(CF_BUILD_TOOLS "Build the command-line programs" ${tools_default})
 if(CF_BUILD_TOOLS)
   add_subdirectory(tools)
 endif()

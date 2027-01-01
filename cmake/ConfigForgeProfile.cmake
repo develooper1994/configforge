@@ -276,7 +276,7 @@ function(cf_profile_load)
       "${requested}"
       ABSOLUTE
       BASE_DIR
-      "${CMAKE_SOURCE_DIR}")
+      "${CF_REPO_ROOT}")
     get_filename_component(stem "${file}" NAME)
     string(REGEX REPLACE "\\.cmake$" "" stem "${stem}")
     if(NOT stem MATCHES "^[A-Za-z0-9._+-]+$")
@@ -348,7 +348,7 @@ endfunction()
 
 # Report the selected profile, option overrides and estimated code size.
 function(cf_profile_report)
-  file(RELATIVE_PATH path "${CMAKE_SOURCE_DIR}" "${_cf_profile_file}")
+  file(RELATIVE_PATH path "${CF_REPO_ROOT}" "${_cf_profile_file}")
   if(path MATCHES "^\\.\\.(/|$)" OR IS_ABSOLUTE "${path}")
     set(path "${_cf_profile_file}")
   endif()

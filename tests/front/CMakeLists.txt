@@ -21,8 +21,8 @@ add_test(
   COMMAND
     ${CMAKE_COMMAND} -DFRONT=$<TARGET_FILE:configforge_front>
     -DHAVE_DOCTOR=${have_doctor} -DHAVE_GEN=${have_gen}
-    -DHAVE_CODEC=${have_codec} -DHAVE_JSON=${CF_WITH_JSON} -DUNIX_HOST=${CMAKE_HOST_UNIX}
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/work -P
+    -DHAVE_CODEC=${have_codec} -DHAVE_JSON=${CF_WITH_JSON}
+    -DUNIX_HOST=${CMAKE_HOST_UNIX} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/work -P
     ${CMAKE_CURRENT_SOURCE_DIR}/front.cmake
   WORKING_DIRECTORY ${front_cwd})
 if(have_doctor)
@@ -43,7 +43,7 @@ add_test(
 
 if(TARGET configforge_front AND CF_WITH_JSON)
   find_package(Git QUIET)
-  if(Git_FOUND)
+  if(Git_FOUND AND TARGET configforge_diff)
     add_test(
       NAME front.git_difftool
       COMMAND
@@ -52,6 +52,8 @@ if(TARGET configforge_front AND CF_WITH_JSON)
         "-DTOOLS_PAGE=${PROJECT_SOURCE_DIR}/docs/Tools.md"
         "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/git_difftool" -P
         ${CMAKE_CURRENT_SOURCE_DIR}/git_difftool.cmake)
+  endif()
+  if(Git_FOUND)
     if(TARGET configforge_codec)
       add_test(
         NAME front.git_textconv
@@ -65,7 +67,9 @@ if(TARGET configforge_front AND CF_WITH_JSON)
     endif()
   endif()
   # Half of its cases are --schema's, and one nests twenty mappings.
-  if(CF_WITH_SCHEMA AND CF_MAX_DEPTH GREATER 20)
+  if(TARGET configforge_diff
+     AND CF_WITH_SCHEMA
+     AND CF_MAX_DEPTH GREATER 20)
     add_test(
       NAME front.diff
       COMMAND

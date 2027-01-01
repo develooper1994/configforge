@@ -79,6 +79,10 @@ add_subdirectory(third_party/configforge)            # or FetchContent
 target_link_libraries(app PRIVATE ConfigForge::configforge)
 ```
 
+Your project gets the library alone. The command-line programs are
+applications that show what it can do; `-DCF_TOOLS=all` builds them too
+([Tools](Tools.md#which-of-them-a-build-has)).
+
 **CMake, installed**: `find_package(ConfigForge REQUIRED)` and the same
 target.
 

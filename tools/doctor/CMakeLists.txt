@@ -24,6 +24,15 @@ configforge_apply_warnings(configforge_doctor)
 configforge_apply_hardening(configforge_doctor)
 configforge_apply_analysis(configforge_doctor)
 
+if(CMAKE_C_CLANG_TIDY)
+  set(doctor_tidy ${CMAKE_C_CLANG_TIDY} --checks=-cert-err33-c)
+  set_target_properties(configforge_doctor PROPERTIES C_CLANG_TIDY
+                                                      "${doctor_tidy}")
+endif()
+if(NOT tool_doctor)
+  return() # the library alone, for gen
+endif()
+
 add_executable(
   doctor
   doctor.c
@@ -72,8 +81,5 @@ endif()
 # result of every fprintf to stderr be checked, and a diagnostic that
 # could not be printed has nowhere better to be reported.
 if(CMAKE_C_CLANG_TIDY)
-  set(doctor_tidy ${CMAKE_C_CLANG_TIDY} --checks=-cert-err33-c)
-  foreach(t doctor configforge_doctor)
-    set_target_properties(${t} PROPERTIES C_CLANG_TIDY "${doctor_tidy}")
-  endforeach()
+  set_target_properties(doctor PROPERTIES C_CLANG_TIDY "${doctor_tidy}")
 endif()

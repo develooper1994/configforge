@@ -43,15 +43,15 @@ add_subdirectory(release)
 add_subdirectory(work)
 add_subdirectory(check)
 add_subdirectory(conformance)
-set(CF_TEST_PROPERTIES_JAVA ${CF_TEST_PROPERTIES_JAVA} PARENT_SCOPE)
+set(CF_TEST_PROPERTIES_JAVA
+    ${CF_TEST_PROPERTIES_JAVA}
+    PARENT_SCOPE)
 
-if(CF_BUILD_TOOLS
-   AND CF_WITH_JSON
-   AND CF_WITH_REPORT)
+if(TARGET doctor OR TARGET configforge_gen)
   add_subdirectory(doctor)
-  if(TARGET configforge_gen)
-    add_subdirectory(gen)
-  endif()
+endif()
+if(TARGET configforge_gen)
+  add_subdirectory(gen)
 endif()
 
 # The Guide's front ends (examples/frontends/): each tool that is on the PATH
@@ -94,7 +94,13 @@ endif()
 # Every program with paths beyond a code page, on its command line.
 if(CF_BUILD_TOOLS AND CF_WITH_JSON)
   set(utf8_programs "")
-  foreach(program codec diff gen query front)
+  foreach(
+    program
+    codec
+    diff
+    gen
+    query
+    front)
     if(TARGET configforge_${program})
       string(TOUPPER ${program} upper)
       list(APPEND utf8_programs
