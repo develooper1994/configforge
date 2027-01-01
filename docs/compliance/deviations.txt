@@ -43,7 +43,6 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 7.3 | lib/config/src/sources/appfiles.c | 6 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/config/src/sources/cli.c | 3 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/platform/src/posix/posix.c | 52 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
-7.3 | lib/port/src/port.c | 8 | tool | the line has no literal with a suffix: the addon reads the l of a name (all) as one
 7.3 | lib/serialize/src/bson.c | 3 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/serialize/src/cbor.c | 4 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one
 7.3 | lib/serialize/src/lazy.c | 8 | tool | the line has no literal with a suffix: the addon reads the l of a name (full, all, tail) as one

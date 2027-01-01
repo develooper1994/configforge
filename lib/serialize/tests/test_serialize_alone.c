@@ -15,6 +15,7 @@
 
 #include <configforge/cf_serialize.h>
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -456,6 +457,71 @@ static void test_compact(void) {
     check(strcmp(g_a.text, g_b.text) == 0, "both spellings give the same events");
 }
 
+/* A list of numbers without blanks, into `cap` bytes, and how long all of it is. */
+static size_t put_numbers(const cf_codec* json, char* buf, size_t cap) {
+    static const cf_i64 whole[] = {0, 9, 10, -1, -10, 123456789};
+    cf_doc_sink         enc;
+    cf_sink             out;
+    cf_value            v;
+    size_t              i;
+    cf_bool             ok;
+    union {
+        cf_i64          align;
+        cf_encoder_head head;
+        char            b[CF_ENCODER_STATE_MAX];
+    } state;
+
+    memset(&enc, 0, sizeof enc);
+    memset(&v, 0, sizeof v);
+    cf_sink_init(&out, buf, cap);
+    if (!json->encoder(&out, &state, &enc)) {
+        return 0;
+    }
+    state.head.flags |= CF_ENCODE_COMPACT;
+    ok = put_table(&enc, NULL) && put_array(&enc, "a");
+    for (i = 0; ok && (i < sizeof whole / sizeof whole[0]); ++i) {
+        v.type = CF_TYPE_INT;
+        v.u.i  = whole[i];
+        ok     = enc.scalar(enc.ctx, NULL, 0, &v, CF_FALSE, NULL);
+    }
+#if CF_WITH_REAL
+    v.type = CF_TYPE_REAL;
+    v.u.r  = -2.5;
+    ok     = ok && enc.scalar(enc.ctx, NULL, 0, &v, CF_FALSE, NULL);
+    /* refused, and no mark of it is left */
+    v.u.r = HUGE_VAL;
+    check(!enc.scalar(enc.ctx, NULL, 0, &v, CF_FALSE, NULL), "no spelling for it");
+#endif
+    ok = ok && enc.end(enc.ctx) && enc.end(enc.ctx);
+    cf_sink_terminate(&out);
+    return ok ? out.len : 0u;
+}
+
+/* Numbers are written in place where the sink has room to spare, and mark by mark where
+   it has not: the same text, and the same length where it is cut. */
+static void test_compact_numbers(void) {
+#if CF_WITH_REAL
+    static const char want[] = "{\"a\":[0,9,10,-1,-10,123456789,-2.5]}";
+#else
+    static const char want[] = "{\"a\":[0,9,10,-1,-10,123456789]}";
+#endif
+    const size_t    all  = sizeof want - 1u;
+    const cf_codec* json = cf_codec_by_name("json");
+    size_t          cap;
+
+    if (json == NULL || json->encoder == NULL) {
+        return;
+    }
+    for (cap = 1; cap <= sizeof g_compact; ++cap) {
+        const size_t n = put_numbers(json, g_compact, cap);
+
+        if ((n != all) || ((cap > all) && (strcmp(g_compact, want) != 0))) {
+            break;
+        }
+    }
+    check(cap > sizeof g_compact, "numbers in a list, in a buffer of any length");
+}
+
 /* D-243: JSON5, TOML, YAML and INI write compact text too. */
 static void compact_one(const char* name, int doc, const char* want) {
     char            what[96];
@@ -810,6 +876,7 @@ int main(void) {
     test_string_delivery();
     test_writes();
     test_compact();
+    test_compact_numbers();
     test_compact_all();
 #if CF_WITH_TOML
     test_toml_reopened();

@@ -124,6 +124,13 @@ static void test_f64_format(void) {
     fmt_is(1e16, "1.0e+16", "first exponential value");
     fmt_is(1234.5678, "1234.5678", "mixed");
     fmt_is(-0.0625, "-0.0625", "negative fraction");
+    /* Fifteen, sixteen and seventeen digits, made eight at a time: with a zero ahead of
+       them, with zeros behind, and with the last eight all zeros. */
+    fmt_is(8.56372293677427e+18, "8.56372293677427e+18", "fifteen digits");
+    fmt_is(7.52316384526264e-37, "7.52316384526264e-37", "fifteen, and small");
+    fmt_is(1.7976931348623157e308, "1.7976931348623157e+308", "seventeen digits");
+    fmt_is(4.5e-200, "4.5e-200", "two digits, and fifteen zeros");
+    fmt_is(9e99, "9.0e+99", "one digit alone");
     /* 56546073803800380 is halfway to the double below, and reads back as
        this one, whose last bit is even: 17 digits are one too many. */
     fmt_is(56546073803800384.0, "5.654607380380038e+16", "shortest at an edge");

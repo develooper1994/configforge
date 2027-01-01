@@ -358,6 +358,15 @@ bool replay(const cf_codec* codec, const Rec& rec, cf_sink* out) {
     return true;
 }
 
+// The pass the clock sees, by a name of its own: a tool that counts instructions can be
+// told to leave the measuring pass out (valgrind --toggle-collect='*replay_timed*').
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+bool replay_timed(const cf_codec* codec, const Rec& rec, cf_sink* out) {
+    return replay(codec, rec, out);
+}
+
 bool write_json(const char* p, size_t n, void (*begin)(), void (*end)(),
                 WriteResult& out) {
     const cf_codec* codec = cf_codec_by_name("json");
@@ -391,7 +400,7 @@ bool write_json(const char* p, size_t n, void (*begin)(), void (*end)(),
     cf_sink     o;
     cf_sink_init(&o, &buf[0], buf.size());
     begin();
-    bool ok = replay(codec, rec, &o);
+    bool ok = replay_timed(codec, rec, &o);
     end();
     if (!ok || o.len != measure.len)
         return false;

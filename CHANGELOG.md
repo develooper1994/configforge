@@ -19,6 +19,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - XML with many small nested elements is read 10 to 22% faster: the look ahead for lists steps over an end tag without a search (P-20)
 - Long runs of spaces, tabs and line feeds are passed 64 bytes at a time where the processor has AVX2: documents that are mostly white space are read 20 to 50% faster, in JSON, YAML, TOML, INI and XML alike (P-20)
 - Very small JSON documents are read 7 to 12% faster (P-20)
+- JSON without blanks: a list of integers is written with half the work, and reals with 14 to 19% less
 - Property lists are written, XML and binary: `convert --to plist`, `--to bplist`, `cf_emit` and `cf_dom_write` (W-4)
 - Ion and Bencode are written: `convert --to ion`, `--to bencode`, `cf_emit` and `cf_dom_write` (W-5)
 - `CF_SINK_NO_PLACES`: a sink that reads no place says so, and a binary reader then leaves out the text that says where each value is: a Protocol Buffers list of doubles is read about twice as fast, MessagePack and CBOR numbers and records 6 to 38% faster (D-338)

@@ -111,7 +111,7 @@ static CF_NOINLINE size_t js_short_name(char* to, const char* p, size_t n) {
 /* The comma and the name at `to`, from js_place, and how long they are. The sink's
    length moves once a member and not once a mark: each move waits for the last. */
 CF_INLINE size_t js_head_at(js_enc* e, char* to, const char* name, size_t n) {
-    size_t at = (e->comma != 0u) ? 1u : 0u;
+    size_t at = (size_t)e->comma; /* 0 or 1 */
 
     to[0]    = ',';
     e->comma = 1u;
@@ -129,6 +129,8 @@ CF_INLINE size_t js_head_at(js_enc* e, char* to, const char* name, size_t n) {
     return at;
 }
 
+/* An integer with what stands before it, in one step; CF_FALSE, with nothing written,
+   where it has not the room. */
 CF_INLINE cf_bool js_number_in(js_enc* e, const char* name, size_t n, cf_i64 v) {
     char* const to = js_place(e, n);
 
@@ -140,6 +142,26 @@ CF_INLINE cf_bool js_number_in(js_enc* e, const char* name, size_t n, cf_i64 v) 
     }
     return CF_FALSE;
 }
+
+#if CF_WITH_REAL
+/* The same for a real, and for one that is not finite CF_FALSE too. */
+static CF_NOINLINE cf_bool js_real_in(js_enc* e, const char* name, size_t n, double v) {
+    char* const to    = js_place(e, n);
+    const cf_u8 comma = e->comma;
+
+    if (to != NULL) {
+        const size_t at  = js_head_at(e, to, name, n);
+        const size_t len = cf_f64_to_text(v, &to[at], 56u);
+
+        if (len != 0u) {
+            e->out->len += at + len;
+            return CF_TRUE;
+        }
+        e->comma = comma;
+    }
+    return CF_FALSE;
+}
+#endif
 
 /* The comma and the name of a member, and `mark` behind them unless it is 0. */
 static void js_head(js_enc* e, const char* name, size_t n, char mark) {
@@ -229,14 +251,16 @@ void cfi_json_put_value(cf_sink* out, const cf_value* v) {
     }
 }
 
-static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                             cf_bool textual, const cf_loc* at) {
-    js_enc* e = (js_enc*)ctx;
-
-    (void)at;
+static CF_NOINLINE cf_bool js_enc_member(js_enc* e, const char* name, size_t n,
+                                         const cf_value* v, cf_bool textual) {
     if ((v->type == CF_TYPE_INT) && js_number_in(e, name, n, v->u.i)) {
         return CF_TRUE;
     }
+#if CF_WITH_REAL
+    if ((v->type == CF_TYPE_REAL) && js_real_in(e, name, n, v->u.r)) {
+        return CF_TRUE;
+    }
+#endif
     if (cfi_value_nonfinite(v)) {
         return CF_FALSE; /* JSON has no spelling for it */
     }
@@ -256,6 +280,44 @@ static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
         cf_sink_json_string(e->out, v->u.t.p, v->u.t.n);
     }
     return CF_TRUE;
+}
+
+/* Room for a comma and any integer, written by whole words. */
+#define JS_ITEM_ROOM 40u
+
+/* Apart, so that js_enc_scalar calls nothing but at its end and saves no register. */
+static CF_NOINLINE cf_bool js_item_long(cf_sink* out, size_t behind, cf_i64 v) {
+    const size_t at = out->len + behind;
+
+    out->len = at + cf_i64_to_text(v, &out->buf[at], 32u);
+    return CF_TRUE;
+}
+
+static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                             cf_bool textual, const cf_loc* at) {
+    js_enc* const  e   = (js_enc*)ctx;
+    cf_sink* const out = e->out;
+
+    (void)at;
+    /* An integer in a list: what long documents have most of, so it goes ahead of all
+       that a name or another type asks for. */
+    if ((name == NULL) && (v->type == CF_TYPE_INT) &&
+        ((e->head.flags & CF_ENCODE_COMPACT) != 0u) && (e->depth >= 0) &&
+        (out->buf != NULL) && (out->len < out->cap) &&
+        ((out->cap - out->len) > JS_ITEM_ROOM)) {
+        char* const  to     = &out->buf[out->len];
+        const size_t behind = (size_t)e->comma;
+
+        to[0]    = ',';
+        e->comma = 1u;
+        if ((cf_u64)v->u.i < (cf_u64)10) {
+            to[behind] = (char)('0' + (int)v->u.i);
+            out->len += behind + 1u;
+            return CF_TRUE;
+        }
+        return js_item_long(out, behind, v->u.i);
+    }
+    return js_enc_member(e, name, n, v, textual);
 }
 
 static cf_bool js_enc_end(void* ctx) {

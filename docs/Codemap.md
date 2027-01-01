@@ -2313,95 +2313,97 @@
 - cf_datetime_to_unix 279-289
 - cf_datetime_from_unix 291-323
 `lib/numeric/src/numeric.c`
-- cf_text_to_u64 29-56
-- cf_text_to_i64 58-101
-- struct cf_big 120-123
-- big_zero 125-127
-- big_clamp 135-141
-- big_count 144-149
-- big_set_u64 151-159
-- big_copy 161-169
-- big_is_zero 171-173
-- big_trim 175-180
-- big_bitlen 182-202
-- big_cmp 204-219
-- big_add 222-252
-- big_sub 255-275
-- big_muladd_u32 278-294
-- big_mul_u32 297-301
-- big_shl 304-345
-- big_mul_u64 348-356
-- big_mul10 359-361
-- big_mul_pow5 366-380
-- big_mul_pow2 383-385
-- big_sub_mul 388-410
-- big_div_small 416-437
-- big_slack 440-443
-- struct cf_digits 476-480
-- struct f64_wide 505-508
-- f64_mul 582-602
-- f64_mul_wide 605-609
-- f64_zeros 612-627
-- f64_normal 629-635
-- f64_power 639-644
-- gen_digits_whole 651-665
-- gen_digits_product 676-747
-- rounds_to_nearest 755-761
-- gen_digits_short 767-795
-- gen_digits_eight 803-833
-- gen_digits_exact 837-994
-- cf_gen_digits 998-1010
-- f64_layout 1027-1074
-- cf_f64_to_text 1076-1120
-- cf_text_reaches 1145-1179
-- struct cf_long_text 1183-1187
-- cf_slow_path 1192-1266
-- f64_product 1271-1331
-- big_read 1336-1361
-- cf_f64_from_decimal 1377-1399
-- cf_text_to_f64 1401-1403
-- cf_text_to_f64_flags 1405-1589
-- cf_f64_bits 1594-1598
-- cf_f64_from_bits 1600-1604
-- cf_f64_from_f16_bits 1609-1624
-- cf_f64_from_f32_bits 1626-1641
-- cf_looks_real 1654-1702
-- cf_has_leading_zero 1706-1729
-- cf_infer_scalar 1731-1753
-- struct ubig 1770-1772
-- ubig_zero 1774-1780
-- ubig_muladd 1783-1794
-- ubig_add 1796-1807
-- ubig_mul64 1810-1824
-- ubig_divmod 1827-1838
-- ubig_to_i64 1840-1855
-- struct unit_num 1871-1876
-- unit_digit 1878-1880
-- unit_push 1882-1894
-- unit_number 1897-1940
-- unit_add 1944-1963
-- unit_finish 1966-1971
-- unit_refuse 1973-1978
-- unit_failed 1980-1985
-- unit_is_bare 1988-2001
-- unit_find 2003-2014
-- cf_unit_table_read 2020-2077
-- cf_unit_options_init 2083-2092
-- cf_unit_parse 2094-2103
-- cf_unit_format 2105-2113
-- unit_put_num 2119-2136
-- unit_put_str 2138-2143
-- unit_hand_over 2145-2152
-- unit_put_negative 2155-2159
-- duration_base 2193-2210
-- iso_designator 2214-2257
-- duration_iso 2262-2313
-- duration_parse 2315-2340
-- duration_format 2356-2389
-- size_parse 2421-2440
-- size_format 2450-2470
-- cf_unit_duration_get 2490-2492
-- cf_unit_size_get 2494-2496
+- cf_text_to_u64 30-57
+- cf_text_to_i64 59-102
+- struct cf_big 121-124
+- big_zero 126-128
+- big_clamp 136-142
+- big_count 145-150
+- big_set_u64 152-160
+- big_copy 162-170
+- big_is_zero 172-174
+- big_trim 176-181
+- big_bitlen 183-203
+- big_cmp 205-220
+- big_add 223-253
+- big_sub 256-276
+- big_muladd_u32 279-295
+- big_mul_u32 298-302
+- big_shl 305-346
+- big_mul_u64 349-357
+- big_mul10 360-362
+- big_mul_pow5 367-381
+- big_mul_pow2 384-386
+- big_sub_mul 389-411
+- big_div_small 417-438
+- big_slack 441-444
+- struct cf_digits 477-481
+- struct f64_wide 506-509
+- f64_mul 583-603
+- f64_mul_wide 606-610
+- f64_zeros 613-628
+- f64_normal 630-636
+- f64_power 640-645
+- gen_digits_whole 652-666
+- gen_digits_full 674-700
+- gen_digits_of 702-708
+- gen_digits_product 722-792
+- rounds_to_nearest 800-806
+- gen_digits_short 812-840
+- gen_digits_eight 848-878
+- gen_digits_exact 882-1039
+- cf_gen_digits 1043-1055
+- f64_layout 1072-1119
+- cf_f64_to_text 1121-1165
+- cf_text_reaches 1190-1224
+- struct cf_long_text 1228-1232
+- cf_slow_path 1237-1311
+- f64_product 1316-1376
+- big_read 1381-1406
+- cf_f64_from_decimal 1422-1444
+- cf_text_to_f64 1446-1448
+- cf_text_to_f64_flags 1450-1634
+- cf_f64_bits 1639-1643
+- cf_f64_from_bits 1645-1649
+- cf_f64_from_f16_bits 1654-1669
+- cf_f64_from_f32_bits 1671-1686
+- cf_looks_real 1699-1747
+- cf_has_leading_zero 1751-1774
+- cf_infer_scalar 1776-1798
+- struct ubig 1815-1817
+- ubig_zero 1819-1825
+- ubig_muladd 1828-1839
+- ubig_add 1841-1852
+- ubig_mul64 1855-1869
+- ubig_divmod 1872-1883
+- ubig_to_i64 1885-1900
+- struct unit_num 1916-1921
+- unit_digit 1923-1925
+- unit_push 1927-1939
+- unit_number 1942-1985
+- unit_add 1989-2008
+- unit_finish 2011-2016
+- unit_refuse 2018-2023
+- unit_failed 2025-2030
+- unit_is_bare 2033-2046
+- unit_find 2048-2059
+- cf_unit_table_read 2065-2122
+- cf_unit_options_init 2128-2137
+- cf_unit_parse 2139-2148
+- cf_unit_format 2150-2158
+- unit_put_num 2164-2181
+- unit_put_str 2183-2188
+- unit_hand_over 2190-2197
+- unit_put_negative 2200-2204
+- duration_base 2238-2255
+- iso_designator 2259-2302
+- duration_iso 2307-2358
+- duration_parse 2360-2385
+- duration_format 2401-2434
+- size_parse 2466-2485
+- size_format 2495-2515
+- cf_unit_duration_get 2535-2537
+- cf_unit_size_get 2539-2541
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
@@ -2918,33 +2920,34 @@
 - cf_to_lower 465-467
 - cf_to_upper 468-470
 - #define CF_I64_DIGITS 483
+`lib/port/src/eight_internal.h`
+- u64_eight 15-24
 `lib/port/src/port.c`
-- cf_ref_init 24-26
-- cf_ref_inc 28-42
-- cf_ref_dec 44-58
-- cf_ref_get 62-80
-- cf_cmp_bytes 94-130
-- cf_cmp_ascii_ci 132-147
-- u64_digits 155-177
-- u64_eight 186-194
-- u64_lead 197-204
-- u64_all_eight 206-210
-- u64_words 214-238
-- cf_u64_to_text 241-283
-- cf_i64_to_text 285-319
-- struct cf_fmt_out 328-332
-- cf_put 334-339
-- cf_puts_n 342-349
-- cf_put_hex 351-365
-- cf_vformat 367-479
-- cf_vfmt 481-488
-- cf_fmt 490-503
-- cf_fmt_append 505-527
-- fmt_control 531-544
-- fmt_put_shown 547-562
-- cfi_fmt_shown 564-592
-- cfi_text_plain 594-601
-- cf_port_description 607-617
+- cf_ref_init 25-27
+- cf_ref_inc 29-43
+- cf_ref_dec 45-59
+- cf_ref_get 63-81
+- cf_cmp_bytes 95-131
+- cf_cmp_ascii_ci 133-148
+- u64_digits 156-178
+- u64_lead 184-191
+- u64_all_eight 193-197
+- u64_words 201-225
+- cf_u64_to_text 228-270
+- cf_i64_to_text 272-306
+- struct cf_fmt_out 315-319
+- cf_put 321-326
+- cf_puts_n 329-336
+- cf_put_hex 338-352
+- cf_vformat 354-466
+- cf_vfmt 468-475
+- cf_fmt 477-490
+- cf_fmt_append 492-514
+- fmt_control 518-531
+- fmt_put_shown 534-549
+- cfi_fmt_shown 551-579
+- cfi_text_plain 581-588
+- cf_port_description 594-604
 `lib/serialize/include/configforge/cf_docedit.h`
 - #define CONFIGFORGE_CF_DOCEDIT_H 29
 - enum cf_doc_op 43-51
@@ -3173,22 +3176,22 @@
 - cf_sink_init 293-297
 - cf_sink_write 299-301
 - cf_sink_putc 303-308
-- cfi_sink_value 314-328
-- cfi_sink_indent 330-352
-- cf_sink_puts 354-358
-- cf_sink_fmt 360-378
-- cf_sink_terminate 380-384
-- cf_sink_overflowed 386-388
-- json_letter 393-406
-- json_byte 410-428
-- cfi_json_string_at 434-458
-- cf_sink_json_string 460-486
-- cf_sink_json_value 488-511
-- literal_digits 516-537
-- literal_pass 540-577
-- cfi_sink_literal 579-582
-- cfi_sink_text_refs 585-598
-- cf_loc_text 608-637
+- cfi_sink_value 314-338
+- cfi_sink_indent 340-362
+- cf_sink_puts 364-368
+- cf_sink_fmt 370-388
+- cf_sink_terminate 390-394
+- cf_sink_overflowed 396-398
+- json_letter 403-416
+- json_byte 420-438
+- cfi_json_string_at 444-468
+- cf_sink_json_string 470-496
+- cf_sink_json_value 498-521
+- literal_digits 526-547
+- literal_pass 550-587
+- cfi_sink_literal 589-592
+- cfi_sink_text_refs 595-608
+- cf_loc_text 618-647
 `lib/serialize/src/bplist.c`
 - struct bp_level 45-50
 - struct bp_scan 52-64
@@ -4113,24 +4116,27 @@
 - js_place 62-71
 - js_short_name 76-108
 - js_head_at 113-130
-- js_number_in 132-142
-- js_head 145-161
-- js_enc_open 163-184
-- js_enc_table 186-196
-- js_enc_array 198-200
-- js5_native_number 203-212
-- cfi_json_put_value 214-230
-- js_enc_scalar 232-259
-- js_enc_end 261-281
-- cfi_json_encoder 283-302
-- cfi_json_enc_room 304-306
-- cfi_json_enc_deepen 308-314
-- jsl_enc_table 324-338
-- jsl_enc_array 340-354
-- jsl_enc_scalar 356-362
-- jsl_enc_end 364-380
-- cfi_jsonl_encoder 382-395
-- cfi_jsonl_enc_deepen 397-399
+- js_number_in 134-144
+- js_real_in 148-163
+- js_head 167-183
+- js_enc_open 185-206
+- js_enc_table 208-218
+- js_enc_array 220-222
+- js5_native_number 225-234
+- cfi_json_put_value 236-252
+- js_enc_member 254-283
+- js_item_long 289-294
+- js_enc_scalar 296-321
+- js_enc_end 323-343
+- cfi_json_encoder 345-364
+- cfi_json_enc_room 366-368
+- cfi_json_enc_deepen 370-376
+- jsl_enc_table 386-400
+- jsl_enc_array 402-416
+- jsl_enc_scalar 418-424
+- jsl_enc_end 426-442
+- cfi_jsonl_encoder 444-457
+- cfi_jsonl_enc_deepen 459-461
 `lib/serialize/src/json_internal.h`
 - struct js_enc 17-28
 - typedef js_enc_fits 31
