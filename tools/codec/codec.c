@@ -75,6 +75,10 @@ static void help(FILE* to) {
         "  configforge codec format <file> [--as <format>] [--out <file>] [--strict]\n",
         "                                 [--compact] [--compress gzip|zstd]\n",
         "                                 the document rewritten in its own format\n",
+        "  configforge codec format <file> --keep-comments\n",
+        "                                 [--as json|json5|toml|yaml]\n",
+        "                                 [--write | --out <file>]\n",
+        "                                 its white space set right, nothing else\n",
         "  configforge codec get <file> <key> [--as <format>]\n",
         "                                 the value of one key\n",
         "  configforge codec set <file> <key> <value> [--as <format>] [--out <file>]\n",
@@ -139,6 +143,10 @@ static void help(FILE* to) {
         "  configforge codec recode <file> --check\n",
         "                                 whether the file is UTF-8, and if not what\n",
         "                                 it may be\n",
+        "  configforge codec repair <file> [--as json|yaml] [--truncated]\n",
+        "                                 [--write | --out <file>]\n",
+        "                                 a document that does not read, mended\n",
+        "                                 where the fault has one meaning\n",
         "  configforge codec train <file>... --out <file> [--size <bytes>]\n",
         "                                 a zstd dictionary from files of one kind\n",
         "  configforge codec --version\n",
@@ -181,6 +189,13 @@ static int codec_command(int argc, char** argv) {
         return codec_convert(argc - 2, argv + 2, CF_FALSE);
     }
     if (argc >= 2 && strcmp(argv[1], "format") == 0) {
+        int i;
+
+        for (i = 2; i < argc; ++i) {
+            if (strcmp(argv[i], "--keep-comments") == 0) {
+                return codec_tidy(argc - 2, argv + 2);
+            }
+        }
         return codec_convert(argc - 2, argv + 2, CF_TRUE);
     }
     if (argc >= 2 && strcmp(argv[1], "get") == 0) {
@@ -215,6 +230,9 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "recode") == 0) {
         return codec_recode(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "repair") == 0) {
+        return codec_repair(argc - 2, argv + 2);
     }
     if (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
         help(stdout);

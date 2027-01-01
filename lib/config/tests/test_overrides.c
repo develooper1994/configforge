@@ -335,9 +335,9 @@ static void refused_at_create(const char* path, unsigned flags, const char* word
 }
 
 static void test_not_writable(void) {
-#if CF_WITH_PROPERTIES
-    refused_at_create("cf_ov.properties", CF_OPTIONAL, "can be read but not written",
-                      "(i) .properties is read, not written");
+#if CF_WITH_HTML
+    refused_at_create("cf_ov.html", CF_OPTIONAL, "can be read but not written",
+                      "(i) HTML is read, not written");
 #endif
     refused_at_create("cf_ov.zzz", CF_OPTIONAL, "no format is called by its name",
                       "(i) a name that is no format");

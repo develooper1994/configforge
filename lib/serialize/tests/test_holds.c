@@ -27,9 +27,10 @@ static void check(int ok, const char* what) {
     }
 }
 
-static const char* const g_writers[] = {"ini",  "json",    "json5", "toml",   "yaml",
-                                        "cbor", "msgpack", "bson",  "ubjson", "smile",
-                                        "xml",  "csv",     "tsv",   "jsonl"};
+static const char* const g_writers[] = {
+    "ini",    "json",  "json5", "toml",   "yaml", "cbor",   "msgpack",    "bson",
+    "ubjson", "smile", "xml",   "csv",    "tsv",  "jsonl",  "properties", "kdl",
+    "hcl",    "hocon", "plist", "bplist", "ion",  "bencode"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
@@ -63,10 +64,8 @@ static void test_known(void) {
               "no bit beyond the table's");
         check(holds != 0, "a format holds something");
     }
-    check(cf_format_holds("ion", &untouched) == CF_FALSE && untouched == 0x5A5Au,
-          "ion has no writer: false, holds untouched");
-    check(cf_format_holds("properties", &untouched) == CF_FALSE && untouched == 0x5A5Au,
-          "properties has no writer: false, holds untouched");
+    check(cf_format_holds("avro", &untouched) == CF_FALSE && untouched == 0x5A5Au,
+          "avro has no writer: false, holds untouched");
     check(cf_format_holds("nosuch", &untouched) == CF_FALSE && untouched == 0x5A5Au,
           "an unknown name: false, holds untouched");
 }
@@ -106,6 +105,11 @@ static void test_caps(void) {
             check((holds & (CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
                             CF_HOLDS_NESTED_ARRAYS)) == CF_HOLDS_TABLE_ARRAYS,
                   what);
+        } else if (strcmp(g_writers[i], "kdl") == 0) {
+            /* An array is a node's arguments, which are values (D-146). */
+            check((holds & (CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
+                            CF_HOLDS_NESTED_ARRAYS)) == 0u,
+                  what);
         } else if ((c->caps & CF_CODEC_ARRAYS) != 0u) {
             check(has_all(holds, CF_HOLDS_EMPTY_ARRAY | CF_HOLDS_TABLE_ARRAYS |
                                      CF_HOLDS_NESTED_ARRAYS),
@@ -117,7 +121,12 @@ static void test_caps(void) {
         }
         sprintf(what, "%s: integers, reals and booleans iff CF_CODEC_TYPED",
                 g_writers[i]);
-        if ((c->caps & CF_CODEC_TYPED) != 0u) {
+        if (strcmp(g_writers[i], "bencode") == 0) {
+            /* Integers are the one type it has beside text (D-142). */
+            check((holds & (CF_HOLDS_INT | CF_HOLDS_REAL | CF_HOLDS_BOOL)) ==
+                      CF_HOLDS_INT,
+                  what);
+        } else if ((c->caps & CF_CODEC_TYPED) != 0u) {
             check(has_all(holds, CF_HOLDS_INT | CF_HOLDS_REAL | CF_HOLDS_BOOL), what);
         } else {
             check((holds & (CF_HOLDS_INT | CF_HOLDS_REAL | CF_HOLDS_BOOL)) == 0u, what);

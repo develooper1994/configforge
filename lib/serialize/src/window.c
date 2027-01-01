@@ -429,15 +429,6 @@ size_t cfi_view_gather(cfi_view* v, const cf_doc_sink* out, cfi_gather* g, size_
  * The text a reader has in hand
  * ------------------------------------------------------------------ */
 
-void cfi_text_open(cfi_text* t, const cf_blob* in) {
-    (void)memset(t, 0, sizeof *t);
-    t->p    = in->p + cf_blob_skip_bom(in);
-    t->base = in->p;
-    t->end  = in->p + in->n;
-    t->soft = t->end;
-    cf_text_track_init(&t->tr, t->p);
-}
-
 cf_bool cfi_text_stream(cfi_text* t, cfi_window* w) {
     const char* p   = NULL;
     size_t      got = cfi_window_peek(w, &p, 3u);

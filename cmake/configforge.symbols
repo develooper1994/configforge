@@ -275,6 +275,7 @@ cf_lazy_member
 cf_lazy_name
 cf_lazy_next
 cf_lazy_open
+cf_lazy_pick
 cf_lazy_root
 cf_lazy_value
 cf_lex_cli

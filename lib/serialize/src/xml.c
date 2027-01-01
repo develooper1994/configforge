@@ -842,6 +842,9 @@ static CF_NOINLINE void xml_look(xml_scan* s, const char* name, size_t n) {
             }
             --d;
             p = xml_seek(&p[2], end, '>');
+            if (p != NULL) {
+                ++p; /* behind the tag, where the next begins or a line ends */
+            }
             continue;
         }
         if ((p[1] == '!') || (p[1] == '?')) {
@@ -943,7 +946,7 @@ static cf_bool xml_settle(xml_scan* s, xml_level* parent, cf_bool list) {
 }
 
 /* The last child is the last of its name. */
-static cf_bool xml_run_over(xml_scan* s, xml_level* l) {
+CF_INLINE cf_bool xml_run_over(xml_scan* s, xml_level* l) {
     if ((l->is & (unsigned)XML_IS_RUN) != 0u) {
         l->is &= ~(unsigned)XML_IS_RUN;
         if (!s->c.out->end(s->c.out->ctx)) {

@@ -19,6 +19,7 @@
  */
 
 #include "codecs_internal.h"
+#include "plist_internal.h"
 #include "binscan_internal.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"
@@ -495,6 +496,19 @@ static cf_bool bp_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     return CF_TRUE;
 }
 
+#if CF_WITH_EMIT
+const cf_codec cf_codec_bplist = {sizeof(cf_codec),
+                                  "bplist",
+                                  ".bplist",
+                                  CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
+                                      CF_CODEC_ARRAYS | CF_CODEC_BINARY,
+                                  bp_decode,
+                                  cfi_bplist_encoder,
+                                  sizeof(bp_enc),
+                                  NULL,
+                                  NULL,
+                                  NULL};
+#else
 const cf_codec cf_codec_bplist = {sizeof(cf_codec),
                                   "bplist",
                                   ".bplist",
@@ -506,5 +520,6 @@ const cf_codec cf_codec_bplist = {sizeof(cf_codec),
                                   NULL,
                                   NULL,
                                   NULL};
+#endif
 
 #endif /* CF_WITH_PLIST */

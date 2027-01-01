@@ -155,6 +155,20 @@ Now `git diff` of a file that was also formatted again shows the one value:
 +server.port	int	9000
 ```
 
+### A question your program asks every time
+
+Write it as SQL once, and let the tool write the C. The program has no SQLite
+in it and no SQL to inject into, and on a small file it is about 25 times
+faster than going through one:
+
+```sh
+configforge query "SELECT name, port FROM s WHERE port > 8000" \
+  --source "s=app.yaml#services" --emit-c big_ports > big_ports.h
+```
+
+`big_ports(&doc, each_row, ctx, &err)` calls `each_row` for every row
+([Tools.md](Tools.md#emit-c)).
+
 ### Ask a log a question
 
 No import, no database:
@@ -178,8 +192,10 @@ path    n    slowest
 | take out one value and nothing else | `configforge select app.toml --keep /server/port` |
 | set one value from a script | `configforge codec set app.yaml services.0.port 8181` |
 | check a thousand files on every core | `configforge codec check --jobs 0 *.json` |
+| mend a broken file: a missing comma, `True` from Python, tabs in YAML | `configforge codec repair app.json` |
 | mend JSON typed by hand: a comma too many, comments, single quotes | `configforge convert broken.json --as json5 --to json` |
 | lay JSON out to be read | `configforge codec format app.json` |
+| tidy a file and keep its comments | `configforge codec format app.yaml --keep-comments --write` |
 | open a document as a database | `configforge convert app.json --to sql --out app.sql` |
 | know which file a setting of Git came from | `git config --list --show-origin --show-scope \| configforge doctor import-git > git.json`, then `configforge doctor explain git.json user.name` |
 | find what differs between running copies | `configforge doctor drift a.json b.json c.json` |

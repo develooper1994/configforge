@@ -215,12 +215,63 @@ static cf_bool cbor_refused(cbor_scan* s, size_t off, const char* name, size_t n
     return CF_FALSE;
 }
 
+/* In the loop that asks, for a number is not much more than this call. */
+CF_IN_PLACE cf_bool cbor_give(cbor_scan* s, size_t start, const char* name, size_t nlen,
+                              const cf_value* v, cf_bool textual) {
+    return (s->out->scalar(s->out->ctx, name, nlen, v, textual,
+                           cfi_place_at(&s->place, s->name, start)) != CF_FALSE)
+               ? CF_TRUE
+               : cbor_refused(s, start, name, nlen);
+}
+
 static cf_bool cbor_emit(cbor_scan* s, size_t start, const char* name, size_t nlen,
                          const cf_value* v, cf_bool textual) {
-    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual,
-                        cfi_place_at(&s->place, s->name, start))) {
-        return cbor_refused(s, start, name, nlen);
+    return cbor_give(s, start, name, nlen, v, textual);
+}
+
+/* The number that begins at the cursor, and past it: where it began in *at. False, with
+   nothing done, for what is none, a float of fewer bytes, and one near the document's
+   end or past what a value holds, which cbor_item reads or refuses. */
+CF_INLINE cf_bool cbor_near(cbor_scan* s, size_t* at, cf_value* v) {
+    const unsigned char* const p = s->v.p;
+    cf_u64                     arg;
+    unsigned                   b;
+    size_t                     w = 0u;
+
+    if (cfi_view_left(&s->v) < 9u) {
+        return CF_FALSE;
     }
+    b = *p;
+#if CF_WITH_REAL
+    if (b == 0xFBu) {
+        arg = cfi_big_at(&p[1], 8u);
+        if (((arg >> 52) & 0x7FFu) == 0x7FFu) {
+            return CF_FALSE; /* not finite */
+        }
+        *at = cbor_at(s);
+        cf_value_real(v, cf_f64_from_bits(arg));
+        s->v.p = &p[9];
+        return CF_TRUE;
+    }
+#endif
+    if ((b >= 0x40u) || ((b & 31u) > 27u)) {
+        return CF_FALSE;
+    }
+    arg = b & 31u;
+    if (arg >= 24u) {
+        /* Eight bytes whatever its width is, which only moves them. */
+        w   = (size_t)1 << (arg - 24u);
+        arg = cfi_big_at(&p[1], 8u) >> (64u - (8u * w));
+        if (arg > (cf_u64)CF_I64_MAX) {
+            return CF_FALSE;
+        }
+    }
+    arg ^=
+        (cf_u64)0 - (cf_u64)(b >> 5); /* a negative one is -1 - arg, all bits turned */
+    *at     = cbor_at(s);
+    v->type = CF_TYPE_INT;
+    (void)memcpy(&v->u.i, &arg, sizeof arg);
+    s->v.p = &p[1u + w];
     return CF_TRUE;
 }
 
@@ -620,8 +671,10 @@ static cf_bool cbor_key_alone(cbor_scan* s) {
 
 static cf_bool cbor_map(cbor_scan* s, const cbor_head* h, size_t start,
                         const char* name, size_t nlen) {
-    cf_u64  left = h->arg;
-    cf_bool root = (s->depth == 0) ? CF_TRUE : CF_FALSE;
+    cf_u64   left = h->arg;
+    cf_bool  root = (s->depth == 0) ? CF_TRUE : CF_FALSE;
+    cf_value v;
+    size_t   at;
 
     if (!cbor_counted(s, h) || !cbor_enter(s, start)) {
         return CF_FALSE;
@@ -659,8 +712,14 @@ static cf_bool cbor_map(cbor_scan* s, const cbor_head* h, size_t start,
         if (h->indef && cfi_view_has(&s->v, 1u) && (*s->v.p == 0xFFu)) {
             return cbor_key_alone(s);
         }
-        if (!cbor_item(s, key, klen)) {
+        if (cbor_near(s, &at, &v)) {
+            if (!cbor_give(s, at, key, klen, &v, CF_FALSE)) {
+                return CF_FALSE;
+            }
+        } else if (!cbor_item(s, key, klen)) {
             return CF_FALSE;
+        } else {
+            /* the item is read */
         }
     }
     return cbor_close(s);
@@ -668,7 +727,9 @@ static cf_bool cbor_map(cbor_scan* s, const cbor_head* h, size_t start,
 
 static cf_bool cbor_array(cbor_scan* s, const cbor_head* h, size_t start,
                           const char* name, size_t nlen) {
-    cf_u64 left = h->arg;
+    cf_u64   left = h->arg;
+    cf_value v;
+    size_t   at;
 
     if (!cbor_counted(s, h) || !cbor_enter(s, start)) {
         return CF_FALSE;
@@ -691,8 +752,14 @@ static cf_bool cbor_array(cbor_scan* s, const cbor_head* h, size_t start,
             }
             --left;
         }
-        if (!cbor_item(s, NULL, 0)) {
+        if (cbor_near(s, &at, &v)) {
+            if (!cbor_give(s, at, NULL, 0u, &v, CF_FALSE)) {
+                return CF_FALSE;
+            }
+        } else if (!cbor_item(s, NULL, 0u)) {
             return CF_FALSE;
+        } else {
+            /* the item is read */
         }
     }
     return cbor_close(s);
@@ -928,7 +995,7 @@ static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
     s.v.p    = s.v.base;
     s.v.end  = s.v.base + ((in->p != NULL) ? in->n : 0);
     s.name   = (in->name != NULL) ? in->name : "<cbor>";
-    cfi_place_none(&s.place);
+    cfi_place_none(&s.place, cfi_sink_numbers(out), s.name);
     s.out       = out;
     s.err       = err;
     s.depth     = 0;
@@ -1013,7 +1080,7 @@ static void cbor_lazy_scan(cbor_scan* s, const cf_blob* in, size_t at, cf_error*
     s->v.end  = s->v.base + ((in->p != NULL) ? in->n : 0);
     s->v.p    = s->v.base + at;
     s->name   = (in->name != NULL) ? in->name : "<cbor>";
-    cfi_place_none(&s->place);
+    cfi_place_none(&s->place, 0u, s->name);
     s->err  = err;
     s->most = CF_MAX_DEPTH; /* an index keeps the build's levels */
 }

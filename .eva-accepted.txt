@@ -149,6 +149,13 @@ lib/numeric/src/numeric.c gen_digits_product shift
 # 1 to 17 digits, and the longest, through it under the sanitizers.
 lib/numeric/src/numeric.c gen_digits_whole index_bound
 
+# gen_digits_full: it is called for m from 10^14 on, so the sixteen digits below the
+# first are made of m / 10^8, which is 10^6 or more, and of the rest. Where the first
+# digit is 0, m / 10^8 is below 10^8 and is `high` itself, which is then not 0: what
+# __builtin_ctzll asks. EVA does not carry a bound of m through the division and
+# u64_eight's products.
+lib/numeric/src/numeric.c gen_digits_full precondition_of___builtin_ctzll
+
 # The decimal exponent k of cf_digits is e2 times log10 of 2, put right by a step or
 # two of a loop: -324..309, and n is 1 to 17. EVA has no range for e2 (above), so in
 # f64_layout k - 1 and -exp10 are reported as possibly overflowing, and the places
@@ -158,6 +165,9 @@ lib/numeric/src/numeric.c gen_digits_whole index_bound
 # round-trip oracle of lib/numeric/tests runs every exponent under the sanitizers.
 lib/numeric/src/numeric.c f64_layout signed_overflow
 lib/numeric/src/numeric.c f64_layout mem_access
+# The zeros behind a whole number begin at n, which gen_digits_full counts in two words
+# by their leading and trailing zeros: 1 to 17, and EVA has no range for it.
+lib/numeric/src/numeric.c f64_layout precondition_of_memset
 
 # cf_u64_to_text fills its text from the end: `at` starts at u64_digits(v), which is
 # below cap there, and goes down once a digit. EVA does not tie the count of digits

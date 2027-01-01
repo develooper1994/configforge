@@ -3,6 +3,39 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.16.0 — 2027-01-01
+
+### Added
+
+- `configforge codec repair` mends a broken JSON or YAML document where the fault has one meaning, says each change with its place, and refuses the rest (D-333)
+- `configforge codec format --keep-comments` tidies the white space of JSON, JSON5, TOML and YAML and leaves every other byte, comments among them; `--write` does it in place (D-335)
+- `configforge query --emit-c <name>` writes a statement as a C function over the library's readers, for a program with no SQLite and no SQL in it (D-334)
+- `cf_lazy_pick` reads the values at a few paths of a JSON document in one pass and stops at the last, with no index: for three keys once it is 4.6 times as fast as `cf_lazy_open` on a mixed document of 1 MB, 1.4 to 28 times on others (D-337)
+- Property lists are written, XML and binary: `convert --to plist`, `--to bplist`, `cf_emit` and `cf_dom_write` (W-4)
+- Ion and Bencode are written: `convert --to ion`, `--to bencode`, `cf_emit` and `cf_dom_write` (W-5)
+- `CF_SINK_NO_PLACES`: a sink that reads no place says so, and a binary reader then leaves out the text that says where each value is: a Protocol Buffers list of doubles is read about twice as fast, MessagePack and CBOR numbers and records 6 to 38% faster (D-338)
+- HCL and HOCON are written: `convert --to hcl`, `--to hocon`, `cf_emit` and `cf_dom_write` (W-3)
+- KDL is written: `convert --to kdl`, `cf_emit` and `cf_dom_write` (W-2)
+- `.properties` is written: `convert --to properties`, `cf_emit` and `cf_dom_write` (W-1). Its reader takes a value of any length; one longer than two paths was refused
+
+### Changed
+
+- `configforge codec check --jobs 0` reads many small files by 32 threads, for a file that is not in memory is a wait and not work: 5000 files from the disk take 48 ms in place of 104 on 4 cores; and each thread has a table of open files of its own on Linux (D-323)
+- XML with many small nested elements is read 10 to 22% faster: the look ahead for lists steps over an end tag without a search (P-20)
+- Long runs of spaces, tabs and line feeds are passed 64 bytes at a time where the processor has AVX2: documents that are mostly white space are read 20 to 50% faster, in JSON, YAML, TOML, INI and XML alike (P-20)
+- Very small JSON documents are read 7 to 12% faster (P-20)
+- Lists of numbers in Thrift, FlatBuffers and Cap'n Proto are read 1.5 to 4.4 times as fast, and packed Cap'n Proto messages are unpacked faster
+- JSON without blanks: a list of integers is written with half the work, and reals with 14 to 19% less
+- docs/Formats.md and `codec formats --format markdown` say reading and writing in columns of their own
+- CBOR numbers are read 2.2 to 2.5 times as fast, a list of small ones 1.4 times, records 1.2 to 1.4 times; MessagePack records 1.2 to 1.6 times, its numbers up to 1.25 times (P-20)
+- Protocol Buffers messages: packed numbers are read twice as fast, records 1.4 times; the shared number paths serve BSON (a mixed document 1.2 times), UBJSON, Smile, Avro and Thrift too (P-20)
+- `configforge codec check --jobs` shares one JSON Lines file of 4 MiB or more out among its threads (D-336)
+
+### Fixed
+
+- `configforge query` prints a real with the digits that make it: it printed 15, so 9007199254740992.0 came out as 9007199254740990.0
+- `configforge jq` says so and exits 2 when a filter nests a value too deeply for libjq, which crashed it
+
 ## 2.15.0 — 2026-12-31
 
 ### Added

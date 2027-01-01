@@ -10,7 +10,8 @@
 
 #define TOOL_JOBS_MOST 64u
 
-/* The piece `i`. It writes to no stream and to nothing that another piece reads. */
+/* The piece `i`. It writes to no stream and to nothing that another piece reads, and a
+   file it opens it closes: no other thread may see it. */
 typedef void (*tool_job)(void* ctx, size_t i);
 
 /* The processors there are, from 1 to TOOL_JOBS_MOST; 1 in a build without threads. */

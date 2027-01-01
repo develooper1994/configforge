@@ -188,6 +188,11 @@ CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
    NUL; the other readers never promised one. cf_compose takes the bit away
    above a filter, whose callbacks may not know it. (2.5, D-149) */
 #define CF_SINK_TEXT_LENT 0x100u
+/* A bit of cf_doc_sink.numbers: the sink reads no place. The reader may then leave
+   out where a value is, and `at` has the document's name and no line. An error has
+   its place all the same. A binary reader, whose place is a text, is then faster by a
+   tenth on records and up to twice on numbers. (2.16, D-338) */
+#define CF_SINK_NO_PLACES 0x200u
 
 /* The most levels of tables and arrays a program can ask for while it runs
    (cf_doc_sink.max_depth and what passes a number to it): the largest a build
@@ -253,7 +258,8 @@ typedef struct cf_doc_sink {
        TOML's and YAML's infinities and NaN and a number past the range
        not taken as numbers. With CF_NUMBERS_TEXT a reader hands such a
        number to `number` as a text value, its literal. (2.2, D-241)
-       CF_SINK_TEXT_LENT is a bit of this word too. (2.5) */
+       CF_SINK_TEXT_LENT is a bit of this word too, (2.5) and so is
+       CF_SINK_NO_PLACES. (2.16) */
     unsigned numbers;
 
     /* The most levels of tables and arrays the document may have, itself the
@@ -476,8 +482,8 @@ typedef struct cf_codec {
    at compile time that it fits, so the bound cannot drift from them. */
 #define CF_ENCODER_STATE_MAX (CF_KEY_MAX + (CF_MAX_DEPTH + 2) * 8 + 64)
 
-/* The first member of a binary encoder's state (CF_CODEC_BINARY), and of
-   any encoder whose codec has CF_CODEC_COMPACT: the encoder function
+/* The first member of a binary encoder's state (CF_CODEC_BINARY), of HCL's,
+   and of any encoder whose codec has CF_CODEC_COMPACT: the encoder function
    zeroes it, and the caller may then set CF_ENCODE_ESCAPE_REFS, which has
    every ${ in a text value written as $${, as cf_emit does for the text
    formats after writing (1.5, D-91), or CF_ENCODE_COMPACT, which asks a

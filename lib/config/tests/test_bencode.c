@@ -1,8 +1,10 @@
 /*
- * test_bencode.c - Bencode (BEP 3, D-142), read: the document's own examples, a
- * torrent's shape, the numbers' one spelling, the places and the refusals by name.
+ * test_bencode.c - Bencode (BEP 3, D-142): the document's own examples, a
+ * torrent's shape, the numbers' one spelling, the places, the refusals by name, and
+ * what is written.
  */
 
+#include <configforge/cf_dom.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
@@ -193,26 +195,113 @@ static void test_refusals(void) {
     refused_n(deep, n, "nests deeper than");
 }
 
-static void test_not_written(void) {
-#if CF_WITH_EMIT
-    char       buf[64];
-    cf_error   err = CF_ERROR_INIT;
-    cf_config* c   = reads("d1:ai1ee");
+#if CF_WITH_EMIT && CF_WITH_JSON
+static size_t written(const char* json, const char* to, char* out, size_t cap) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  sink;
+    cf_dom*  d;
+    cf_bool  ok;
 
-    check(cf_emit(c, "bencode", CF_EMIT_ALL, 0, buf, sizeof buf, &err) == 0,
-          "Bencode is not written");
-    has(err.message, "bencode", "and that is said");
-    cf_config_free(c);
+    cf_blob_mem(&in, json, strlen(json), "doc");
+    d = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    check(d != NULL, json);
+    cf_sink_init(&sink, out, cap);
+    ok = cf_dom_write(d, cf_codec_by_name(to), &sink, &err);
+    cf_dom_free(d);
     cf_error_clear(&err);
-#endif
+    return ok ? sink.len : 0u;
 }
+
+/* It is made in the buffer itself: with any room it says the same length, writes
+   nothing past it, and has the document where that fits. */
+static void any_room(const char* json, const char* to, const char* want, size_t n) {
+    static char out[2048];
+    size_t      cap;
+
+    check(written(json, to, NULL, 0u) == n, "a measure alone gives the length");
+    for (cap = 0u; cap < n + 12u; ++cap) {
+        size_t i;
+        int    past = 0;
+
+        (void)memset(out, 0x5A, sizeof out);
+        check(written(json, to, out, cap) == n, "the same length with any room");
+        for (i = cap; i < sizeof out; ++i) {
+            past |= (out[i] != 0x5A) ? 1 : 0;
+        }
+        check(past == 0, "nothing past the room");
+        check((memcmp(out, want, n) == 0) == (cap > n),
+              "and the document when it fits");
+    }
+}
+
+/* The keys come in any order and are written in that of their bytes. */
+static void test_writes(void) {
+    static const struct {
+        const char* json;
+        const char* want;
+    } docs[] = {
+        {"{}", "de"},
+        {"{\"b\":1,\"a\":-20,\"\":\"x\"}", "d0:1:x1:ai-20e1:bi1ee"},
+        {"{\"t\":true,\"f\":false,\"n\":null,\"l\":[],\"d\":{}}",
+         "d1:dde1:f5:false1:lle1:n4:null1:t4:truee"},
+        {"{\"ab\":1,\"b\":[{\"z\":{\"y\":[3],\"x\":\"e\"},\"k\":2}],\"a\":0}",
+         "d1:ai0e2:abi1e1:bld1:ki2e1:zd1:x1:e1:yli3eeeeee"},
+        {"{\"k\\u0000\":1,\"k\":2,\"\\u011f\":3,\"f\":4,\"e\":5,\"d\":6,\"c\":7}", ""},
+#if CF_WITH_REAL
+        {"{\"b\":1.5,\"a\":\"\"}", "d1:a0:1:b3:1.5e"},
+#endif
+        {"{\"h\":1,\"g\":2,\"f\":3,\"e\":4,\"d\":5,\"c\":6,\"b\":7,\"a\":8}",
+         "d1:ai8e1:bi7e1:ci6e1:di5e1:ei4e1:fi3e1:gi2e1:hi1ee"}};
+    static const char nul[] = "d1:ci7e1:di6e1:ei5e1:fi4e1:ki2e2:k\0i1e2:\xc4\x9fi3ee";
+    size_t            i;
+
+    for (i = 0u; i < sizeof docs / sizeof docs[0]; ++i) {
+        const int own = docs[i].want[0] == '\0';
+
+        any_room(docs[i].json, "bencode", own ? nul : docs[i].want,
+                 own ? sizeof nul - 1u : strlen(docs[i].want));
+    }
+}
+
+/* Many keys in no order, the members of different lengths: each is there, in order. */
+static void test_order(void) {
+    enum { KEYS = 600 };
+    static char json[32768];
+    static char out[32768];
+    static char want[32768];
+    size_t      n = 0u;
+    size_t      m = 1u;
+    unsigned    i;
+
+    json[n++] = '{';
+    for (i = 0u; i < (unsigned)KEYS; ++i) {
+        const unsigned k = (i * 241u) % (unsigned)KEYS;
+
+        n += (size_t)sprintf(&json[n], "%s\"k%03u\":[%u,\"%.*s\"]",
+                             (i != 0u) ? "," : "", k, k, (int)(k % 9u), "eeeeeeeee");
+    }
+    (void)sprintf(&json[n], "}");
+    want[0] = 'd';
+    for (i = 0u; i < (unsigned)KEYS; ++i) {
+        m += (size_t)sprintf(&want[m], "4:k%03uli%ue%u:%.*se", i, i, i % 9u,
+                             (int)(i % 9u), "eeeeeeeee");
+    }
+    want[m++] = 'e';
+    check(written(json, "bencode", out, sizeof out) == m, "the length of many keys");
+    check(memcmp(out, want, m) == 0, "many keys in order");
+}
+#endif
 
 int main(void) {
     test_examples();
     test_values();
     test_torrent();
     test_refusals();
-    test_not_written();
+#if CF_WITH_EMIT && CF_WITH_JSON
+    test_writes();
+    test_order();
+#endif
     return cf_test_done();
 }
 

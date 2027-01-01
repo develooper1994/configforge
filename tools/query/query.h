@@ -234,5 +234,8 @@ void q_plan_sql(cf_sink* out, const q_plan* p, q_dialect d);
 /* The export: the standard statement, a line of "---" and the binding
    manifest, into a malloc'd text; NULL with the reason. */
 char* q_emit(const q_plan* p, char* err, size_t cap);
+/* The plan as a C function called `name` that reads a document's events (emit_c.c,
+   D-334). As q_emit. */
+char* q_emit_c(const q_plan* p, const char* name, char* err, size_t cap);
 
 #endif /* CONFIGFORGE_QUERY_H */

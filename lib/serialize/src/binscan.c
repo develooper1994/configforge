@@ -20,7 +20,6 @@
 void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
                   const char* format, const char* unnamed, cf_error* err) {
     (void)memset(s, 0, offsetof(cfi_bin, place));
-    cfi_place_none(&s->place);
     s->v.base = (const unsigned char*)in->p;
     s->v.p    = s->v.base;
     s->v.end  = s->v.base;
@@ -32,6 +31,7 @@ void cfi_bin_blob(cfi_bin* s, const cf_blob* in, const cf_doc_sink* out,
     s->out    = out;
     s->err    = err;
     s->most   = CF_MAX_DEPTH;
+    cfi_place_none(&s->place, cfi_sink_numbers(out), s->name);
 }
 
 #if CF_WITH_STREAM
@@ -41,7 +41,6 @@ cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* 
         return CF_FALSE;
     }
     (void)memset(s, 0, offsetof(cfi_bin, place));
-    cfi_place_none(&s->place);
     s->v.base = (const unsigned char*)w->buf;
     s->v.p    = s->v.base;
     s->v.end  = s->v.base;
@@ -51,6 +50,7 @@ cf_bool cfi_bin_feed(cfi_bin* s, cfi_window* w, cf_feed* in, const cf_doc_sink* 
     s->out    = out;
     s->err    = err;
     s->most   = CF_MAX_DEPTH;
+    cfi_place_none(&s->place, cfi_sink_numbers(out), s->name);
     return CF_TRUE;
 }
 #endif
@@ -160,11 +160,7 @@ cf_bool cfi_bin_text(cfi_bin* s, size_t start, cf_u64 n, cfi_gather* g, cf_bool 
 
 cf_bool cfi_bin_emit(cfi_bin* s, size_t start, const char* name, size_t nlen,
                      const cf_value* v, cf_bool textual) {
-    if (!s->out->scalar(s->out->ctx, name, nlen, v, textual,
-                        cfi_place_at(&s->place, s->name, start))) {
-        return cfi_bin_refused(s, start, name, nlen);
-    }
-    return CF_TRUE;
+    return cfi_bin_give(s, start, name, nlen, v, textual);
 }
 
 #if CF_WITH_REAL
@@ -191,6 +187,89 @@ cf_bool cfi_bin_real(cfi_bin* s, size_t start, double d, const char* name,
     }
     cf_value_real(&v, d);
     return cfi_bin_emit(s, start, name, nlen, &v, CF_FALSE);
+}
+#endif
+
+#if CF_WITH_THRIFT || CF_WITH_FLATBUFFERS || CF_WITH_CAPNP
+/* One number of a row, as its bytes say it. */
+CF_INLINE cf_u64 row_bits(const unsigned char* p, unsigned width, cf_bool big) {
+    cf_u64   u = 0u;
+    unsigned i = width;
+
+    if (big != CF_FALSE) {
+#if CF_WORD_LITTLE
+        return (width == 8u) ? CF_WORD_SWAP(cfi_little_at(p))
+                             : cfi_big_at(p, (size_t)width);
+#else
+        return cfi_big_at(p, (size_t)width);
+#endif
+    }
+    if (width == 8u) {
+        return cfi_little_at(p);
+    }
+    while (i != 0u) {
+        --i;
+        u = (u << 8) | (cf_u64)p[i];
+    }
+    return u;
+}
+
+#if CF_WITH_REAL
+static cf_bool row_reals(cfi_bin* s, cfi_row* r) {
+    cf_bool  ok = CF_TRUE;
+    cf_value v;
+
+    while ((ok != CF_FALSE) && (r->left != 0u)) {
+        cf_u64 u = row_bits(r->p, r->width, r->big);
+
+        if (r->width == 4u) {
+            u = cf_f64_bits(cf_f64_from_f32_bits((cf_u32)u));
+        }
+        if (((u >> 52) & 0x7FFu) == 0x7FFu) {
+            break;
+        }
+        cfi_value_bits(&v, u);
+        ok = cfi_bin_give(s, r->at, NULL, 0u, &v, CF_FALSE);
+        --r->left;
+        if (r->left != 0u) {
+            r->p = &r->p[r->step];
+            r->at += r->step;
+        }
+    }
+    return ok;
+}
+#endif
+
+cf_bool cfi_bin_row(cfi_bin* s, cfi_row* r) {
+    const unsigned top  = (r->width * 8u) - 1u;
+    const cf_u64   sign = (r->of == CFI_ROW_SIGNED) ? ((cf_u64)1u << top) : (cf_u64)0u;
+    cf_bool        ok   = CF_TRUE;
+    cf_value       v;
+
+    if (r->of == CFI_ROW_REAL) {
+#if CF_WITH_REAL
+        return row_reals(s, r);
+#else
+        return CF_TRUE;
+#endif
+    }
+    while ((ok != CF_FALSE) && (r->left != 0u)) {
+        /* the sign bit turned and taken off again is the sign in all 64 */
+        const cf_u64 u = (row_bits(r->p, r->width, r->big) ^ sign) - sign;
+
+        if ((sign == 0u) && (u > (cf_u64)CF_I64_MAX)) {
+            break;
+        }
+        v.type = CF_TYPE_INT;
+        (void)memcpy(&v.u.i, &u, sizeof u);
+        ok = cfi_bin_give(s, r->at, NULL, 0u, &v, CF_FALSE);
+        --r->left;
+        if (r->left != 0u) {
+            r->p = &r->p[r->step];
+            r->at += r->step;
+        }
+    }
+    return ok;
 }
 #endif
 
@@ -262,14 +341,19 @@ cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c) {
 
 cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits) {
     cf_u64 v = 0u;
-    size_t i;
 
     if (!cfi_view_has(&s->v, n)) {
         return cfi_bin_fail(s, start, CF_REASON_TRUNCATED,
                             "the document ends inside a value");
     }
-    for (i = 0; i < n; ++i) {
-        v = (v << 8) | (cf_u64)s->v.p[i];
+    if ((n != 0u) && (n <= 8u) && (cfi_view_left(&s->v) >= 8u)) {
+        v = cfi_big_at(s->v.p, 8u) >> (64u - (8u * n));
+    } else {
+        size_t i;
+
+        for (i = 0; i < n; ++i) {
+            v = (v << 8) | (cf_u64)s->v.p[i];
+        }
     }
     s->v.p = &s->v.p[n];
     *bits  = v;

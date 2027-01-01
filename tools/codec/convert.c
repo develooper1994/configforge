@@ -138,8 +138,8 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a, cf_aren
 
 /* The formats whose files can hold comments, which no reader keeps. */
 static cf_bool cv_has_comments(const char* name) {
-    static const char* const formats[] = {"ini",   "toml",       "yaml",
-                                          "json5", "properties", "xml"};
+    static const char* const formats[] = {"ini", "toml", "yaml",  "json5", "properties",
+                                          "xml", "kdl",  "hocon", "hcl"};
     size_t                   i;
 
     for (i = 0; i < sizeof formats / sizeof formats[0]; ++i) {

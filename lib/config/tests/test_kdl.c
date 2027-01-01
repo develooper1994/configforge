@@ -4,6 +4,7 @@
  * places, and what a configuration has no place for.
  */
 
+#include <configforge/cf_dom.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
@@ -376,12 +377,97 @@ static void test_depth(void) {
 
 static void test_codec(void) {
     const cf_codec* codec = cf_codec_by_name("kdl");
+#if CF_WITH_EMIT
+    const unsigned writes = CF_CODEC_WRITE;
+#else
+    const unsigned writes = 0u;
+#endif
 
     check(codec != NULL, "the codec by its name");
-    check((codec != NULL) && ((codec->caps & CF_CODEC_WRITE) == 0u),
-          "which reads only");
+    check((codec != NULL) && ((codec->caps & CF_CODEC_WRITE) == writes),
+          "which writes where writers are built");
     check(cf_codec_by_path("niri/config.kdl") == codec, "and by its extension");
 }
+
+#if CF_WITH_EMIT && CF_WITH_DOM && CF_WITH_JSON
+
+/* `text`, a document of the format `from`, written as `to`: NULL where it is refused.
+ */
+static const char* turned(const char* text, const char* from, const char* to, char* out,
+                          size_t cap) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  sink;
+    cf_dom*  d;
+    cf_bool  ok;
+
+    cf_blob_mem(&in, text, strlen(text), "doc");
+    d = cf_dom_read(cf_codec_by_name(from), &in, NULL, &err);
+    check(d != NULL, text);
+    if (d == NULL) {
+        printf("  %s\n", err.message);
+        cf_error_clear(&err);
+        return NULL;
+    }
+    cf_sink_init(&sink, out, cap);
+    ok = cf_dom_write(d, cf_codec_by_name(to), &sink, &err);
+    cf_dom_free(d);
+    cf_error_clear(&err);
+    out[(sink.len < cap) ? sink.len : (cap - 1u)] = '\0';
+    return ok ? out : NULL;
+}
+
+static void test_writes(void) {
+    static const struct {
+        const char* json;
+        const char* want; /* NULL: refused */
+    } docs[] = {
+        {"{}", ""},
+        {"{\"a\":-1,\"b\":true,\"c\":false,\"d\":null,\"e\":\"\"}",
+         "a -1\nb #true\nc #false\nd #null\ne \"\"\n"},
+#if CF_WITH_REAL
+        {"{\"a\":1.0,\"b\":[1.5,\"x\",null]}", "a 1.0\nb 1.5 \"x\" #null\n"},
+#endif
+        {"{\"s\":{\"p\":1,\"t\":{\"l\":[1,2]}},\"z\":2}",
+         "s {\n    p 1\n    t {\n        l 1 2\n    }\n}\nz 2\n"},
+        /* names that are no words of KDL's, or its keywords */
+        {"{\"a-b_9\":1,\"true\":1,\"inf\":1,\"nan\":1,\"null\":1,\"-a\":1,\"9\":1,\"a "
+         "b\":1,\"a=\":1,\"\":1,\"\xC4\x9F\":1}",
+         "a-b_9 1\n\"true\" 1\n\"inf\" 1\n\"nan\" 1\n\"null\" 1\n\"-a\" 1\n\"9\" 1\n"
+         "\"a b\" 1\n\"a=\" 1\n\"\" 1\n\"\xC4\x9F\" 1\n"},
+        {"{\"a\":\"\\\"\\\\\\b\\t\\n\\f\\r/\"}", "a \"\\\"\\\\\\b\\t\\n\\f\\r/\"\n"},
+        /* what a document may not have as it is, and the line ends past ASCII */
+        {"{\"a\":\"\\u0000\\u000b\\u001f\\u007f\\u0085x\\u2028\\u202e\\u2066\\ufeff\"}",
+         "a \"\\u{0}\\u{b}\\u{1f}\\u{7f}\\u{85}x\\u{2028}\\u{202e}\\u{2066}\\u{feff}"
+         "\"\n"},
+        {"{\"a\":\"\xC2\xA0\xE2\x82\xAC\xF0\x9F\x98\x80\"}",
+         "a \"\xC2\xA0\xE2\x82\xAC\xF0\x9F\x98\x80\"\n"},
+        {"{\"a\":[1]}", NULL}, /* it would be 1 */
+        {"{\"a\":[]}", NULL},
+        {"{\"a\":{}}", NULL},
+        {"{\"a\":[1,[2,3]]}", NULL},
+        {"{\"a\":[{\"b\":1},{\"b\":2}]}", NULL}};
+    static char kdl[1024];
+    static char json[1024];
+    static char again[1024];
+    size_t      i;
+
+    for (i = 0u; i < sizeof docs / sizeof docs[0]; ++i) {
+        const char* const got = turned(docs[i].json, "json", "kdl", kdl, sizeof kdl);
+
+        check((docs[i].want == NULL) == (got == NULL), docs[i].json);
+        if ((docs[i].want != NULL) && (got != NULL)) {
+            check_text(got, docs[i].want, docs[i].json);
+            check(
+                (turned(got, "kdl", "json", json, sizeof json) != NULL) &&
+                    (turned(docs[i].json, "json", "json", again, sizeof again) != NULL),
+                "it is read");
+            check_text(json, again, "back as it was");
+        }
+    }
+}
+
+#endif
 
 int main(void) {
     test_document();
@@ -399,6 +485,9 @@ int main(void) {
     test_large();
     test_depth();
     test_codec();
+#if CF_WITH_EMIT && CF_WITH_DOM && CF_WITH_JSON
+    test_writes();
+#endif
     return cf_test_done();
 }
 

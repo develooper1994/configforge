@@ -352,6 +352,12 @@ gets reopened every six months.
 | [D-330](decisions/D-330.md) | A document's depth is held at run time, for reading and for writing, and from every language | extends D-245 | Built |
 | [D-331](decisions/D-331.md) | A document's depth can be raised while the program runs, up to 1024 | replaces part of D-330 | Built |
 | [D-332](decisions/D-332.md) | What is not there has a level, and the program may answer for it | — | Built |
+| [D-333](decisions/D-333.md) | A broken document is mended only where the fault has one meaning | — | Built |
+| [D-334](decisions/D-334.md) | A query built into a program is a function over the reader's events | — | Built |
+| [D-335](decisions/D-335.md) | A document is tidied by its white space alone, and only when it reads the same after | — | Built |
+| [D-336](decisions/D-336.md) | One large JSON Lines file is checked in pieces, and nothing else is cut | — | Built |
+| [D-337](decisions/D-337.md) | A few values are picked in one pass, with no index and no reading past the last | — | Built |
+| [D-338](decisions/D-338.md) | A program that reads no place says so, and a binary reader leaves it out | adds to D-149 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

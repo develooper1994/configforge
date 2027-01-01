@@ -20,6 +20,7 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
 #include "schema_internal.h"
+#include "window_internal.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -609,15 +610,16 @@ typedef enum fb_in { FB_IN_TABLE = 0, FB_IN_STRUCT, FB_IN_LIST } fb_in;
 
 /* What is open. */
 typedef struct fb_open {
-    fb_in    in;
-    unsigned of; /* a table's and a struct's object */
-    fb_table table;
-    size_t   at;    /* of a struct; of a list, its first element */
-    cf_u64   next;  /* the number of the field, or of the element, that is next */
-    cf_u64   n;     /* how many there are */
-    fb_type  type;  /* of an element */
-    unsigned each;  /* and its bytes */
-    size_t   which; /* the types of a list of unions, a byte each */
+    fb_in        in;
+    unsigned     of; /* a table's and a struct's object */
+    fb_table     table;
+    size_t       at;    /* of a struct; of a list, its first element */
+    cf_u64       next;  /* the number of the field, or of the element, that is next */
+    cf_u64       n;     /* how many there are */
+    fb_type      type;  /* of an element */
+    unsigned     each;  /* and its bytes */
+    size_t       which; /* the types of a list of unions, a byte each */
+    cfi_row_next row;
 } fb_open;
 
 typedef struct fb_scan {
@@ -864,11 +866,12 @@ static cf_bool fb_text(fb_scan* s, size_t at, const fb_str* name) {
 
 static cf_bool fb_real(fb_scan* s, size_t at, fb_base base, const fb_str* name) {
 #if CF_WITH_REAL
-    const double d = (base == FB_FLOAT)
-                         ? cf_f64_from_f32_bits((cf_u32)fb_number(&s->doc, at, 4u))
-                         : cf_f64_from_bits(fb_number(&s->doc, at, 8u));
-
-    return cfi_bin_real(&s->b, at, d, name->p, name->n);
+    if (base == FB_DOUBLE) {
+        return cfi_bin_bits(&s->b, at, cfi_little_at(&s->doc.p[at]), name->p, name->n);
+    }
+    return cfi_bin_real(&s->b, at,
+                        cf_f64_from_f32_bits((cf_u32)fb_number(&s->doc, at, 4u)),
+                        name->p, name->n);
 #else
     (void)base;
     (void)name;
@@ -937,6 +940,9 @@ static cf_bool fb_list(fb_scan* s, size_t at, size_t first, cf_u64 n,
     o->n         = n;
     o->each      = (unsigned)fb_each(s, type->elem, type);
     o->which     = which;
+    if ((type->elem >= FB_BYTE) && (type->elem <= FB_DOUBLE) && (type->index == 0u)) {
+        o->row = CFI_ROW_NEXT;
+    }
     return CF_TRUE;
 }
 
@@ -1104,6 +1110,34 @@ static cf_bool fb_member(fb_scan* s, const fb_open* o, unsigned id) {
                : CF_FALSE;
 }
 
+/* The numbers of a list from the next one on, in one loop; fb_value reads the one that
+   it stops at. */
+static CF_NOINLINE cf_bool fb_row(fb_scan* s, fb_open* o) {
+    const fb_base base = o->type.base;
+    const size_t  at   = o->at + ((size_t)o->next * o->each);
+    cfi_row       r;
+    cf_bool       ok;
+
+    r.p     = &s->doc.p[at];
+    r.at    = at;
+    r.step  = (size_t)o->each;
+    r.left  = o->n - o->next;
+    r.width = o->each;
+    r.big   = CF_FALSE;
+    r.of    = CFI_ROW_UNSIGNED;
+    if (base >= FB_FLOAT) {
+        r.of = CFI_ROW_REAL;
+    } else if ((base == FB_BYTE) || (base == FB_SHORT) || (base == FB_INT) ||
+               (base == FB_LONG)) {
+        r.of = CFI_ROW_SIGNED;
+    } else {
+        /* as it is */
+    }
+    ok      = cfi_bin_row(&s->b, &r);
+    o->next = o->n - r.left;
+    return ok;
+}
+
 /* One step in what is open: past the fields that a table does not have, to the next
    value, or to the end. */
 static cf_bool fb_step(fb_scan* s) {
@@ -1133,9 +1167,15 @@ static cf_bool fb_step(fb_scan* s) {
                 fb_value(s, o->at + f->at, &f->type, 0u, &f->name))
                    ? CF_TRUE
                    : CF_FALSE;
+    } else if (o->row == CFI_ROW_NEXT) {
+        o->row = CFI_ROW_ALONE;
+        good   = fb_row(s, o);
     } else {
         const size_t i = (size_t)o->next;
 
+        if (o->row != CFI_ROW_NONE) {
+            o->row = CFI_ROW_NEXT;
+        }
         ++o->next;
         good = fb_value(s, o->at + (i * o->each), &o->type,
                         (o->which != 0u) ? (o->which + i) : 0u, &none);

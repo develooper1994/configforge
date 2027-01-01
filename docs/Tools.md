@@ -335,6 +335,8 @@ configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [-
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
+configforge codec format <file> --keep-comments [--as json|json5|toml|yaml] [--write | --out <file>]
+                               its white space set right, and every other byte as it was
 configforge codec get <file> <key> [--as <format>]
                                the value of one key
 configforge codec set <file> <key> <value> [--type text|int|real|bool|null] [--as <format>] [--out <file>]
@@ -343,6 +345,8 @@ configforge codec unset <file> <key> [--as <format>] [--out <file>]
                                the file without that key
 configforge codec uncomment <file> [--as <format>] [--out <file>]
                                the file without its comments
+configforge codec repair <file> [--as json|yaml] [--truncated] [--write | --out <file>]
+                               a document that does not read, mended where the fault has one meaning
 configforge combine <file> <file>... [--out <file>] [--to <format>] [--on-conflict error|first|last] [--missing error|warn|ignore] [--overwrite] [--dry-run]
                                documents merged into one by their values
 configforge split <file> --part </path>=<file> [--to <format>]... [--rest <file> [--to <format>]] [--as <format>] [--overwrite] [--dry-run]
@@ -382,11 +386,14 @@ printed whenever the refusal has a reason, and standard output is unchanged.
 `convert` is the same number when not given. A file whose format is told by its content
 alone is detected at the build's depth: name a deeper one with `--as`.
 
-**Many files.** `check --jobs <n>` reads its files on `n` threads, 0 for as many as
-there are processors and 64 at most; without the option it is one (D-323). The
+**Many files.** `check --jobs <n>` reads its files on `n` threads, 64 at most, and 0
+for as many as serve: the processors there are, and 32 for many small files, which are
+mostly a wait for the disk; without the option it is one (D-323). The
 output and the exit code are the same whatever `n` is, in the order of the
 files. On 4 cores it is 3.8 times as fast, over 1000 small files as over 40 of 10
-MiB, and as many files as threads are in memory at once. Standard input,
+MiB, and as many files as threads are in memory at once. With fewer files than
+threads, a JSON Lines file of 4 MiB or more is itself shared out (D-336): 256 MiB
+take 0.23 s in place of 0.53 on 4 cores. Standard input,
 compressed files and a run with `--schema` stay on one thread.
 
 **Files that are not there.** `check` and `combine` take `--missing <how>` (D-332):
@@ -811,6 +818,77 @@ touched: an array made longer or shorter, a table or array as the value, a key
 the document has twice, a value the format cannot hold (D-130). Exit 0 done; 1
 refused, or `get` of a key that is not there; 2 unusable input; 3 the check
 refused what the editor wrote (a bug; nothing is written).
+
+### Mending a broken document
+
+`configforge codec repair` takes a JSON or YAML document that its reader
+refuses, mends what has one meaning, and shows the result. Each change is a
+line on standard error with its place in the file as it was; the file changes
+only with `--write`.
+
+```text
+$ cat app.json
+{
+  "host": "localhost"
+  "debug": True
+}
+$ configforge codec repair app.json
+codec repair: app.json:2:22: a comma put between this value and the next line
+codec repair: app.json:3:12: 'True' made 'true'
+{
+  "host": "localhost",
+  "debug": true
+}
+```
+
+| Mended | Refused, with its place |
+| ------ | ----------------------- |
+| a comma missing between two lines | two values on one line with nothing between: `[12 34]` may be one number |
+| Python's `True`, `False` and `None` | any other word, `NaN` among them |
+| curly quotes around a text | curly quotes with another quote inside |
+| a fence of Markdown around the document | anything else before or after the document |
+| YAML: tabs that indent | tabs that are read in two ways, by how wide a tab is |
+| with `--truncated`: what was open where the document was cut off is closed | a cut inside a text or a number, or after a key |
+
+* The result is read by the strict reader before it is shown. A document that is
+  right comes back byte for byte.
+* A comma too many, comments, single quotes and keys without quotes are JSON5:
+  `configforge convert broken.json --as json5 --to json`. The command says so when
+  that is all.
+* `--truncated` closes the document; what is missing stays missing.
+* Exit codes: 0 nothing to mend, or written with `--write` or `--out`; 1 shown and not
+  written; 2 refused, and nothing is shown.
+* Only this command mends. No program that loads a configuration does: a setting
+  that was guessed is worse than a file that is refused.
+
+### Tidying a file that has comments
+
+`configforge codec format app.yaml --keep-comments --write` sets the white
+space of a JSON, JSON5, TOML or YAML document right and leaves every other
+byte as it was (D-335).
+
+```text
+$ cat app.toml
+[ server ]
+  port=8080   # the port
+  hosts=[ "a","b" ,
+     "c" ]
+$ configforge codec format app.toml --keep-comments
+[server]
+port = 8080   # the port
+hosts = ["a", "b",
+     "c"]
+```
+
+* A line stays a line: a list on one line is not taken apart. One empty line
+  of several is kept.
+* A level is as deep as the document's first one is, or two spaces.
+* What comes out is read again before it is shown: it has the values and the
+  comments of the document, or it is refused, as YAML with tabs for an
+  indentation is.
+* Without `--write` or `--out` it is printed. A file that is tidy is not written.
+* Without `--keep-comments`, `codec format` writes the document again from its
+  values, in the library's own layout and with no comments.
 
 ### Converting a file to UTF-8
 
@@ -1363,7 +1441,7 @@ only reads, but for [`UPDATE`](#update) of a document.
 ```text
 configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
                   [--format table|json|csv|<format>] [--name <key>]
-                  [--emit-sql standard]
+                  [--emit-sql standard] [--emit-c <name>]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
                   [--pushdown on|off] [--explain] [--stats]
 configforge query "UPDATE <name> SET <column> = <value>[, ...] [WHERE ...]"
@@ -1732,6 +1810,44 @@ with a number, or order text by its own collation, and so does SQLite where
 a relation is bound to a column that declares one. A `SELECT` without
 `FROM` has no standard spelling and is not exported.
 
+<a id="emit-c"></a>
+### --emit-c
+
+`--emit-c <name>` runs no statement either. It prints a C file with one
+function that does what the statement does, by this library's readers: no
+SQLite in the program, and no SQL in it (D-334).
+
+```sh
+configforge query "SELECT name, port FROM s WHERE port > 8000" \
+  --source "s=app.yaml#services" --emit-c big_ports > big_ports.h
+```
+
+```c
+#define BIG_PORTS_IMPLEMENTATION /* in one file of the program */
+#include "big_ports.h"
+
+static cf_bool show(void* ctx, const cf_value* row) {
+    printf("%s\n", row[BIG_PORTS_0_NAME].u.t.p);
+    return CF_TRUE; /* CF_FALSE stops the reading */
+}
+
+ok = big_ports(&doc, show, NULL, &err); /* doc: a cf_blob, cf_blob_file() */
+```
+
+* It is C89, and C++ takes it too. It links `configforge` or
+  `configforge_serialize`.
+* The source is the records of one JSON, JSON5, JSON Lines, YAML, CBOR or
+  MessagePack document. The function reads any document of that format with
+  records at that path and columns of those types, and refuses another.
+* A result is a column. The condition may have comparisons, `IN`,
+  `BETWEEN`, `IS NULL`, `AND`, `OR` and `NOT`. Functions, `LIKE`, joins,
+  `GROUP BY`, `ORDER BY`, a row limit and a text compared with a number are
+  refused, and nothing is written.
+* A column that is NULL has the type `CF_TYPE_NULL`, whatever it is declared
+  as; a boolean is the integer 0 or 1.
+* Where a document is refused halfway, the rows given before are not to be
+  used.
+
 ### Running and limits
 
 The statement runs in an in-memory SQLite that may only read, with the
@@ -1792,6 +1908,11 @@ Output is rewritten, so comments are lost. Only JSON output permits
 multiple results, as a sequence of JSON values. Results are staged until
 the filter and serialization succeed. The tool limits processing to
 two seconds, 128 MiB of process address space and 32 MiB of staged output.
+
+On 1,200 random documents of JSON, JSON5, YAML, TOML, CBOR and MessagePack
+and 30 filters the results were those of `jq` over the same document as
+JSON; the same double may be spelt another way (`1.5e+300`, `1.5E+300`).
+The release archives do not carry it.
 
 ## From C
 

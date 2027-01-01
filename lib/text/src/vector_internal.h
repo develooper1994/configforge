@@ -303,9 +303,30 @@ size_t cfi_wide_plain(const char* p, size_t n, char quote);
 size_t cfi_wide_plain_ascii(const char* p, size_t n, char quote);
 size_t cfi_wide_markup(const char* p, size_t n, char other);
 size_t cfi_wide_ascii(const char* p, size_t n);
-size_t cfi_wide_utf8(const char* p, size_t at, size_t n);
+/* The bytes of the sixty-four at p that are a quote, a backslash, an opening bracket
+   and a closing one, of either kind: a bit for each, in that order in m. */
+void cfi_wide_marks(const char* p, cf_u64* m);
+/* The first quote at p or behind it that no backslash escapes, or where fewer than
+   sixty-four bytes are left; *carry is whether the byte there is escaped. */
+const char* cfi_wide_quote(const char* p, const char* end, cf_u64* carry);
+const char* cfi_wide_blanks(const char* p, const char* end, unsigned* lines,
+                            const char** line_start);
+size_t      cfi_wide_utf8(const char* p, size_t at, size_t n);
 #endif
 
 #endif
+
+/* The bytes that a backslash before them escapes; *carry is whether the last one of the
+   block before does. simdjson's, by an addition that runs through each row of them. */
+CF_INLINE cf_u64 vector_escaped(cf_u64 back, cf_u64* carry) {
+    const cf_u64 even  = ((cf_u64)0x55555555u << 32) | (cf_u64)0x55555555u;
+    const cf_u64 b     = back & ~*carry;
+    const cf_u64 after = (b << 1) | *carry;
+    const cf_u64 odd   = b & ~even & ~after;
+    const cf_u64 sum   = odd + b;
+
+    *carry = (sum < b) ? (cf_u64)1 : (cf_u64)0;
+    return (even ^ (sum << 1)) & after;
+}
 
 #endif

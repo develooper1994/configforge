@@ -1,9 +1,11 @@
 /*
- * test_ion.c - Amazon Ion 1.0's binary encoding (D-142), read: each type and length,
- * symbol tables, annotations, padding, decimals, the places and the refusals by name.
- * The bytes are typed here as hex, those of amazon.ion (its Python library) first.
+ * test_ion.c - Amazon Ion 1.0's binary encoding (D-142): each type and length,
+ * symbol tables, annotations, padding, decimals, the places, the refusals by name, and
+ * what is written. The bytes are typed here as hex, those of amazon.ion (its Python
+ * library) first.
  */
 
+#include <configforge/cf_dom.h>
 #include <configforge/cf_numeric.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
@@ -397,19 +399,132 @@ static void test_place(void) {
     if (c != NULL) {
         cf_explain(c, "name", ex, sizeof ex);
         has(ex, "doc, byte 6", "a value is placed by its first byte");
-#if CF_WITH_EMIT
-        {
-            cf_error err = CF_ERROR_INIT;
-
-            check(cf_emit(c, "ion", CF_EMIT_ALL, 0, ex, sizeof ex, &err) == 0,
-                  "Ion is not written");
-            has(err.message, "ion", "and that is said");
-            cf_error_clear(&err);
-        }
-#endif
     }
     cf_config_free(c);
 }
+
+#if CF_WITH_EMIT && CF_WITH_JSON
+static size_t written(const char* json, const char* to, char* out, size_t cap) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  sink;
+    cf_dom*  d;
+    cf_bool  ok;
+
+    cf_blob_mem(&in, json, strlen(json), "doc");
+    d = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    check(d != NULL, json);
+    cf_sink_init(&sink, out, cap);
+    ok = cf_dom_write(d, cf_codec_by_name(to), &sink, &err);
+    cf_dom_free(d);
+    cf_error_clear(&err);
+    return ok ? sink.len : 0u;
+}
+
+/* It is made in the buffer itself: with any room it says the same length, writes
+   nothing past it, and has the document where that fits. */
+static void any_room(const char* json, const char* to, const char* want, size_t n) {
+    static char out[2048];
+    size_t      cap;
+
+    check(written(json, to, NULL, 0u) == n, "a measure alone gives the length");
+    for (cap = 0u; cap < n + 12u; ++cap) {
+        size_t i;
+        int    past = 0;
+
+        (void)memset(out, 0x5A, sizeof out);
+        check(written(json, to, out, cap) == n, "the same length with any room");
+        for (i = cap; i < sizeof out; ++i) {
+            past |= (out[i] != 0x5A) ? 1 : 0;
+        }
+        check(past == 0, "nothing past the room");
+        check((memcmp(out, want, n) == 0) == (cap > n),
+              "and the document when it fits");
+    }
+}
+
+#define ION_HEAD "\xe0\x01\x00\xea"
+
+/* A document's head and the names before it, each number in its fewest bytes. */
+static void test_writes(void) {
+    static const char empty[] = ION_HEAD "\xd0";
+    static const char small[] =
+        ION_HEAD "\xe9\x81\x83\xd6\x87\xb4\x81"
+                 "a\x81"
+                 "b\xda\x8a\xb5\x11\x0f\x21\x01\x80\x8b\x31\x02";
+    static const char shared[] =
+        ION_HEAD "\xe9\x81\x83\xd6\x87\xb4\x81"
+                 "l\x81"
+                 "a\xda\x8a\xb8\xd3\x8b\x21\x01\xd3\x8b\x21\x02";
+    static const char ints[] =
+        ION_HEAD "\xe7\x81\x83\xd4\x87\xb2\x81"
+                 "a\xde\x94\x8a\xbe\x91\x20\x22\x01\x00\x28\x7f\xff\xff\xff\xff\xff\xff"
+                 "\xff\x32\x01\x00\x10";
+
+    any_room("{}", "ion", empty, sizeof empty - 1u);
+    any_room("{\"a\":[true,null,1,\"\"],\"b\":-2}", "ion", small, sizeof small - 1u);
+    any_room("{\"l\":[{\"a\":1},{\"a\":2}]}", "ion", shared, sizeof shared - 1u);
+    any_room("{\"a\":[0,256,9223372036854775807,-256,false]}", "ion", ints,
+             sizeof ints - 1u);
+#if CF_WITH_REAL
+    {
+        static const char reals[] = ION_HEAD
+            "\xe7\x81\x83\xd4\x87\xb2\x81"
+            "a\xde\x91\x8a\xbe\x8e\x44\x3f\xc0\0\0\x48\x3f\xb9\x99\x99\x99\x99\x99"
+            "\x9a";
+
+        any_room("{\"a\":[1.5,0.1]}", "ion", reals, sizeof reals - 1u);
+    }
+#endif
+}
+
+/* More names than the encoder keeps, twice: every one is read back with its value. */
+static void test_many_names(void) {
+    enum { NAMES = 300 };
+    static char json[32768];
+    static char out[32768];
+    static char back[32768];
+    size_t      n = 0u;
+    unsigned    i;
+    unsigned    k;
+    cf_error    err = CF_ERROR_INIT;
+    cf_blob     in;
+    cf_sink     sink;
+    cf_dom*     d;
+
+    json[n++] = '{';
+    for (k = 0u; k < 2u; ++k) {
+        n += (size_t)sprintf(&json[n], "%s\"r%u\":{", (k != 0u) ? "," : "", k);
+        for (i = 0u; i < (unsigned)NAMES; ++i) {
+            n += (size_t)sprintf(&json[n], "%s\"%.*s%u\":%u", (i != 0u) ? "," : "",
+                                 (int)(i % 20u), "nnnnnnnnnnnnnnnnnnnn", i,
+                                 i * (k + 1u));
+        }
+        json[n++] = '}';
+    }
+    json[n++] = '}';
+    json[n]   = '\0';
+    n         = written(json, "ion", out, sizeof out);
+    check((n != 0u) && (n < sizeof out), "many names are written");
+    cf_blob_mem(&in, out, n, "doc");
+    d = cf_dom_read(cf_codec_by_name("ion"), &in, NULL, &err);
+    check(d != NULL, err.message);
+    cf_sink_init(&sink, back, sizeof back);
+    check(cf_dom_write(d, cf_codec_by_name("json"), &sink, &err),
+          "and written as JSON");
+    cf_sink_terminate(&sink);
+    cf_dom_free(d);
+    cf_error_clear(&err);
+    k = 0u;
+    for (i = 0u; back[i] != '\0'; ++i) { /* without the blanks */
+        if ((back[i] != ' ') && (back[i] != '\n')) {
+            back[k++] = back[i];
+        }
+    }
+    back[k] = '\0';
+    check(strcmp(back, json) == 0, "the same names and values");
+}
+#endif
 
 int main(void) {
     test_amazon();
@@ -422,6 +537,10 @@ int main(void) {
     test_depth();
 #endif
     test_place();
+#if CF_WITH_EMIT && CF_WITH_JSON
+    test_writes();
+    test_many_names();
+#endif
     return cf_test_done();
 }
 

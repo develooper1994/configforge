@@ -174,8 +174,8 @@ static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
     top.scalar      = compose_scalar;
     top.end         = compose_end;
     top.number      = compose_number;
-    /* A filter's callbacks may look for the NUL after a text. */
-    top.numbers      = cfi_sink_numbers(down) & ~CF_SINK_TEXT_LENT;
+    /* A filter's callbacks may look for the NUL after a text, and at the place. */
+    top.numbers = cfi_sink_numbers(down) & ~(CF_SINK_TEXT_LENT | CF_SINK_NO_PLACES);
     top.reserve_text = cfi_doc_sink_has_text(&frame.up) || cfi_doc_sink_has_text(down)
                            ? compose_text
                            : NULL;
