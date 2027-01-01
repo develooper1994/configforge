@@ -501,6 +501,19 @@ capnp compile -o- settings.capnp > settings.bin
 configforge codec convert app.capnp --to json --schema settings.bin --message Settings --as capnp
 ```
 
+`convert` writes all four too (D-339). `--schema` and `--message` are
+then the target's, and the input is any other format, or the same one:
+
+`convert app.yaml --to avro` needs no schema: it is made of the document (D-340). There
+`--schema` is the input's.
+
+```sh
+configforge codec convert app.yaml --to protobuf --schema settings.pb --message acme.Settings --out app.binpb
+```
+
+What the schema does not have, or has as another type, is refused with its path,
+exit 1, and no file is left.
+
 `thrift-binary` and `capnp-packed` are the other form of their format. A field
 that the schema does not have is refused by its number; `--unknown skip` passes
 over it, for a document of a newer writer. `--extensions`, with `--as protobuf`,
@@ -508,11 +521,11 @@ reads what the schema's `extend` declares, under `[package.name]`. `check` reads
 one schema. The document may be standard input or compressed, the schema is a
 file as its compiler wrote it.
 
-Without `--message` and `--as` the option is the usage, exit 2. A schema that
+Without `--message` and a format (`--as`, or `--to` of `convert`) the option is the usage, exit 2. A schema that
 is not one, a message that it does not have and a format this build left out
 are exit 2 with the library's message; a document that does not fit the schema
-is exit 1. None of the four is written, so `patch`, `select`, `redact` and
-`split` need a target that is: `--to`, or an `--out` with its extension.
+is exit 1. `convert` alone writes them, so `patch`, `select`, `redact` and
+`split` need another target: `--to`, or an `--out` with its extension.
 
 ### Converting between formats
 

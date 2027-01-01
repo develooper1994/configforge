@@ -38,6 +38,7 @@ struct All {
 MORE = """@0xbf5147cbbecf40c3;
 struct Node { in @0 :List(Node); yes @1 :Bool; }
 struct Old { a @0 :Int32; }
+struct Deep { in @0 :Deep; g :group { a @1 :Int32; } }
 struct New { a @0 :Int32; b @1 :Text; c @2 :Int64; }
 struct Tag { union { a @0 :Int32; b @1 :Int32; } }
 struct Tags { union { a @0 :Int32; b @1 :Int32; c @2 :Int32; } }

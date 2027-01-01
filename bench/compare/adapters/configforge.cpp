@@ -169,8 +169,6 @@ bool parse_ini(const char* p, size_t n, bool s, Touch& t) {
     const Adapter   a_##format = {"configforge", "configforge", #format, CFB_CF_VERSION, \
                                   parse_##format};                                       \
     const Registrar r_##format(&a_##format);
-CFB_ALONE(msgpack)
-CFB_ALONE(bson)
 CFB_ALONE(ubjson)
 CFB_ALONE(smile)
 CFB_ALONE(bencode)
@@ -254,8 +252,8 @@ size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys
 }
 
 #ifndef CFB_PARSE_ONLY
-// Print speed (D-167, D-242): the document is read once, outside the timer, into
-// a list of events; the timed part replays them into the JSON encoder with
+// Writing speed (D-167, D-242): the document is read once, outside the timer, into
+// a list of events; the timed part replays them into the format's encoder with
 // CF_ENCODE_COMPACT. A cf_sink does not grow: a first untimed pass into no
 // buffer measures, and the timed pass writes into a buffer of that size.
 enum EvKind : unsigned char { EV_TABLE, EV_ARRAY, EV_SCALAR, EV_END };
@@ -277,6 +275,7 @@ struct Rec {
     std::string         block;
     std::vector<size_t> texts; // where the text of each text value lies, in their order
     std::vector<char>   scratch;
+    std::vector<char>   work; // what a reader of nested lengths keeps them in
 };
 
 char* rec_reserve(void* c, size_t n) {
@@ -284,6 +283,12 @@ char* rec_reserve(void* c, size_t n) {
     if (s.size() < n)
         s.resize(n);
     return s.data();
+}
+
+void* rec_work(void* c, size_t n) {
+    std::vector<char>& w = static_cast<Rec*>(c)->work;
+    w.resize(n);
+    return w.data();
 }
 
 cf_bool rec_open(Rec& r, EvKind k, const char* name, size_t n) {
@@ -367,16 +372,17 @@ bool replay_timed(const cf_codec* codec, const Rec& rec, cf_sink* out) {
     return replay(codec, rec, out);
 }
 
-bool write_json(const char* p, size_t n, void (*begin)(), void (*end)(),
-                WriteResult& out) {
-    const cf_codec* codec = cf_codec_by_name("json");
-    if (!codec || !codec->encoder || !(codec->caps & CF_CODEC_COMPACT))
+template <const char* Format>
+bool write_doc(const char* p, size_t n, void (*begin)(), void (*end)(),
+               WriteResult& out) {
+    const cf_codec* codec = cf_codec_by_name(Format);
+    if (!codec || !codec->encoder)
         return false;
     Rec         rec;
     cf_blob     blob;
     cf_doc_sink sink;
     cf_error    err = CF_ERROR_INIT;
-    cf_blob_mem(&blob, p, n, "json");
+    cf_blob_mem(&blob, p, n, Format);
     std::memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = rec_table;
@@ -384,6 +390,7 @@ bool write_json(const char* p, size_t n, void (*begin)(), void (*end)(),
     sink.scalar       = rec_scalar;
     sink.end          = rec_end;
     sink.reserve_text = rec_reserve;
+    sink.reserve_work = rec_work;
     sink.ctx          = &rec;
     if (!cf_codec_decode(codec, &blob, &sink, &err))
         return false;
@@ -409,10 +416,12 @@ bool write_json(const char* p, size_t n, void (*begin)(), void (*end)(),
 }
 #endif
 
-constexpr char fmt_json[] = "json";
-constexpr char fmt_yaml[] = "yaml";
-constexpr char fmt_toml[] = "toml";
-constexpr char fmt_cbor[] = "cbor";
+constexpr char fmt_json[]    = "json";
+constexpr char fmt_yaml[]    = "yaml";
+constexpr char fmt_toml[]    = "toml";
+constexpr char fmt_cbor[]    = "cbor";
+constexpr char fmt_msgpack[] = "msgpack";
+constexpr char fmt_bson[]    = "bson";
 #define CFB_LOOKUP(format) , lookup<fmt_##format>
 #else
 #define CFB_LOOKUP(format)
@@ -423,14 +432,28 @@ constexpr char fmt_cbor[] = "cbor";
 #else
 #define CFB_CF_WRITE(fn) CFB_WRITE_NO_LOOKUP(fn)
 #endif
+#define CFB_CF_WRITE_ALONE(fn) CFB_WRITE_NO_LOOKUP(fn)
 const Adapter a_json = {"configforge", "configforge", "json", CFB_CF_VERSION,
-                        parse_json CFB_LOOKUP(json) CFB_CF_WRITE(write_json)};
+                        parse_json CFB_LOOKUP(json) CFB_CF_WRITE(write_doc<fmt_json>)};
 const Adapter a_yaml = {"configforge", "configforge", "yaml", CFB_CF_VERSION,
                         parse_yaml CFB_LOOKUP(yaml)};
 const Adapter a_toml = {"configforge", "configforge", "toml", CFB_CF_VERSION,
                         parse_toml CFB_LOOKUP(toml)};
 const Adapter a_cbor = {"configforge", "configforge", "cbor", CFB_CF_VERSION,
-                        parse_cbor CFB_LOOKUP(cbor)};
+                        parse_cbor CFB_LOOKUP(cbor) CFB_CF_WRITE(write_doc<fmt_cbor>)};
+bool          parse_msgpack(const char* p, size_t n, bool, Touch& t) {
+    static const cf_codec* const codec = cf_codec_by_name("msgpack");
+    return run(codec, "msgpack", p, n, true, t);
+}
+bool parse_bson(const char* p, size_t n, bool, Touch& t) {
+    static const cf_codec* const codec = cf_codec_by_name("bson");
+    return run(codec, "bson", p, n, true, t);
+}
+const Adapter a_msgpack = {"configforge", "configforge", "msgpack", CFB_CF_VERSION,
+                           parse_msgpack CFB_CF_WRITE_ALONE(write_doc<fmt_msgpack>)};
+const Adapter a_bson    = {"configforge", "configforge", "bson", CFB_CF_VERSION,
+                           parse_bson CFB_CF_WRITE_ALONE(write_doc<fmt_bson>)};
+Registrar     r7(&a_msgpack), r8(&a_bson);
 // INI/XML codecs expose text; a normal snapshot infers untyped values, so
 // it cannot be compared against the leaf kinds from those document codecs.
 const Adapter a_ini = {"configforge", "configforge", "ini", CFB_CF_VERSION, parse_ini};

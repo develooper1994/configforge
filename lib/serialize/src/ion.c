@@ -535,9 +535,9 @@ static cf_bool ion_fraction(ion_scan* s, size_t start, size_t end, cf_u32* out) 
         return CF_FALSE;
     }
     if (ion_at(s) < end) {
-        const size_t n = end - ion_at(s);
+        const size_t n = end - ion_at(s); /* 1 at least */
 
-        if (n > 8u) {
+        if ((n - 1u) > 7u) {
             return cfi_bin_fail(&s->b, start, CF_REASON_NUMBER_RANGE,
                                 "a timestamp finer than a nanosecond, which a "
                                 "configuration does not hold");
@@ -979,7 +979,8 @@ const cf_codec cf_codec_ion = {sizeof(cf_codec),
                                sizeof(ion_enc),
                                NULL,
                                NULL,
-                               ION_STREAM};
+                               ION_STREAM,
+                               NULL};
 #else
 const cf_codec cf_codec_ion = {sizeof(cf_codec),
                                "ion",
@@ -991,7 +992,8 @@ const cf_codec cf_codec_ion = {sizeof(cf_codec),
                                0,
                                NULL,
                                NULL,
-                               ION_STREAM};
+                               ION_STREAM,
+                               NULL};
 #endif
 
 #endif /* CF_WITH_ION */

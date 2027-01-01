@@ -1,6 +1,6 @@
 # Handoff
 
-Before a push: `gate.trace` also in a build with the default options (no SQLite, no libpq), as CI's `arm64` and `evidence` jobs have it; a decision that names a test of an optional part gives its scope, `[sqlite]` or `[postgres]`. And the library by Clang without optimisation (`-DCMAKE_BUILD_TYPE=Debug`), where a function of many vector steps takes most of the stack budget: `mutation` and `infer` build so. And `clang-tidy` over `lib/` and `tools/`, whole and not its first lines, and `gate.semgrep` with the version of `scripts/buildenv/semgrep-requirements.txt` in a virtual environment: `clang` and `lint` run them, and neither is in a plain build. The newest `clang-tidy` with `--checks=clang-diagnostic-*` and `-Wall -Wextra` shows what the newest Clang refuses where the machine's own is older; `iwyu` stops at the first file unless it is built with `--keep-going`; and `--preset full -DCF_WITH_PQ=ON` is a build of its own, with its own stack sizes.
+Before a push: `gate.trace` also in a build with the default options (no SQLite, no libpq), as CI's `arm64` and `evidence` jobs have it; a decision that names a test of an optional part gives its scope, `[sqlite]` or `[postgres]`. And the library by Clang without optimisation (`-DCMAKE_BUILD_TYPE=Debug`), where a function of many vector steps takes most of the stack budget: `mutation` and `infer` build so. And the `ubsan-strict` preset's suite, which refuses an unsigned number that wraps; and where a writer or a reader is new, its target under AFL++ (`-DEXTRA=afl`) as well as libFuzzer, built of the tree that is pushed and not of a copy that stayed behind. And `clang-tidy` over `lib/` and `tools/`, whole and not its first lines, and `gate.semgrep` with the version of `scripts/buildenv/semgrep-requirements.txt` in a virtual environment: `clang` and `lint` run them, and neither is in a plain build. The newest `clang-tidy` with `--checks=clang-diagnostic-*` and `-Wall -Wextra` shows what the newest Clang refuses where the machine's own is older; `iwyu` stops at the first file unless it is built with `--keep-going`; and `--preset full -DCF_WITH_PQ=ON` is a build of its own, with its own stack sizes.
 
 State of 2026-12-26, by Claude-Platform. Check each line against the tree and the runs
 before you build on it. Delete this file in the commit that finishes its last step
@@ -15,7 +15,9 @@ bench.yml from `main`, `page.py` and `hard.py`.
 2.16.0 is dated and on its way: `claude/batch-19` to `dev`, then `dev` to `main`. Every card
 of it is done, and its code was reviewed by its author alone.
 
-2.17.0 is the writers that need a schema: W-6 to W-9 (docs/plan/W-writers.md).
+2.17.0: the writers that need a schema are done (W-6 to W-9). Left: one full CI of
+`claude/batch-19` and the sizes tables from its log; speed, reading first and then
+writing against rivals; the review and the release (#415).
 
 What is below this section is older.
 

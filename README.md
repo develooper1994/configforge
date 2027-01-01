@@ -132,10 +132,10 @@ program above, runs it, and compares both blocks with it.
 
 The library has its own reader for each format below; there is nothing to install.
 
-| | Read and write | Read | With your schema, read |
+| | Read and write | Read | With your schema |
 | --- | --- | --- | --- |
 | Text | JSON, JSON Lines, JSON5/JSONC, TOML, YAML, INI, `.properties`, KDL, HCL, HOCON, XML, XML plist, CSV, TSV | `.env`, HTML | |
-| Binary | CBOR, MessagePack, BSON, UBJSON, Smile, binary plist, Ion, bencode | Avro, TLV (a layout in C) | Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto |
+| Binary | CBOR, MessagePack, BSON, UBJSON, Smile, binary plist, Ion, bencode, Avro | TLV (a layout in C) | Protocol Buffers, Thrift, FlatBuffers, Cap'n Proto, read and written |
 
 TLV can also be edited in place. SQLite is a source and a store
 (`CF_WITH_SQLITE`), and `convert --to sql` writes a SQLite or PostgreSQL script.

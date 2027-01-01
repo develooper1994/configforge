@@ -471,3 +471,7 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | W-3 | Writers of HOCON and HCL | 8408695f | W-writers.md |
 | W-4 | Writers of property lists, XML and binary | 47c59841 | W-writers.md |
 | W-5 | Writers of Bencode and Ion | fd189005 | W-writers.md |
+| W-6 | A writer of Protocol Buffers by a descriptor set | bcf19e85 | W-writers.md |
+| W-7 | A writer of Thrift by its compiler's JSON | c3421b28 | W-writers.md |
+| W-8 | A writer of Avro's container file | 4e59b30f | W-writers.md |
+| W-9 | Writers of FlatBuffers and Cap'n Proto by their schemas | 97da5224 | W-writers.md |

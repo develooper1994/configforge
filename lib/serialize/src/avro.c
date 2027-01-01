@@ -29,8 +29,15 @@
 
 #if CF_WITH_AVRO
 
-#define AV_TYPES_MAX 256u
+#define AV_TYPES_MAX 1024u
 #define AV_SYNC 16u
+/* The levels of the schema's JSON: an object, its list, an object of that and a union
+   for each of the document's. */
+#if CF_MAX_DEPTH > 255
+static const int av_json_depth = CF_DEPTH_CEILING;
+#else
+static const int av_json_depth = (4 * CF_MAX_DEPTH) + 4;
+#endif
 /* Values that take no byte, over the bytes read: past it they are a bomb. */
 #define AV_HOLLOW_MAX 4096u
 
@@ -196,7 +203,7 @@ static cf_bool av_more(av_build* b, unsigned up, unsigned* id) {
         av_type*       more;
 
         if (cap > AV_TYPES_MAX) {
-            return av_bad(b, CF_REASON_BUDGET, "a schema with more than 256 types");
+            return av_bad(b, CF_REASON_BUDGET, "a schema with more than 1024 types");
         }
         more = (av_type*)cfi_bin_work(b->b, (size_t)cap * sizeof *more);
         if (more == NULL) {
@@ -327,7 +334,7 @@ static av_place av_where(const av_build* b, const char* name, size_t n) {
 }
 
 static cf_bool av_push(av_build* b, av_place in, unsigned type) {
-    if ((b->depth + 1) >= CF_MAX_DEPTH) {
+    if ((b->depth + 1) >= av_json_depth) {
         return av_bad(b, CF_REASON_DEPTH,
                       "an Avro schema nested deeper than the limit");
     }
@@ -592,7 +599,7 @@ static cf_bool av_whole(const av_type* t) {
                : CF_FALSE;
 }
 
-/* No field of the record before `k` has its name; a schema has 256 types at most. */
+/* No field of the record before `k` has its name; a schema has 1024 types at most. */
 static cf_bool av_apart(const av_schema* a, const av_type* t, unsigned k) {
     const av_str* const label = &a->is[k].label;
     unsigned            i     = t->first;
@@ -683,7 +690,7 @@ static cf_bool av_read_schema(av_scan* s, size_t start, const char* p, size_t n)
     b.s     = &s->s;
     b.depth = -1;
     b.pool  = (char*)cfi_bin_work(&s->b, n + 1u);
-    b.stack = (av_level*)cfi_bin_work(&s->b, (size_t)CF_MAX_DEPTH * sizeof *b.stack);
+    b.stack = (av_level*)cfi_bin_work(&s->b, (size_t)av_json_depth * sizeof *b.stack);
     if ((b.pool == NULL) || (b.stack == NULL)) {
         return cfi_bin_fail(&s->b, start, CF_REASON_STORAGE,
                             "an Avro schema needs work storage of its sink, which "
@@ -697,6 +704,7 @@ static cf_bool av_read_schema(av_scan* s, size_t start, const char* p, size_t n)
     sink.ctx          = &b;
     sink.reserve_text = av_reserve_text;
     sink.reserve_work = av_reserve_work;
+    sink.max_depth    = (size_t)av_json_depth;
     (void)cf_fmt(name, sizeof name, "%s, the schema", s->b.name);
     cf_blob_mem(&in, p, n, name);
     if ((json == NULL) || !json->decode(&in, &sink, s->b.err)) {
@@ -1274,16 +1282,25 @@ static cf_bool av_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     return av_document(&s);
 }
 
+#if CF_WITH_EMIT && CF_WITH_DOM
+#define AV_WRITES CF_CODEC_WRITE
+#define AV_TREE cfi_avro_encode
+#else
+#define AV_WRITES 0u
+#define AV_TREE NULL
+#endif
+
 const cf_codec cf_codec_avro = {sizeof(cf_codec),
                                 "avro",
                                 ".avro",
                                 CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS |
-                                    CF_CODEC_BINARY,
+                                    CF_CODEC_BINARY | AV_WRITES,
                                 av_decode,
                                 NULL,
                                 0,
                                 NULL,
                                 NULL,
-                                AV_STREAM};
+                                AV_STREAM,
+                                AV_TREE};
 
 #endif /* CF_WITH_AVRO */

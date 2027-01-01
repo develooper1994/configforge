@@ -275,7 +275,8 @@ const cf_codec cf_codec_bencode = {sizeof(cf_codec),
                                    sizeof(be_enc),
                                    NULL,
                                    NULL,
-                                   BE_STREAM};
+                                   BE_STREAM,
+                                   NULL};
 #else
 const cf_codec cf_codec_bencode = {sizeof(cf_codec),
                                    "bencode",
@@ -286,7 +287,8 @@ const cf_codec cf_codec_bencode = {sizeof(cf_codec),
                                    0,
                                    NULL,
                                    NULL,
-                                   BE_STREAM};
+                                   BE_STREAM,
+                                   NULL};
 #endif
 
 #endif /* CF_WITH_BENCODE */

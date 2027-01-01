@@ -210,6 +210,7 @@ static const cf_codec kv_codec = {sizeof(cf_codec),
                                   sizeof(kv_enc),
                                   NULL,
                                   NULL,
+                                  NULL,
                                   NULL};
 
 /* A codec that reads only through decode_self, with data of its own: what
@@ -224,6 +225,7 @@ static const cf_codec cf_kv_self_codec = {sizeof(cf_codec),
                                           0,
                                           kv_self_decode,
                                           kv_prefix,
+                                          NULL,
                                           NULL};
 
 #endif /* CONFIGFORGE_TESTS_CF_KV_CODEC_H */

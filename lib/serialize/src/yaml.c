@@ -1607,7 +1607,8 @@ const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 sizeof(yaml_enc),
                                 NULL,
                                 NULL,
-                                YAML_STREAM};
+                                YAML_STREAM,
+                                NULL};
 
 #else /* !CF_WITH_EMIT: read only */
 
@@ -1620,7 +1621,8 @@ const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 0,
                                 NULL,
                                 NULL,
-                                YAML_STREAM};
+                                YAML_STREAM,
+                                NULL};
 
 #endif /* CF_WITH_EMIT */
 

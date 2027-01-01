@@ -139,6 +139,8 @@ int codec_schema_option(codec_schema* s, const char* arg, const char* next);
 /* Whether the options go together: --schema with --message and --as, or none; and
    --extensions with the one kind that has them. */
 cf_bool codec_schema_whole(const codec_schema* s, const char* as);
+/* Whether a schema describes documents of the format `name`. */
+cf_bool codec_schema_kind(const char* name);
 /* The codec that reads by `s`, whose schema is of the kind `as`: 0 with *out set,
    else 2 with the reason on stderr. */
 int codec_schema_open(codec_schema* s, const char* as, cf_arena* ar,

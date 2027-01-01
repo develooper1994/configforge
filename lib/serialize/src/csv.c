@@ -536,11 +536,11 @@ static cf_bool csv_decode_stream(const cf_codec* self, cf_feed* in,
 #endif
 
 const cf_codec cf_codec_csv = {
-    sizeof(cf_codec), "csv",     ".csv", CSV_CAPS, csv_decode,
-    CSV_ENCODER,      CSV_STATE, NULL,   NULL,     CSV_STREAM};
+    sizeof(cf_codec), "csv", ".csv", CSV_CAPS,   csv_decode, CSV_ENCODER,
+    CSV_STATE,        NULL,  NULL,   CSV_STREAM, NULL};
 
 const cf_codec cf_codec_tsv = {
-    sizeof(cf_codec), "tsv",     ".tsv;.tab", CSV_CAPS, tsv_decode,
-    TSV_ENCODER,      CSV_STATE, NULL,        NULL,     CSV_STREAM};
+    sizeof(cf_codec), "tsv", ".tsv;.tab", CSV_CAPS,   tsv_decode, TSV_ENCODER,
+    CSV_STATE,        NULL,  NULL,        CSV_STREAM, NULL};
 
 #endif /* CF_WITH_CSV */

@@ -895,7 +895,8 @@ scripts/bench/hard.py --add results.json` adds to it, and `run.py --scope full -
 * **Not measured in this round:** one thread against every thread (no
   library here parses in parallel), printing speed for any format but JSON
   (D-167, P-11, P-11b: ConfigForge, yyjson, RapidJSON and cJSON, all
-  compact; the other formats' writers are not yet), and in-situ and lazy
+  compact; the binary formats' writers came later, see "Writing against other
+  libraries"), and in-situ and lazy
   reading as modes of their own.
 
 ### What the fastest libraries do
@@ -1230,6 +1231,15 @@ Cap'n Proto 1.0.1. Not among the comparison's programs.
 - A packed message is measured by the bits of its tags and then unpacked without a question
   for each byte, as Cap'n Proto's own library does: a quarter less work on records, and 1.2
   to 2.7 times the speed where the rest is the same.
+- After the table (2.17.0): a length, an offset and a number of 2, 4 and 8 bytes are one
+  load (`cfi_little_of`) and no loop over their bytes, and what a field of FlatBuffers
+  takes is worked out once for its type. FlatBuffers' records take 17 and 9% less work
+  with GCC and Clang and are read 19 and 8% faster; Cap'n Proto's 14 and 5% less, 12%
+  faster with GCC and level with Clang; its texts 19 and 3% less, 23% faster and level.
+- Thrift's, after the table too: a number is one load in every binary reader that has the
+  high byte first (`cfi_bin_big`), its sign is asked of no branch, and the fields of a
+  struct are read in one loop. Binary records take 15 and 12% less work with GCC and Clang
+  and are read 19 and 11% faster; compact ones 8% less, 4% faster and level.
 - FlatBuffers' generated code, which checks the buffer and then takes each value from where
   it lies, is 8 to 17 times as fast as ours. That format is made to be read in place, and a
   reader that gives every value away does not compete with it.
@@ -1241,8 +1251,8 @@ Measured 2027-01-01, `cfb_compare --mode write`: JSON without blanks, MiB of out
 a second, medians of 7 rounds in turn, 1 MB documents, one cloud VM of 4 cores. The
 document is read before the clock starts. Ours is a list of events given to the
 encoder, in a buffer whose size is known; the others print the tree they hold into a
-buffer that they grow. Only JSON's rivals have a writer in the comparison, so no other
-format's is here yet.
+buffer that they grow. The binary formats are
+after it.
 
 | Document | ours | yyjson | RapidJSON | cJSON | ours for one of yyjson's, GCC and Clang |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -1268,6 +1278,64 @@ before, by callgrind, a list of integers takes half the work, and reals take 14 
 less. What is left behind are long numbers, at half of yyjson's speed: a real of
 seventeen digits is first tried as a short one, which most reals of a configuration are
 and which would cost those a third more the other way about.
+
+The binary formats, the same way, but as the time of the other library for one of ours,
+GCC and Clang: above 1, ours is faster. Time, because the outputs differ in length:
+ConfigForge is not told how many members a map has and writes the long form of the
+count, where the others are told. libbson, mpack and tinycbor are given the same kind of
+list as ours, and msgpack-c packs the tree that it read.
+
+| Document | MessagePack: mpack | MessagePack: msgpack-c | CBOR: tinycbor | BSON: libbson |
+| --- | ---: | ---: | ---: | ---: |
+| `keys-prefix` | 2.52, 2.50 | 1.40, 1.59 | 1.26, 1.22 | 3.03, 2.57 |
+| `records` | 1.61, 1.79 | 1.46, 1.44 | 1.15, 1.21 | 2.11, 1.63 |
+| `strings-plain` | 0.98, 0.93 | 1.16, 1.14 | 1.41, 1.25 | 1.32, 1.18 |
+| `strings-utf8` | 0.93, 0.97 | 1.17, 1.21 | 1.35, 1.28 | 1.24, 1.52 |
+| `array-huge` | 0.86, 0.83 | 1.28, 1.46 | 1.31, 1.36 | 1.29, 1.02 |
+| `numbers-int` | 0.95, 0.98 | 1.54, 1.62 | 1.12, 1.29 | 1.42, 1.12 |
+| `nest-deep` | 0.92, 0.82 | 1.32, 1.22 | 1.43, 1.69 | 1.96, 1.49 |
+| `table-wide` | 0.66, 0.89 | 2.21, 2.35 | 1.43, 1.76 | 2.01, 1.70 |
+| `numbers-edge` | 0.63, 0.63 | 1.20, 1.21 | 1.93, 2.12 | 1.36, 1.13 |
+| `mixed` | 0.71, 0.98 | 1.84, 1.99 | 1.28, 1.60 | 1.82, 1.59 |
+
+BSON and CBOR are ahead everywhere. Against mpack, names and records are ahead, texts and
+short integers about level, and other numbers and small values behind: each of ours is a
+call through the sink's table, and mpack's is a direct one. What a value takes when its
+buffer is nearly full is a function of its own now, which the usual value does not carry
+(8 to 15% less time for `mixed`), and the sign of a CBOR integer is worked out and not
+asked about (20 to 25% less for `numbers-int`). A real's length worked out in the same way
+made GCC's code slower, and was taken back. Reals were at 0.47 of mpack's speed: each was made a single and back to
+see whether that holds it. Now its bits say so, with no conversion, in MessagePack, CBOR,
+UBJSON and Ion alike, which is 30% fewer instructions for a list of reals and long
+integers, and half the wrong guesses. The new way was held against the old one on every
+single there is, its neighbours, and 900 million other reals.
+
+**Protocol Buffers**, against upb, Google's own encoder in C: MiB of output a second, GCC
+and Clang. They do not hold the same thing. upb encodes a message that it has, whose
+fields are known and whose lists are arrays; `cf_dom_write` is given a document of names
+and values, as a YAML file is read into, and finds and checks each field by the schema.
+
+| Document | ours | upb | ours for one of upb's | against the version before, GCC |
+| --- | ---: | ---: | ---: | ---: |
+| integers of 1 to 50 bits, packed | 134, 340 | 213, 260 | 0.63, 1.31 | 3.4 |
+| integers below 128, packed | 66, 64 | 1406, 1348 | 0.05, 0.05 | 4.4 |
+| doubles, packed | 692, 816 | 23745, 28042 | 0.03, 0.03 | 3.4 |
+| records of 8 fields | 198, 215 | 972, 1033 | 0.20, 0.21 | 1.5 |
+| messages in messages | 49, 44 | 276, 249 | 0.18, 0.18 | 1.4 |
+| texts of 20 to 90 bytes | 1087, 990 | 4350, 3969 | 0.25, 0.25 | 1.5 |
+
+upb is far ahead, and will be where the message is there already: a list of doubles is
+one copy for it, and here a walk over 125,000 nodes of a tree. What could be had was
+taken: a packed list is written from its first number to its last, with nothing noted of
+each; a number's groups of seven bits are made in one word, and how many there are is
+counted and not asked about; and the message is written in the caller's buffer where it
+fits. 35,000 random messages come out as Google's `protobuf` writes them, in buffers that
+fit, that are one byte short, and of half the length. The rest of the time is the walk.
+
+A walk over a tree is a walk through memory, so a node is small: 72 bytes where it was
+104. That serves every format: a tree of many keys or a long list is read 12 to 25 %
+faster (JSON, TOML and YAML `table-wide`, JSON `array-huge` and `mixed`); one that is
+mostly text is read as before.
 
 ## One document on many cores
 

@@ -237,6 +237,7 @@ BUFFER_OVERRUN_L2 lib/serialize/src/ion.c ion_decode_stream
 BUFFER_OVERRUN_L2 lib/serialize/src/msgpack.c mp_decode_stream
 BUFFER_OVERRUN_L2 lib/serialize/src/msgpack.c mp_decode_with
 BUFFER_OVERRUN_L2 lib/serialize/src/protobuf.c cfi_protobuf_decode
+BUFFER_OVERRUN_L2 lib/serialize/src/protobuf.c cfi_protobuf_tables
 BUFFER_OVERRUN_L2 lib/serialize/src/smile.c sm_decode_stream
 BUFFER_OVERRUN_L2 lib/serialize/src/smile.c sm_decode_with
 BUFFER_OVERRUN_L2 lib/serialize/src/thrift.c cfi_thrift_decode
@@ -288,3 +289,7 @@ PULSE_UNINITIALIZED_VALUE lib/numeric/src/numeric.c gen_digits_product
 # z >> 6 has 58 bits, nine sevens at most, and the ten bytes begin with `at` 9;
 # Infer has no bound for the rounds.
 BUFFER_OVERRUN_L2 lib/serialize/src/smile_emit.c sm_put_vint
+
+# cfi_flatbuffers_mark says yes only for an identifier of four letters; Infer keeps the
+# "" that fb_text_at begins with.
+BUFFER_OVERRUN_L1 lib/serialize/src/flatbuffers_emit.c fw_head

@@ -207,8 +207,34 @@ CF_NODISCARD cf_bool cfi_bin_row(cfi_bin* s, cfi_row* r);
 #endif
 
 /* The next byte, and the next `n`, at most 8, as a big-endian number: read past. */
-CF_NODISCARD cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c);
-CF_NODISCARD cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits);
+CF_NODISCARD cf_bool cfi_bin_next_far(cfi_bin* s, size_t start, unsigned* c);
+
+CF_NODISCARD CF_INLINE cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c) {
+    cf_bool ok = CF_TRUE;
+
+    if (cfi_view_left(&s->v) != 0u) {
+        *c     = (unsigned)*s->v.p;
+        s->v.p = &s->v.p[1];
+    } else {
+        ok = cfi_bin_next_far(s, start, c);
+    }
+    return ok;
+}
+
+CF_NODISCARD cf_bool cfi_bin_big_far(cfi_bin* s, size_t start, size_t n, cf_u64* bits);
+
+CF_NODISCARD CF_INLINE cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n,
+                                           cf_u64* bits) {
+    cf_bool ok = CF_TRUE;
+
+    if ((n != 0u) && (n <= 8u) && (cfi_view_left(&s->v) >= 8u)) {
+        *bits  = cfi_big_at(s->v.p, 8u) >> (64u - (8u * n));
+        s->v.p = &s->v.p[n];
+    } else {
+        ok = cfi_bin_big_far(s, start, n, bits);
+    }
+    return ok;
+}
 
 #if CF_WITH_BSON || CF_WITH_UBJSON || CF_WITH_SMILE || CF_WITH_ION || CF_WITH_AVRO ||  \
     CF_WITH_PROTOBUF || CF_WITH_THRIFT || CF_WITH_FLATBUFFERS || CF_WITH_CAPNP ||      \

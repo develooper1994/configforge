@@ -60,7 +60,31 @@ bool parse(const char* p, size_t n, bool strict, Touch& t) {
     return ok;
 }
 
-const Adapter a = {"msgpack-c", "msgpack-c", "msgpack", CFB_VERSION, parse};
+#ifndef CFB_PARSE_ONLY
+// msgpack_pack_object over the tree that was read, into a buffer that it grows.
+bool write(const char* p, size_t n, void (*begin)(), void (*end)(), WriteResult& out) {
+    msgpack_unpacked u;
+    msgpack_sbuffer  to;
+    msgpack_packer   pk;
+    size_t           at = 0;
+    msgpack_unpacked_init(&u);
+    msgpack_sbuffer_init(&to);
+    bool ok = msgpack_unpack_next(&u, p, n, &at) == MSGPACK_UNPACK_SUCCESS;
+    if (ok) {
+        begin();
+        msgpack_packer_init(&pk, &to, msgpack_sbuffer_write);
+        ok = msgpack_pack_object(&pk, u.data) == 0;
+        end();
+        cfb_count_written(out, to.data, to.size);
+    }
+    msgpack_sbuffer_destroy(&to);
+    msgpack_unpacked_destroy(&u);
+    return ok;
+}
+#endif
+
+const Adapter a = {"msgpack-c", "msgpack-c", "msgpack", CFB_VERSION,
+                   parse CFB_WRITE_NO_LOOKUP(write)};
 Registrar     r(&a);
 
 } // namespace

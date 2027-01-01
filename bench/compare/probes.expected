@@ -1,7 +1,3 @@
-configforge msgpack strict invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
-configforge msgpack loose invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
-configforge bson strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
-configforge bson loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge ubjson strict
 configforge ubjson loose
 configforge smile strict
@@ -22,6 +18,10 @@ configforge kdl strict
 configforge kdl loose
 configforge plist strict
 configforge plist loose
+configforge msgpack strict invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
+configforge msgpack loose invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
+configforge bson strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
+configforge bson loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge json strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge json loose invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge yaml strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read

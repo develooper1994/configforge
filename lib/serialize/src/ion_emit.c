@@ -26,7 +26,6 @@
 #include "ion_internal.h"
 #include "sink_internal.h"
 
-#include <float.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -211,25 +210,18 @@ static void ion_integer(cf_sink* out, cf_i64 i) {
 #if CF_WITH_REAL
 /* A zero is a float of no byte, a real that a single has is one of four. */
 static void ion_real(cf_sink* out, double d) {
-    const cf_u64 bits = cf_f64_bits(d);
+    const cf_u64 bits   = cf_f64_bits(d);
+    cf_u32       single = 0u;
 
     if (bits == 0u) {
         cfi_sink_putc(out, '\x40');
         return;
     }
-    /* A double past FLT_MAX is not converted: that is undefined. The single is judged
-       by its stored bits. */
-    if ((d <= (double)FLT_MAX) && (d >= -(double)FLT_MAX)) {
-        const float f      = (float)d;
-        cf_u32      single = 0u;
-
-        (void)memcpy(&single, &f, sizeof single);
-        if (cf_f64_bits(cf_f64_from_f32_bits(single)) == bits) {
-            ion_big(out, 0x44u, (cf_u64)single, 4u);
-            return;
-        }
+    if (cfi_real_single(bits, &single)) {
+        ion_big(out, 0x44u, (cf_u64)single, 4u);
+    } else {
+        ion_big(out, 0x48u, bits, 8u);
     }
-    ion_big(out, 0x48u, bits, 8u);
 }
 #endif
 

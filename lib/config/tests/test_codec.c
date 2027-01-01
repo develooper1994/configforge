@@ -125,6 +125,7 @@ static void test_no_file(void) {
                                    0,
                                    NULL,
                                    NULL,
+                                   NULL,
                                    NULL};
     cf_error              err   = CF_ERROR_INIT;
     cf_builder*           b     = cf_build(NULL);
@@ -258,9 +259,10 @@ static void test_registered_refusals(void) {
                                       0,
                                       NULL,
                                       NULL,
+                                      NULL,
                                       NULL};
     static const cf_codec mute     = {
-        sizeof(cf_codec), "mute", ".m", 0, NULL, NULL, 0, NULL, NULL, NULL};
+        sizeof(cf_codec), "mute", ".m", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL};
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b   = cf_build(NULL);
     cf_config*  c;

@@ -329,7 +329,7 @@ cf_bool cfi_bin_fail_u(cfi_bin* s, size_t start, int reason, const char* what,
     return CF_FALSE;
 }
 
-cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c) {
+cf_bool cfi_bin_next_far(cfi_bin* s, size_t start, unsigned* c) {
     if (!cfi_view_has(&s->v, 1u)) {
         return cfi_bin_fail(s, start, CF_REASON_TRUNCATED,
                             "the document ends inside a value");
@@ -339,21 +339,16 @@ cf_bool cfi_bin_next(cfi_bin* s, size_t start, unsigned* c) {
     return CF_TRUE;
 }
 
-cf_bool cfi_bin_big(cfi_bin* s, size_t start, size_t n, cf_u64* bits) {
+cf_bool cfi_bin_big_far(cfi_bin* s, size_t start, size_t n, cf_u64* bits) {
     cf_u64 v = 0u;
+    size_t i;
 
     if (!cfi_view_has(&s->v, n)) {
         return cfi_bin_fail(s, start, CF_REASON_TRUNCATED,
                             "the document ends inside a value");
     }
-    if ((n != 0u) && (n <= 8u) && (cfi_view_left(&s->v) >= 8u)) {
-        v = cfi_big_at(s->v.p, 8u) >> (64u - (8u * n));
-    } else {
-        size_t i;
-
-        for (i = 0; i < n; ++i) {
-            v = (v << 8) | (cf_u64)s->v.p[i];
-        }
+    for (i = 0; i < n; ++i) {
+        v = (v << 8) | (cf_u64)s->v.p[i];
     }
     s->v.p = &s->v.p[n];
     *bits  = v;

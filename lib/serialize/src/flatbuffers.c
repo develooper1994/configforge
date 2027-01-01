@@ -19,6 +19,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+#include "flatbuffers_internal.h"
 #include "schema_internal.h"
 #include "window_internal.h"
 
@@ -31,35 +32,9 @@
  * The format
  * ------------------------------------------------------------------ */
 
-typedef struct fb_bytes {
-    const unsigned char* p;
-    size_t               n;
-} fb_bytes;
-
-typedef struct fb_str {
-    const char* p;
-    size_t      n;
-} fb_str;
-
-/* A table: where it is and where its list of fields is, which the two bytes at each
-   place of are a field's distance from the table, or 0. */
-typedef struct fb_table {
-    size_t   at;
-    size_t   list;
-    unsigned fields; /* how many the list has */
-    unsigned size;
-} fb_table;
-
 /* `width` bytes, the low one first. They are there. */
-static cf_u64 fb_number(const fb_bytes* b, size_t at, unsigned width) {
-    cf_u64   x = 0u;
-    unsigned i = width;
-
-    while (i != 0u) {
-        --i;
-        x = (x << 8) | (cf_u64)b->p[at + i];
-    }
-    return x;
+CF_INLINE cf_u64 fb_number(const fb_bytes* b, size_t at, unsigned width) {
+    return cfi_little_of(&b->p[at], width);
 }
 
 static cf_bool fb_fits(const fb_bytes* b, size_t at, cf_u64 n) {
@@ -175,31 +150,6 @@ static const char* fb_text_at(const fb_bytes* b, size_t at, fb_str* s) {
  * The schema: reflection.fbs, by the numbers of its fields
  * ------------------------------------------------------------------ */
 
-/* reflection.BaseType */
-typedef enum fb_base {
-    FB_NONE = 0,
-    FB_UTYPE,
-    FB_BOOL,
-    FB_BYTE,
-    FB_UBYTE,
-    FB_SHORT,
-    FB_USHORT,
-    FB_INT,
-    FB_UINT,
-    FB_LONG,
-    FB_ULONG,
-    FB_FLOAT,
-    FB_DOUBLE,
-    FB_STRING,
-    FB_VECTOR,
-    FB_OBJECT,
-    FB_UNION,
-    FB_ARRAY,
-    FB_VECTOR64
-} fb_base;
-
-#define FB_BASES 19u
-
 /* reflection.Schema */
 #define FB_SCHEMA_OBJECTS 0u
 #define FB_SCHEMA_ENUMS 1u
@@ -209,6 +159,7 @@ typedef enum fb_base {
 #define FB_NAME 0u
 #define FB_MEMBERS 1u /* the fields of an object, the values of an enum */
 #define FB_OBJECT_IS_STRUCT 2u
+#define FB_OBJECT_ALIGN 3u
 #define FB_OBJECT_BYTES 4u
 #define FB_ENUM_UNDERLYING 3u
 /* reflection.Field */
@@ -225,47 +176,6 @@ typedef enum fb_base {
 #define FB_TYPE_ELEMENT 1u
 #define FB_TYPE_INDEX 2u
 #define FB_TYPE_FIXED 3u
-
-/* A type. */
-typedef struct fb_type {
-    fb_base  base;
-    fb_base  elem;  /* of a vector and an array */
-    unsigned index; /* of the object or the enum, from 1; 0 for none */
-    unsigned fixed; /* how many an array has */
-} fb_type;
-
-/* An object: a table or a struct. */
-typedef struct fb_def {
-    fb_str           name;
-    size_t           list; /* the first of the offsets to its fields */
-    unsigned         n;
-    cf_bool          is_struct;
-    unsigned         bytes;  /* of a struct */
-    struct fb_field* fields; /* by their numbers; NULL until it is needed */
-    unsigned         most;   /* past the last field that has to be there */
-} fb_def;
-
-typedef struct fb_field {
-    fb_str   name;
-    fb_type  type;
-    unsigned at; /* in a struct */
-    cf_bool  required;
-    cf_bool  wide; /* by an offset of 64 bits */
-    cf_bool  is;
-} fb_field;
-
-/* The schema, with what is wrong with it and where when something is. */
-typedef struct fb_schema {
-    fb_bytes    b;
-    const char* wrong;
-    size_t      at;
-    cf_u64      objects;
-    size_t      object; /* the first of the offsets to them */
-    cf_u64      enums;
-    size_t      enumeration;
-    fb_table    root;
-    cf_u64      walked; /* by the check */
-} fb_schema;
 
 static cf_bool fb_bad(fb_schema* c, size_t at, const char* wrong) {
     if (c->wrong == NULL) {
@@ -463,6 +373,7 @@ static cf_bool fb_get_object(fb_schema* c, cf_u64 i, fb_def* d) {
     d->is_struct =
         (fb_get(c, &t, FB_OBJECT_IS_STRUCT, 1u, 0u) != 0u) ? CF_TRUE : CF_FALSE;
     d->bytes = (unsigned)fb_get(c, &t, FB_OBJECT_BYTES, 4u, 0u);
+    d->align = (unsigned)fb_get(c, &t, FB_OBJECT_ALIGN, 4u, 0u);
     if (n > (cf_u64)0x7FFFu) {
         return fb_bad(c, t.at, "more fields than a table can have");
     }
@@ -606,39 +517,12 @@ cf_bool cfi_flatbuffers_check(const cf_codec_schema* schema, cf_error* err) {
  * The document
  * ------------------------------------------------------------------ */
 
-typedef enum fb_in { FB_IN_TABLE = 0, FB_IN_STRUCT, FB_IN_LIST } fb_in;
-
-/* What is open. */
-typedef struct fb_open {
-    fb_in        in;
-    unsigned     of; /* a table's and a struct's object */
-    fb_table     table;
-    size_t       at;    /* of a struct; of a list, its first element */
-    cf_u64       next;  /* the number of the field, or of the element, that is next */
-    cf_u64       n;     /* how many there are */
-    fb_type      type;  /* of an element */
-    unsigned     each;  /* and its bytes */
-    size_t       which; /* the types of a list of unions, a byte each */
-    cfi_row_next row;
-} fb_open;
-
-typedef struct fb_scan {
-    cfi_bin                b;
-    fb_bytes               doc;
-    fb_schema              c;
-    const cf_codec_schema* schema;
-    fb_def*                defs;
-    fb_open*               stack;
-    int                    depth;
-    cf_u64                 walked;
-} fb_scan;
-
 static cf_bool fb_wrong(fb_scan* s, size_t at, const char* wrong) {
     return cfi_bin_fail(&s->b, at, CF_REASON_STRUCTURE, wrong);
 }
 
 /* The schema does not say what it has to: the program's fault, not the document's. */
-static cf_bool fb_senseless(fb_scan* s, const char* what, const fb_str* in) {
+cf_bool cfi_flatbuffers_senseless(fb_scan* s, const char* what, const fb_str* in) {
     (void)cf_error_set(s->b.err, CF_E_DEFINITION, NULL, s->schema->name,
                        "schema '%s': %s '%S'", s->schema->name, what, in->p, in->n);
     cf_error_place(s->b.err, CF_REASON_STRUCTURE, 0, 0);
@@ -663,7 +547,7 @@ static cf_u64 fb_cost(const fb_str* name) {
 }
 
 /* The bytes of a value of `type` where it is. */
-static cf_u64 fb_each(const fb_scan* s, fb_base base, const fb_type* type) {
+cf_u64 cfi_flatbuffers_each(const fb_scan* s, fb_base base, const fb_type* type) {
     /* A fixed array's elements are of no array (fb_sound). */
     const fb_base one = (base == FB_ARRAY) ? type->elem : base;
     cf_u64        n   = (cf_u64)fb_width(one);
@@ -689,17 +573,17 @@ static cf_bool fb_check_struct(fb_scan* s, const fb_def* d) {
             (f->type.base == FB_VECTOR) || (f->type.base == FB_UNION) ||
             (((f->type.base == FB_OBJECT) || (f->type.elem == FB_OBJECT)) &&
              (s->defs[f->type.index - 1u].is_struct == CF_FALSE))) {
-            return fb_senseless(s, "a struct that cannot be, ", &d->name);
+            return cfi_flatbuffers_senseless(s, "a struct that cannot be, ", &d->name);
         }
-        end = (cf_u64)f->at + fb_each(s, f->type.base, &f->type);
+        end = (cf_u64)f->at + cfi_flatbuffers_each(s, f->type.base, &f->type);
     }
     return (end <= (cf_u64)d->bytes)
                ? CF_TRUE
-               : fb_senseless(s, "a struct past its size, ", &d->name);
+               : cfi_flatbuffers_senseless(s, "a struct past its size, ", &d->name);
 }
 
 /* The fields of an object in the order of their numbers. */
-static cf_bool fb_ready(fb_scan* s, fb_def* d) {
+cf_bool cfi_flatbuffers_ready(fb_scan* s, fb_def* d) {
     fb_schema* const c = &s->c;
     unsigned         i;
 
@@ -720,7 +604,8 @@ static cf_bool fb_ready(fb_scan* s, fb_def* d) {
             id = (unsigned)fb_get(c, &t, FB_FIELD_ID, 2u, 0u);
         }
         if ((c->wrong != NULL) || (id >= d->n) || (d->fields[id].is != CF_FALSE)) {
-            return fb_senseless(s, "two fields of one number in", &d->name);
+            return cfi_flatbuffers_senseless(s, "two fields of one number in",
+                                             &d->name);
         }
         f     = &d->fields[id];
         f->is = CF_TRUE;
@@ -730,18 +615,29 @@ static cf_bool fb_ready(fb_scan* s, fb_def* d) {
         f->wide = (fb_get(c, &t, FB_FIELD_OFFSET64, 1u, 0u) != 0u) ? CF_TRUE : CF_FALSE;
         if (!fb_get_name(c, &t, FB_NAME, &f->name) ||
             !fb_get_type(c, &t, FB_FIELD_TYPE, &f->type) || !fb_sound(&f->type)) {
-            return fb_senseless(s, "a field that cannot be, in", &d->name);
+            return cfi_flatbuffers_senseless(s, "a field that cannot be, in", &d->name);
         }
         if ((f->required != CF_FALSE) && (id >= d->most)) {
             d->most = id + 1u;
         }
+        f->each = cfi_flatbuffers_each(s, f->type.base, &f->type);
+        f->cost = fb_cost(&f->name);
+    }
+    for (i = 1u; i < d->n; ++i) {
+        fb_field* const      f      = &d->fields[i];
+        const fb_type* const before = &d->fields[i - 1u].type;
+
+        f->kinds = (((f->type.base == FB_UNION) || (f->type.elem == FB_UNION)) &&
+                    ((before->base == FB_UTYPE) || (before->elem == FB_UTYPE)))
+                       ? CF_TRUE
+                       : CF_FALSE;
     }
     return (d->is_struct != CF_FALSE) ? fb_check_struct(s, d) : CF_TRUE;
 }
 
 /* The value numbered `bits` of the enum `index`: its name, and its type of a union. */
-static cf_bool fb_named(fb_scan* s, unsigned index, cf_u64 bits, fb_str* name,
-                        fb_type* type) {
+cf_bool cfi_flatbuffers_named(fb_scan* s, unsigned index, cf_u64 bits, fb_str* name,
+                              fb_type* type) {
     fb_schema* const c    = &s->c;
     size_t           list = 0u;
     cf_u64           lo   = 0u;
@@ -782,6 +678,32 @@ static cf_bool fb_named(fb_scan* s, unsigned index, cf_u64 bits, fb_str* name,
     return CF_FALSE;
 }
 
+#if CF_WITH_EMIT && CF_WITH_DOM
+unsigned cfi_flatbuffers_symbols(fb_scan* s, unsigned index) {
+    fb_table t;
+    size_t   list = 0u;
+    cf_u64   n    = 0u;
+
+    /* Whole, since the schema was checked; and it has no more than it has bytes. */
+    return fb_get_enum(&s->c, (cf_u64)index - 1u, &t, &n, &list) ? (unsigned)n : 0u;
+}
+
+cf_bool cfi_flatbuffers_symbol(fb_scan* s, unsigned index, unsigned i, fb_str* name,
+                               cf_u64* bits) {
+    fb_schema* const c    = &s->c;
+    size_t           list = 0u;
+    cf_u64           n    = 0u;
+    fb_table         t;
+
+    if (!fb_get_enum(c, (cf_u64)index - 1u, &t, &n, &list) || ((cf_u64)i >= n) ||
+        !fb_get_nth(c, list, (cf_u64)i, &t) || !fb_get_name(c, &t, FB_NAME, name)) {
+        return CF_FALSE;
+    }
+    *bits = fb_get(c, &t, FB_VALUE_NUMBER, 8u, 0u);
+    return CF_TRUE;
+}
+#endif
+
 /* A container more. */
 static fb_open* fb_push(fb_scan* s, size_t at, fb_in in, const fb_str* name) {
     const cf_doc_sink* const out = s->b.out;
@@ -812,7 +734,7 @@ static cf_bool fb_enter(fb_scan* s, size_t at, unsigned index, const fb_str* nam
     fb_open*      o;
 
     (void)memset(&t, 0, sizeof t);
-    if (!fb_ready(s, d)) {
+    if (!cfi_flatbuffers_ready(s, d)) {
         return CF_FALSE;
     }
     if (d->is_struct == CF_FALSE) {
@@ -908,7 +830,7 @@ static cf_bool fb_scalar(fb_scan* s, size_t at, fb_base base, unsigned index,
             return cfi_bin_fail_u(&s->b, at, CF_REASON_SYNTAX, "a boolean of", bits);
         }
         cf_value_bool(&v, (bits != 0u) ? CF_TRUE : CF_FALSE);
-    } else if ((index != 0u) && fb_named(s, index, bits, &symbol, NULL)) {
+    } else if ((index != 0u) && cfi_flatbuffers_named(s, index, bits, &symbol, NULL)) {
         if (!fb_walk(s, at, (cf_u64)symbol.n)) {
             return CF_FALSE;
         }
@@ -938,7 +860,7 @@ static cf_bool fb_list(fb_scan* s, size_t at, size_t first, cf_u64 n,
     o->type.elem = FB_NONE;
     o->at        = first;
     o->n         = n;
-    o->each      = (unsigned)fb_each(s, type->elem, type);
+    o->each      = (unsigned)cfi_flatbuffers_each(s, type->elem, type);
     o->which     = which;
     if ((type->elem >= FB_BYTE) && (type->elem <= FB_DOUBLE) && (type->index == 0u)) {
         o->row = CFI_ROW_NEXT;
@@ -963,7 +885,7 @@ static cf_bool fb_union(fb_scan* s, size_t at, size_t which, unsigned index,
     if (bits == 0u) {
         return fb_wrong(s, at, "a union's value without its type");
     }
-    if (!fb_named(s, index, bits, &member, &type)) {
+    if (!cfi_flatbuffers_named(s, index, bits, &member, &type)) {
         return (s->schema->unknown == CF_SCHEMA_UNKNOWN_SKIP)
                    ? CF_TRUE
                    : cfi_bin_fail_u(&s->b, at, CF_REASON_STRUCTURE,
@@ -1027,7 +949,8 @@ static cf_bool fb_value(fb_scan* s, size_t at, const fb_type* type, size_t which
     if (type->base == FB_STRING) {
         return fb_text(s, to, name);
     }
-    wrong = fb_vector_at(&s->doc, to, fb_each(s, type->elem, type), &n, &first);
+    wrong = fb_vector_at(&s->doc, to, cfi_flatbuffers_each(s, type->elem, type), &n,
+                         &first);
     if ((wrong == NULL) && (type->elem == FB_UNION)) {
         if (which != 0u) {
             wrong = fb_follow(&s->doc, which, &kinds);
@@ -1035,7 +958,8 @@ static cf_bool fb_value(fb_scan* s, size_t at, const fb_type* type, size_t which
         if ((wrong == NULL) && (kinds != 0u)) {
             wrong = fb_vector_at(&s->doc, kinds, 1u, &types, &kinds);
         }
-        if ((wrong == NULL) && (types != n)) {
+        /* No elements want their list of types too, as FlatBuffers' verifier does. */
+        if ((wrong == NULL) && ((which == 0u) || (types != n))) {
             wrong = "a vector of unions without a type for each";
         }
     }
@@ -1043,7 +967,8 @@ static cf_bool fb_value(fb_scan* s, size_t at, const fb_type* type, size_t which
         return fb_wrong(s, to, wrong);
     }
     /* A value is more work than its bytes. */
-    return (fb_walk(s, to, 4u + (n * (16u + fb_each(s, type->elem, type)))) &&
+    return (fb_walk(s, to,
+                    4u + (n * (16u + cfi_flatbuffers_each(s, type->elem, type)))) &&
             fb_list(s, to, first, n, type, kinds, name))
                ? CF_TRUE
                : CF_FALSE;
@@ -1072,18 +997,12 @@ static cf_bool fb_member(fb_scan* s, const fb_open* o, unsigned id) {
         cf_error_place_at(s->b.err, CF_REASON_STRUCTURE, 0, 0, o->table.at);
         return CF_FALSE;
     }
-    f = &d->fields[id];
-    wrong =
-        fb_field_at(&s->doc, &o->table, id, fb_each(s, f->type.base, &f->type), &at);
-    if ((wrong == NULL) && (id != 0u) &&
-        ((f->type.base == FB_UNION) || (f->type.elem == FB_UNION))) {
-        /* The field before a union is its type. */
-        const fb_type* const before = &d->fields[id - 1u].type;
-
-        if ((before->base == FB_UTYPE) || (before->elem == FB_UTYPE)) {
-            wrong = fb_field_at(&s->doc, &o->table, id - 1u,
-                                (before->base == FB_UTYPE) ? 1u : 4u, &which);
-        }
+    f     = &d->fields[id];
+    wrong = fb_field_at(&s->doc, &o->table, id, f->each, &at);
+    if ((wrong == NULL) && (f->kinds != CF_FALSE)) {
+        wrong =
+            fb_field_at(&s->doc, &o->table, id - 1u,
+                        (d->fields[id - 1u].type.base == FB_UTYPE) ? 1u : 4u, &which);
     }
     if (wrong != NULL) {
         return fb_wrong(s, o->table.at, wrong);
@@ -1104,8 +1023,7 @@ static cf_bool fb_member(fb_scan* s, const fb_open* o, unsigned id) {
         return cfi_bin_fail(&s->b, at, CF_REASON_UNSUPPORTED,
                             "a value past an offset of 64 bits, which is not read");
     }
-    return (fb_walk(s, at, fb_cost(&f->name)) &&
-            fb_value(s, at, &f->type, which, &f->name))
+    return (fb_walk(s, at, f->cost) && fb_value(s, at, &f->type, which, &f->name))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -1163,7 +1081,7 @@ static cf_bool fb_step(fb_scan* s) {
         const fb_field* const f = &s->defs[o->of - 1u].fields[(size_t)o->next];
 
         ++o->next;
-        good = (fb_walk(s, o->at, fb_cost(&f->name)) &&
+        good = (fb_walk(s, o->at, f->cost) &&
                 fb_value(s, o->at + f->at, &f->type, 0u, &f->name))
                    ? CF_TRUE
                    : CF_FALSE;
@@ -1183,19 +1101,25 @@ static cf_bool fb_step(fb_scan* s) {
     return good;
 }
 
-/* The four letters that say what a file is, when the schema names some for its root
-   and the document is one. */
-static cf_bool fb_identified(fb_scan* s) {
+cf_bool cfi_flatbuffers_mark(fb_scan* s, fb_str* id) {
     fb_schema* const c    = &s->c;
     const size_t     root = fb_get_offset(c, &c->root, FB_SCHEMA_ROOT);
     const size_t     mark = fb_get_offset(c, &c->root, FB_SCHEMA_IDENT);
     fb_table         t;
     fb_str           name;
-    fb_str           id;
 
-    if ((root == 0u) || (mark == 0u) || !fb_get_table(c, root, &t) ||
-        !fb_get_name(c, &t, FB_NAME, &name) || !fb_is(&name, s->schema->message) ||
-        (fb_text_at(&c->b, mark, &id) != NULL) || (id.n != 4u) ||
+    return ((root != 0u) && (mark != 0u) && fb_get_table(c, root, &t) &&
+            fb_get_name(c, &t, FB_NAME, &name) && fb_is(&name, s->schema->message) &&
+            (fb_text_at(&c->b, mark, id) == NULL) && (id->n == 4u))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The document has the four letters that it has to have. */
+static cf_bool fb_identified(fb_scan* s) {
+    fb_str id;
+
+    if (!cfi_flatbuffers_mark(s, &id) ||
         (fb_fits(&s->doc, 4u, 4u) && (memcmp(&s->doc.p[4], id.p, 4u) == 0))) {
         return CF_TRUE;
     }
@@ -1207,7 +1131,7 @@ static cf_bool fb_identified(fb_scan* s) {
 }
 
 /* The schema's objects, and which of them the document is, from 1. */
-static cf_bool fb_load(fb_scan* s, unsigned* which) {
+cf_bool cfi_flatbuffers_load(fb_scan* s, unsigned* which) {
     fb_schema* const c = &s->c;
     unsigned         i;
 
@@ -1254,7 +1178,7 @@ cf_bool cfi_flatbuffers_decode(const cf_codec* self, const cf_blob* in,
         return CF_FALSE;
     }
     s.stack = (fb_open*)cfi_schema_again(&s.b, (unsigned)CF_MAX_DEPTH, sizeof *s.stack);
-    if ((s.stack == NULL) || !fb_load(&s, &which)) {
+    if ((s.stack == NULL) || !cfi_flatbuffers_load(&s, &which)) {
         return CF_FALSE;
     }
     if (s.doc.n < 4u) {

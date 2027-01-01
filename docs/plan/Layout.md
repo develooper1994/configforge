@@ -10,7 +10,8 @@ module's cards, is in git: `git log -- docs/plan/Layout.md`.
 2.16.0: the writers of the formats that describe themselves;
 then speed again, and the release by `HANDOFF.md`.
 
-2.17.0: the writers that need a schema or make one, W-6, W-7, W-8, W-9.
+2.17.0: the writers that need a schema or make one are done (W-6 to W-9);
+then speed, reading first and writing after it, and the release.
 
 A new card is named here, under its version, when it is written.
 
