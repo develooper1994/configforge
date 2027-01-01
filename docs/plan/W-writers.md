@@ -18,42 +18,13 @@ What holds for every card here:
   `scripts/check/mutation-long.txt`. docs/Formats.md, README's table and CHANGELOG say it.
 - Tests: the format's own unit test, `unit.test_fuzz`'s round trip, `codec.convert`.
 
-<a id="w-6"></a>
-## W-6 - A writer of Protocol Buffers by a descriptor set
-
-* **id**: W-6
-* **goal**: `cf_schema_codec` makes a codec that writes a message too, and `convert --to protobuf --schema s.pb --message pkg.M` uses it.
-* **why**: services speak it; it is the most used format here that is not written.
-* **needs**: nothing
-* **size**: large
-* **version**: 2.17.0
-* **status**: open
-* **decided**:
-  * The encoder reaches its schema through the codec: `cf_codec` gets, as its last member, `encoder_self`, taken in place of `encoder` where `size` reaches it, as `decode_self` is to `decode` (D-92).
-  * The document is a tree (`cf_dom_write`): a length comes before what it measures, so sizes are counted first and bytes written after, in one pass each. No length is padded.
-  * Fields in the order of their numbers, numbers of a repeated field packed as the schema says, a value of the wrong type or past its range refused with its path, a name the message has not refused, a missing `required` field refused. A field of proto3 without presence that has its default is written none.
-* **files**: `lib/serialize/src/protobuf_emit.c`, new; `protobuf.c`, `schema_codec.c`, `cf_serialize.h`, `dom.c`; the unit test.
-* **steps**:
-  1. The test first: documents of every type, name and depth written and read again. See it fail: the codec has no writer.
-  2. The writer, and what it refuses.
-  3. The other reader over the same documents, and the round trip in `unit.test_fuzz`.
-  4. The documents.
-* **accept**: Google's `protobuf` reads random messages of every type to the same values, and writes them to the same bytes.
-* **stop if**: the schema's tables cannot be shared by the reader and the writer.
-* **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**:
-  * 2027-01-01, before step 2: the tables can be shared. `pb_load` makes them of the schema alone, with room that a `cfi_bin` lends, and no byte of a message is asked.
-  * upb writes a message from its end to its start: a length is known when its message has been written, so nothing is counted in a pass of its own. The document is a tree here, so the same can be done, and it takes the place of the two passes decided above.
-  * An encoder gets events in the order of the document and cannot go backwards. So the codec's last member is not `encoder_self` but one that takes the tree (`encode_tree`), which `cf_dom_write` asks first. `cf_emit`, which has events only, refuses such a codec and names `cf_dom_write`.
-  * Done (D-339): `protobuf_emit.c`, `codec convert --to protobuf --schema`, `feed_written` of `unit.test_fuzz`. A text that a source without types wrote takes the type of its field.
-
 <a id="w-7"></a>
 ## W-7 - A writer of Thrift by its compiler's JSON
 
 * **id**: W-7
 * **goal**: both protocols are written by `cf_schema_codec`'s codec.
 * **why**: Thrift is read (D-264) and not written.
-* **needs**: W-6
+* **needs**: nothing
 * **size**: medium
 * **version**: 2.17.0
 * **status**: open
@@ -101,7 +72,7 @@ What holds for every card here:
 * **id**: W-9
 * **goal**: both are written by `cf_schema_codec`'s codec.
 * **why**: both are read (D-265, D-266) and not written.
-* **needs**: W-6
+* **needs**: nothing
 * **size**: large
 * **version**: 2.17.0
 * **status**: open
