@@ -151,7 +151,7 @@ static CF_NOINLINE cf_bool js_real_in(js_enc* e, const char* name, size_t n, dou
 
     if (to != NULL) {
         const size_t at  = js_head_at(e, to, name, n);
-        const size_t len = cf_f64_to_text(v, &to[at], 56u);
+        const size_t len = cf_f64_to_text(v, &to[at], 48u);
 
         if (len != 0u) {
             e->out->len += at + len;

@@ -3138,16 +3138,16 @@
 - cfi_bin_marker 308-322
 - cfi_bin_fail_u 324-330
 - cfi_bin_next 332-340
-- cfi_bin_big 342-360
-- cfi_bin_work 365-373
-- cfi_bin_raise 376-378
-- cfi_bin_room 381-393
-- cfi_bin_share 397-407
-- cfi_bin_levels 411-423
-- seen_room 428-456
-- cfi_seen_keep 458-477
-- cfi_seen_get 479-488
-- cfi_bin_end 491-497
+- cfi_bin_big 342-361
+- cfi_bin_work 366-374
+- cfi_bin_raise 377-379
+- cfi_bin_room 382-394
+- cfi_bin_share 398-408
+- cfi_bin_levels 412-424
+- seen_room 429-457
+- cfi_seen_keep 459-478
+- cfi_seen_get 480-489
+- cfi_bin_end 492-498
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-36
 - cfi_bin_fits 78-84
@@ -3316,56 +3316,56 @@
 - cp_bits 314-325
 - cp_text_at 328-344
 - cp_tagged 347-353
-- cp_unpacked 359-389
-- cp_unpack 392-433
-- enum cp_base 440-461
-- struct cp_type 471-475
-- struct cp_field 477-484
-- struct cp_def 487-499
-- struct cp_schema 502-509
-- cp_bad 511-517
-- cp_get 520-528
-- cp_get_struct 530-543
-- cp_get_list 546-565
-- cp_get_name 567-580
-- cp_width 584-590
-- cp_find 593-611
-- cp_get_type 614-633
-- cp_get_field 636-671
-- cp_get_node 674-707
-- cp_get_each 711-716
-- cp_open_schema 719-751
-- cp_is 753-756
-- cp_named 759-764
-- cp_check_field 767-794
-- cp_check 798-833
-- cfi_capnp_check 835-853
-- struct cp_frame 860-873
-- struct cp_scan 875-887
-- cp_where 890-892
-- cp_wrong 894-896
-- cp_senseless 899-902
-- cp_walk 906-914
-- cp_tell 918-934
-- cp_push 936-950
-- cp_ready 953-977
-- cp_later 981-996
-- cp_enter 999-1032
-- cp_emit 1034-1039
-- cp_symbol 1042-1059
-- cp_scalar 1062-1111
-- cp_text 1113-1135
-- cp_reads 1139-1154
-- cp_enter_list 1156-1194
-- cp_pointer 1198-1232
-- cp_member 1235-1300
-- cp_row 1304-1327
-- cp_item 1330-1355
-- cp_step 1358-1393
-- cp_load 1396-1429
-- cp_bytes 1432-1460
-- cp_starts 1464-1484
-- cfi_capnp_decode 1486-1538
+- cp_unpacked 359-390
+- cp_unpack 393-434
+- enum cp_base 441-462
+- struct cp_type 472-476
+- struct cp_field 478-485
+- struct cp_def 488-500
+- struct cp_schema 503-510
+- cp_bad 512-518
+- cp_get 521-529
+- cp_get_struct 531-544
+- cp_get_list 547-566
+- cp_get_name 568-581
+- cp_width 585-591
+- cp_find 594-612
+- cp_get_type 615-634
+- cp_get_field 637-672
+- cp_get_node 675-708
+- cp_get_each 712-717
+- cp_open_schema 720-752
+- cp_is 754-757
+- cp_named 760-765
+- cp_check_field 768-795
+- cp_check 799-834
+- cfi_capnp_check 836-854
+- struct cp_frame 861-874
+- struct cp_scan 876-888
+- cp_where 891-893
+- cp_wrong 895-897
+- cp_senseless 900-903
+- cp_walk 907-915
+- cp_tell 919-935
+- cp_push 937-951
+- cp_ready 954-978
+- cp_later 982-997
+- cp_enter 1000-1033
+- cp_emit 1035-1040
+- cp_symbol 1043-1060
+- cp_scalar 1063-1112
+- cp_text 1114-1136
+- cp_reads 1140-1155
+- cp_enter_list 1157-1195
+- cp_pointer 1199-1233
+- cp_member 1236-1301
+- cp_row 1305-1328
+- cp_item 1331-1356
+- cp_step 1359-1394
+- cp_load 1397-1430
+- cp_bytes 1433-1461
+- cp_starts 1465-1485
+- cfi_capnp_decode 1487-1539
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
@@ -4014,20 +4014,20 @@
 - ion_big 101-112
 - ion_keep 117-129
 - ion_is_seen 132-137
-- ion_symbol_of 141-180
-- ion_member 183-192
-- ion_integer 196-207
-- ion_real 211-231
-- ion_enc_open 234-253
-- ion_enc_table 255-257
-- ion_enc_array 259-261
-- ion_enc_scalar 263-300
-- ion_turn 304-316
-- ion_finish 320-364
-- ion_enc_end 367-396
-- cfi_ion_encoder 398-417
-- cfi_ion_enc_room 419-421
-- cfi_ion_enc_deepen 423-429
+- ion_symbol_of 141-182
+- ion_member 185-194
+- ion_integer 198-209
+- ion_real 213-233
+- ion_enc_open 236-255
+- ion_enc_table 257-259
+- ion_enc_array 261-263
+- ion_enc_scalar 265-302
+- ion_turn 306-318
+- ion_finish 322-366
+- ion_enc_end 369-398
+- cfi_ion_encoder 400-419
+- cfi_ion_enc_room 421-423
+- cfi_ion_enc_deepen 425-431
 `lib/serialize/src/ion_internal.h`
 - struct ion_enc 17-31
 - typedef ion_enc_fits 34
@@ -4211,9 +4211,9 @@
 - kdl_enc_array 187-196
 - kdl_argument 199-226
 - kdl_enc_scalar 228-242
-- kdl_enc_end 244-265
-- cfi_kdl_encoder 267-284
-- cfi_kdl_enc_deepen 287-292
+- kdl_enc_end 244-266
+- cfi_kdl_encoder 268-285
+- cfi_kdl_enc_deepen 288-293
 `lib/serialize/src/kdl_internal.h`
 - struct kdl_enc 17-25
 - typedef kdl_enc_fits 28
@@ -4431,100 +4431,100 @@
 - pb_longer 106-125
 - pb_varint 128-143
 - pb_fixed 145-158
-- pb_tag 160-176
-- pb_plain 179-212
-- pb_group 215-245
-- pb_next 248-255
-- pb_near 259-294
-- pb_over 296-303
-- pb_same 305-308
-- pb_text 310-316
-- pb_named 320-332
-- struct pb_def 339-348
-- struct pb_ext 351-356
-- struct pb_level 360-365
-- typedef pb_scan 369
-- struct pb_walk 371-381
-- pb_hash_in 384-386
-- pb_meets 389-404
-- pb_define 413-457
-- pb_file 460-474
-- pb_index 478-541
-- cfi_protobuf_check 543-547
-- struct pb_field 553-564
-- struct pb_symbol 566-569
-- struct pb_type 571-578
-- struct pb_oneof 580-583
-- struct pb_item 590-595
-- struct pb_have 598-602
-- enum pb_state 604-618
-- struct pb_scan 620-664
-- pb_slots 668-687
-- pb_keep 689-700
-- pb_extend 702-717
-- pb_senseless 720-723
-- pb_called 726-751
-- pb_table 754-770
-- pb_names 773-789
-- pb_defined 792-804
-- pb_extended 808-836
-- pb_refer 839-861
-- pb_legacy 865-883
-- pb_typed 886-891
-- pb_field_of 894-964
-- pb_choices 967-982
-- pb_sorted 985-1014
-- pb_apart 1018-1043
-- pb_option 1046-1057
-- pb_range 1064-1098
-- pb_opened 1102-1129
-- pb_open_to 1131-1145
-- pb_bracketed 1153-1174
-- pb_before 1177-1183
-- pb_bracket 1187-1204
-- pb_extends 1208-1225
-- pb_extension 1229-1241
-- pb_load_message 1243-1341
-- pb_narrow 1344-1352
-- pb_symbol_of 1355-1392
-- pb_ranked 1395-1424
-- pb_load_enum 1426-1452
-- pb_load 1455-1471
-- pb_fail 1477-1479
-- pb_wire 1482-1489
-- pb_integer 1492-1531
-- pb_string 1534-1537
-- pb_enum 1540-1559
-- pb_boolean 1561-1567
-- pb_emit 1570-1618
-- pb_find 1626-1653
-- pb_message_kind 1655-1657
-- pb_fits 1661-1668
-- pb_has 1671-1704
-- pb_unknown 1706-1715
-- pb_join 1718-1753
-- pb_missing 1756-1767
-- pb_gather 1771-1809
-- pb_mute_scalar 1813-1822
-- pb_mute_begin 1824-1829
-- pb_mute_end 1831-1834
-- pb_mute 1837-1853
-- pb_push 1856-1877
-- pb_enter 1881-1895
-- pb_raw_key 1898-1914
-- struct pb_keyed 1917-1921
-- pb_key_order 1925-1932
-- pb_key_merge 1936-1968
-- pb_latest 1974-2015
-- pb_number 2019-2062
-- pb_give 2065-2097
-- pb_doubles 2102-2119
-- pb_packed 2124-2158
-- pb_element 2161-2211
-- pb_key 2214-2241
-- pb_entry 2245-2306
-- pb_step 2309-2348
-- cfi_protobuf_decode 2350-2390
+- pb_tag 160-177
+- pb_plain 180-213
+- pb_group 216-246
+- pb_next 249-256
+- pb_near 260-295
+- pb_over 297-304
+- pb_same 306-309
+- pb_text 311-317
+- pb_named 321-333
+- struct pb_def 340-349
+- struct pb_ext 352-357
+- struct pb_level 361-366
+- typedef pb_scan 370
+- struct pb_walk 372-382
+- pb_hash_in 385-387
+- pb_meets 390-405
+- pb_define 414-458
+- pb_file 461-475
+- pb_index 479-542
+- cfi_protobuf_check 544-548
+- struct pb_field 554-565
+- struct pb_symbol 567-570
+- struct pb_type 572-579
+- struct pb_oneof 581-584
+- struct pb_item 591-596
+- struct pb_have 599-603
+- enum pb_state 605-619
+- struct pb_scan 621-665
+- pb_slots 669-688
+- pb_keep 690-701
+- pb_extend 703-718
+- pb_senseless 721-724
+- pb_called 727-752
+- pb_table 755-771
+- pb_names 774-790
+- pb_defined 793-805
+- pb_extended 809-837
+- pb_refer 840-862
+- pb_legacy 866-884
+- pb_typed 887-892
+- pb_field_of 895-965
+- pb_choices 968-983
+- pb_sorted 986-1015
+- pb_apart 1019-1044
+- pb_option 1047-1058
+- pb_range 1065-1099
+- pb_opened 1103-1130
+- pb_open_to 1132-1146
+- pb_bracketed 1154-1175
+- pb_before 1178-1184
+- pb_bracket 1188-1205
+- pb_extends 1209-1226
+- pb_extension 1230-1242
+- pb_load_message 1244-1342
+- pb_narrow 1345-1353
+- pb_symbol_of 1356-1393
+- pb_ranked 1396-1425
+- pb_load_enum 1427-1453
+- pb_load 1456-1472
+- pb_fail 1478-1480
+- pb_wire 1483-1490
+- pb_integer 1493-1532
+- pb_string 1535-1538
+- pb_enum 1541-1560
+- pb_boolean 1562-1568
+- pb_emit 1571-1619
+- pb_find 1627-1654
+- pb_message_kind 1656-1658
+- pb_fits 1662-1669
+- pb_has 1672-1705
+- pb_unknown 1707-1716
+- pb_join 1719-1754
+- pb_missing 1757-1768
+- pb_gather 1772-1810
+- pb_mute_scalar 1814-1823
+- pb_mute_begin 1825-1830
+- pb_mute_end 1832-1835
+- pb_mute 1838-1854
+- pb_push 1857-1878
+- pb_enter 1882-1896
+- pb_raw_key 1899-1915
+- struct pb_keyed 1918-1922
+- pb_key_order 1926-1933
+- pb_key_merge 1937-1969
+- pb_latest 1975-2016
+- pb_number 2020-2063
+- pb_give 2066-2098
+- pb_doubles 2103-2120
+- pb_packed 2125-2159
+- pb_element 2162-2212
+- pb_key 2215-2242
+- pb_entry 2246-2307
+- pb_step 2310-2349
+- cfi_protobuf_decode 2351-2391
 `lib/serialize/src/schema_codec.c`
 - cfi_schema_bad 22-30
 - cfi_schema_extends 32-37

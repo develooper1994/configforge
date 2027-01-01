@@ -161,14 +161,15 @@ static const char* pb_tag(pb_cur* c, pb_rec* r) {
     cf_u64      u   = 0u;
     const char* bad = pb_varint(c, &u);
 
-    r->u = 0u;
+    if ((bad == NULL) && ((u > (cf_u64)PB_U32_MAX) || (u < 8u))) {
+        bad = pb_wrong(c, CF_REASON_SYNTAX,
+                       "a field numbered 0, or past the most there is");
+    }
     if (bad != NULL) {
+        (void)memset(r, 0, sizeof *r);
         return bad;
     }
-    if ((u > (cf_u64)PB_U32_MAX) || (u < 8u)) {
-        return pb_wrong(c, CF_REASON_SYNTAX,
-                        "a field numbered 0, or past the most there is");
-    }
+    r->u      = 0u;
     r->number = (unsigned)(u >> 3);
     r->wire   = (unsigned)(u & 7u);
     r->p      = c->p;

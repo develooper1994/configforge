@@ -243,7 +243,6 @@ static cf_bool kdl_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
 
 static cf_bool kdl_enc_end(void* ctx) {
     kdl_enc* const e = (kdl_enc*)ctx;
-    int            i;
 
     if (e->array != CF_FALSE) {
         e->array = CF_FALSE;
@@ -255,6 +254,8 @@ static cf_bool kdl_enc_end(void* ctx) {
     }
     --e->depth;
     if (e->depth > 0) {
+        int i;
+
         for (i = 1; i < e->depth; ++i) {
             cfi_sink_put(e->out, "    ", 4u);
         }

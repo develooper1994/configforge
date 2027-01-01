@@ -93,7 +93,7 @@ static void ion_put_head(cf_sink* out, unsigned type, size_t n) {
     char         b[ION_ROOM];
     const size_t bytes = ion_head_in(b, type, n);
 
-    cfi_sink_put(out, b, bytes);
+    cf_sink_write(out, b, bytes);
 }
 
 /* `bytes` bytes of `x`, the highest first. cfi_sink_head has more room than it says
@@ -108,7 +108,7 @@ static void ion_big(cf_sink* out, unsigned first, cf_u64 x, size_t bytes) {
         b[i] = (char)(unsigned char)(left & 0xFFu);
         left >>= 8;
     }
-    cfi_sink_put(out, b, bytes + 1u);
+    cf_sink_write(out, b, bytes + 1u);
 }
 
 /* ---- names ----------------------------------------------------------------------- */
@@ -140,6 +140,7 @@ static cf_bool ion_is_seen(const ion_enc* e, size_t at, const char* p, size_t n)
    of the one before it, so the one behind the last found is looked at first. */
 static cf_u32 ion_symbol_of(ion_enc* e, const char* p, size_t n) {
     char   head[ION_ROOM];
+    size_t bytes;
     size_t at = e->next;
     size_t i;
     cf_u32 symbol = 0u;
@@ -161,7 +162,8 @@ static cf_u32 ion_symbol_of(ion_enc* e, const char* p, size_t n) {
     }
     symbol = e->symbol;
     ++e->symbol;
-    ion_keep(e, head, ion_head_in(head, 8u, n));
+    bytes = ion_head_in(head, 8u, n);
+    ion_keep(e, head, bytes);
     ion_keep(e, p, n);
     if ((n <= ION_SEEN_TEXT) && ((n + ION_SEEN_HEAD) <= sizeof e->seen)) {
         if (((sizeof e->seen) - e->used) < (n + ION_SEEN_HEAD)) {

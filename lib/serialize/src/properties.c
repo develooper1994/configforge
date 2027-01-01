@@ -204,35 +204,35 @@ static cf_bool prop_value(prop_scan* s, const cf_doc_sink* out, char* own, size_
                           cf_value* v) {
     const char* const p    = s->t.p;
     size_t            n    = 0u;
-    char*             to   = own;
     size_t            room = cap;
+    char*             to   = own;
 
     if (p < s->t.end) {
         s->eol = prop_eol(s);
         n      = (size_t)(s->eol - p);
-        if ((n == 0u) || (memchr(p, '\\', n) == NULL)) {
-            s->t.p = s->eol;
-            cf_value_text(v, p, n);
-            return CF_TRUE;
-        }
-        if (cfi_doc_sink_has_text(out) != CF_FALSE) {
-            unsigned state = 0u;
+    }
+    if ((n == 0u) || (memchr(p, '\\', n) == NULL)) {
+        s->t.p = &p[n];
+        cf_value_text(v, p, n);
+        return CF_TRUE;
+    }
+    if (cfi_doc_sink_has_text(out) != CF_FALSE) {
+        unsigned state = 0u;
 
-            /* No escape is shorter than what it stands for. */
-            n = 0u;
-            (void)prop_line_ends(p, (size_t)(s->t.end - p), &n, &state);
-            if (n > cap) {
-                to   = out->reserve_text(out->ctx, n + 1u);
-                room = n;
-                if (to == NULL) {
-                    return prop_fail(s, CF_REASON_STORAGE, "no room for the value");
-                }
+        /* No escape is shorter than what it stands for. */
+        n = 0u;
+        (void)prop_line_ends(p, (size_t)(s->t.end - p), &n, &state);
+        if (n > cap) {
+            to   = out->reserve_text(out->ctx, n + 1u);
+            room = n;
+            if (to == NULL) {
+                return prop_fail(s, CF_REASON_STORAGE, "no room for the value");
             }
         }
-        n = 0u;
-        if (!prop_element(s, CF_FALSE, to, room, &n)) {
-            return CF_FALSE;
-        }
+    }
+    n = 0u;
+    if (!prop_element(s, CF_FALSE, to, room, &n)) {
+        return CF_FALSE;
     }
     cf_value_text(v, to, n);
     return CF_TRUE;

@@ -299,10 +299,7 @@ static void bp_refer(const bp_doc* d, char* to, size_t i, size_t items, cf_bool 
 static void bp_finish(const bp_enc* e) {
     cf_sink* const out  = e->out;
     const size_t   came = out->len - e->base;
-    size_t         from;
-    size_t         to = BP_HEAD;
     size_t         total;
-    size_t         i;
     bp_doc         d;
 
     d.p     = NULL;
@@ -312,8 +309,11 @@ static void bp_finish(const bp_enc* e) {
     total   = d.table + (e->objects * d.off) + BP_TRAILER;
     /* As cf_sink_write: the last byte is stored when one more has room. */
     if ((out->buf != NULL) && (e->base < out->cap) && (total < (out->cap - e->base))) {
-        d.p  = &out->buf[e->base];
-        from = d.table - (came - BP_HEAD);
+        size_t from = d.table - (came - BP_HEAD);
+        size_t to   = BP_HEAD;
+        size_t i;
+
+        d.p = &out->buf[e->base];
         (void)memmove(&d.p[from], &d.p[BP_HEAD], came - BP_HEAD);
         for (i = 0u; i < e->objects; ++i) {
             size_t        items = 0u;

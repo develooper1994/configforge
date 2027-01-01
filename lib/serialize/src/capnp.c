@@ -362,7 +362,6 @@ static cf_u64 cp_unpacked(const unsigned char* p, size_t n) {
 
     while (at < n) {
         const unsigned tag = (unsigned)p[at];
-        size_t         more;
 
         ++at;
         if (cp_tagged(tag) > (n - at)) {
@@ -371,6 +370,8 @@ static cf_u64 cp_unpacked(const unsigned char* p, size_t n) {
         at += cp_tagged(tag);
         to += 8u;
         if ((tag == 0u) || (tag == 0xFFu)) {
+            size_t more;
+
             if (at >= n) {
                 return 0u;
             }
