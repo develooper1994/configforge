@@ -3327,7 +3327,7 @@ cf_dom_write then refuse with CF_E_CAPABILITY and name the option.
 CF_NODISCARD CF_API cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err);
 ```
 
-Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1126).
+Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1147).
 
 The document `in` read through `c` into a tree in an arena from `alloc`
 (NULL: cf_default_allocator()). NULL with `err` set when the codec
@@ -3340,7 +3340,7 @@ changed.
 CF_NODISCARD CF_API cf_dom* cf_dom_read_within(const cf_codec* c, const cf_blob* in, size_t              max_depth, const cf_allocator* alloc, cf_error*           err);
 ```
 
-Implementation: [`cf_dom_read_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L314).
+Implementation: [`cf_dom_read_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L336).
 
 cf_dom_read of a document of at most `max_depth` levels, itself the first;
 0 is the build's CF_MAX_DEPTH, and a larger number raises it up to
@@ -3352,7 +3352,7 @@ Guarantee: strong. As cf_dom_read.
 CF_API void cf_dom_free(cf_dom* dom);
 ```
 
-Implementation: [`cf_dom_free` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L376).
+Implementation: [`cf_dom_free` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L398).
 
 The tree's arena zeroed and given back. NULL does nothing.
 Guarantee: nothrow.
@@ -3361,7 +3361,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_root(const cf_dom* dom);
 ```
 
-Implementation: [`cf_dom_root` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L382).
+Implementation: [`cf_dom_root` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L404).
 
 The document's table: the one node with no parent and no name. NULL for
 NULL.
@@ -3371,7 +3371,7 @@ Guarantee: nothrow.
 CF_API cf_dom_node_kind cf_dom_kind(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_kind` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L386).
+Implementation: [`cf_dom_kind` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L408).
 
 What `n` is. CF_DOM_SCALAR for NULL.
 Guarantee: nothrow.
@@ -3380,7 +3380,7 @@ Guarantee: nothrow.
 CF_API const char* cf_dom_name(const cf_dom_node* n, size_t* len);
 ```
 
-Implementation: [`cf_dom_name` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L390).
+Implementation: [`cf_dom_name` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L412).
 
 The member's name and its length in *n, which may be NULL. NULL and 0
 for the root and for an element of an array, whose place is its name.
@@ -3391,7 +3391,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_first(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_first` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L397).
+Implementation: [`cf_dom_first` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L419).
 
 The first member of a table or element of an array, and the one after
 `n` in its table or array; NULL past the last, for a value and for
@@ -3402,7 +3402,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_next(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_next` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L401).
+Implementation: [`cf_dom_next` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L423).
 
 Guarantee: nothrow.
 
@@ -3410,7 +3410,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_find(const cf_dom_node* table, const char* name, size_t n);
 ```
 
-Implementation: [`cf_dom_find` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L405).
+Implementation: [`cf_dom_find` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L427).
 
 The first member of `table` called `name` (n bytes): a table may hold
 several of one name, and cf_dom_next walks to the others. NULL when
@@ -3422,7 +3422,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_value(const cf_dom_node* n, cf_value* v);
 ```
 
-Implementation: [`cf_dom_value` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L419).
+Implementation: [`cf_dom_value` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L441).
 
 A value's value in *v: a text points into the tree, NUL-terminated as
 well. CF_FALSE, *v untouched, for a table, an array and NULL.
@@ -3432,7 +3432,7 @@ Guarantee: strong. *v is written only on success.
 CF_API cf_loc cf_dom_at(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_at` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L427).
+Implementation: [`cf_dom_at` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L449).
 
 Where a value was in its document: the reader's place, its file name
 copied into the tree. A table, an array and NULL have none: a zeroed
@@ -3443,7 +3443,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1131).
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1152).
 
 The tree through `c`'s encoder into `out`, the events in the tree's
 order: the bytes are those the encoder writes when the decoder's events
@@ -3465,7 +3465,7 @@ Guarantee: basic. The tree is not changed; `out` may hold a part.
 CF_NODISCARD CF_API cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_depth, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L980).
+Implementation: [`cf_dom_write_within` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L1001).
 
 cf_dom_write of at most `max_depth` levels, the document the first: 0 is the
 build's CF_MAX_DEPTH, which is the readers' too; a larger number raises it up
@@ -3479,7 +3479,7 @@ CF_NODISCARD CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_dom_textual` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L439).
+Implementation: [`cfi_dom_textual` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L461).
 
 The reader's flag of a value, as it gave it: the document has no types, or
 this one is spelt as text. CF_FALSE for a table, an array and NULL.
@@ -3490,7 +3490,7 @@ CF_API void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_dom_path` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L454).
+Implementation: [`cfi_dom_path` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L476).
 
 Where `n` is in its document, "a.b[2].c", cut to `cap` bytes with the
 terminator; "" for the document itself.

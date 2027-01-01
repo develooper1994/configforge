@@ -255,14 +255,14 @@ static cf_bool pw_told(pw_out* w, const pb_field* f, const cf_dom_node* node,
     cf_value    v;
     const char* bad;
 
-    if ((node->kind == CF_DOM_SCALAR) && (node->u.value.type == CF_TYPE_INT) &&
+    if (dom_is(node, CF_DOM_SCALAR) && (node->u.value.type == CF_TYPE_INT) &&
         (f->kind == PB_INT64)) {
         const cf_i64 i = node->u.value.u.i;
 
         (void)memcpy(u, &i, sizeof *u);
         return CF_TRUE;
     }
-    if (node->kind != CF_DOM_SCALAR) {
+    if (!dom_is(node, CF_DOM_SCALAR)) {
         return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE,
                            "a table or a list, and its type is a single value");
     }
@@ -294,7 +294,7 @@ static cf_bool pw_scalar(pw_out* w, const pb_field* f, const cf_dom_node* node,
     } else {
         const cf_text* const t = &node->u.value.u.t;
 
-        if (node->kind != CF_DOM_SCALAR) {
+        if (!dom_is(node, CF_DOM_SCALAR)) {
             return cfi_te_fail(&w->d, node, CF_REASON_STRUCTURE,
                                "a table or a list, and its type is a single value");
         }
@@ -476,7 +476,7 @@ static cf_bool pw_packed(pw_out* w, unsigned field, const cf_dom_node* node) {
     const pb_field* const f    = &w->t.fields[field];
     const unsigned        wire = cfi_protobuf_wire(f->kind);
     const size_t          each = (wire == PB_FIXED64) ? 8u : 4u;
-    const cf_dom_node*    in   = node->first;
+    const cf_dom_node*    in   = dom_first(node);
     size_t                n;
 
     w->front = 0u;

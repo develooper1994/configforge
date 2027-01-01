@@ -16,6 +16,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+#include "dom_internal.h"
 #include "schema_internal.h"
 #include "thrift_internal.h"
 #include "tree_emit_internal.h"
@@ -74,19 +75,10 @@ CF_INLINE cf_bool tw_big(tw_out* w, cf_u64 u, size_t n) {
 }
 
 CF_INLINE cf_bool tw_varint(tw_out* w, cf_u64 u) {
-    unsigned char  part[10];
-    size_t         n = 0u;
-    cf_u64         x = u;
-    unsigned char* to;
+    unsigned char        part[10];
+    const size_t         n  = cfi_te_varint(part, u);
+    unsigned char* const to = cfi_te_room(&w->d, n);
 
-    while (x > 0x7Fu) {
-        part[n] = (unsigned char)((x & 0x7Fu) | 0x80u);
-        x >>= 7;
-        ++n;
-    }
-    part[n] = (unsigned char)x;
-    ++n;
-    to = cfi_te_room(&w->d, n);
     if (to == NULL) {
         return CF_FALSE;
     }
@@ -591,7 +583,7 @@ static cf_bool tw_element(tw_out* w) {
         --w->nopen;
         return CF_TRUE;
     }
-    o->next = cf_dom_next(node);
+    o->next = node->next;
     return (((o->kind != TH_MAP) || tw_key(w, t->key, node)) &&
             tw_value(w, t->elem, node))
                ? CF_TRUE

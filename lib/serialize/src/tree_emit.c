@@ -199,7 +199,7 @@ cf_bool cfi_te_members(cfi_te* t, const cf_dom_node* node, unsigned of) {
             return cfi_te_fail(t, in, CF_REASON_STRUCTURE,
                                "the schema has no field of that name here");
         }
-        if ((in->kind != CF_DOM_SCALAR) || (in->u.value.type != CF_TYPE_NULL) ||
+        if (!dom_is(in, CF_DOM_SCALAR) || (in->u.value.type != CF_TYPE_NULL) ||
             (t->nulls != CF_FALSE)) {
             const unsigned field = t->names[at].is;
 

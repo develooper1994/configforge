@@ -24,10 +24,17 @@
 #include "configforge/cf_value.h"
 #include "dom_internal.h"
 
+#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 
 #if CF_WITH_DOM
+
+/* A table with its names, in one piece. */
+typedef struct dom_table_node {
+    cf_dom_node node;
+    dom_names   names;
+} dom_table_node;
 
 struct cf_dom {
     cf_arena*    ar;
@@ -57,18 +64,32 @@ static cf_dom_node* dom_add(cf_dom* d, cf_dom_node_kind kind, const char* name,
     if ((parent == NULL) && ((kind != CF_DOM_TABLE) || (d->root != NULL))) {
         return NULL;
     }
-    node = (cf_dom_node*)cf_arena_calloc(d->ar, sizeof *node);
+    if (n > (size_t)UINT_MAX) {
+        d->nomem = CF_TRUE; /* as no memory holds the document of such a name */
+        return NULL;
+    }
+    if (kind == CF_DOM_TABLE) {
+        dom_table_node* const whole =
+            (dom_table_node*)cf_arena_calloc(d->ar, sizeof *whole);
+
+        node = (whole != NULL) ? &whole->node : NULL;
+        if (whole != NULL) {
+            node->u.in.names = &whole->names;
+        }
+    } else {
+        node = (cf_dom_node*)cf_arena_calloc(d->ar, sizeof *node);
+    }
     if (node == NULL) {
         d->nomem = CF_TRUE;
         return NULL;
     }
-    node->kind   = kind;
+    node->kind   = (unsigned char)kind;
     node->parent = parent;
     if (parent == NULL) {
         d->root = node;
         return node;
     }
-    if ((parent->kind == CF_DOM_TABLE) && (name != NULL)) {
+    if (dom_is(parent, CF_DOM_TABLE) && (name != NULL)) {
         const char* copy = cf_arena_dup(d->ar, name, n);
 
         if (copy == NULL) {
@@ -76,14 +97,14 @@ static cf_dom_node* dom_add(cf_dom* d, cf_dom_node_kind kind, const char* name,
             return NULL;
         }
         node->name = copy;
-        node->nlen = n;
+        node->nlen = (unsigned)n;
     }
-    if (parent->last != NULL) {
-        parent->last->next = node;
+    if (parent->u.in.last != NULL) {
+        parent->u.in.last->next = node;
     } else {
-        parent->first = node;
+        parent->u.in.first = node;
     }
-    parent->last = node;
+    parent->u.in.last = node;
     return node;
 }
 
@@ -99,7 +120,7 @@ static cf_bool dom_open(cf_dom* d, cf_dom_node_kind kind, const char* name, size
     }
     if (kind == CF_DOM_TABLE) {
         if (d->opened != NULL) {
-            d->opened->u.table.later = node;
+            d->opened->u.in.names->later = node;
         }
         d->opened = node;
     }
@@ -151,7 +172,7 @@ static cf_bool dom_scalar(void* ctx, const char* name, size_t n, const cf_value*
         return CF_FALSE;
     }
     node->u.value = *v;
-    node->textual = textual;
+    node->textual = (unsigned char)textual;
     if (v->type == CF_TYPE_TEXT) {
         const char* copy = cf_arena_dup(d->ar, v->u.t.p, v->u.t.n);
 
@@ -207,18 +228,19 @@ static cf_bool dom_same_name(const cf_dom_node* a, const cf_dom_node* b) {
 /* The first member from n on, in the tables of one name it is a member of, or
    NULL after the last of them. */
 static cf_dom_node* dom_member(cf_dom_node* table, cf_dom_node* n) {
-    while ((n == NULL) && (table->u.table.again != NULL)) {
-        table = table->u.table.again;
-        n     = table->first;
+    while ((n == NULL) && (table->u.in.names->again != NULL)) {
+        table = table->u.in.names->again;
+        n     = table->u.in.first;
     }
     return n;
 }
 
 /* `m` after `was`, the last member before it of the same name. */
 static void dom_repeat(cf_dom_node* was, cf_dom_node* m) {
-    if ((was->kind == CF_DOM_TABLE) && (m->kind == CF_DOM_TABLE)) {
-        was->u.table.again = m;
-        m->u.table.head    = (was->u.table.head != NULL) ? was->u.table.head : was;
+    if (dom_is(was, CF_DOM_TABLE) && dom_is(m, CF_DOM_TABLE)) {
+        was->u.in.names->again = m;
+        m->u.in.names->head =
+            (was->u.in.names->head != NULL) ? was->u.in.names->head : was;
     } else {
         m->extra = CF_TRUE;
     }
@@ -258,7 +280,7 @@ static cf_bool dom_link_table(cf_dom* d, cf_dom_node* table, dom_seen* seen) {
     size_t       count = 0;
     size_t       cap   = (size_t)DOM_FEW * 2u;
 
-    for (m = dom_member(table, table->first); m != NULL;
+    for (m = dom_member(table, table->u.in.first); m != NULL;
          m = dom_member(m->parent, m->next)) {
         if (count < DOM_FEW) {
             few[count] = m;
@@ -280,7 +302,7 @@ static cf_bool dom_link_table(cf_dom* d, cf_dom_node* table, dom_seen* seen) {
         return CF_FALSE;
     }
     (void)memset((void*)seen->last, 0, cap * sizeof *seen->last);
-    for (m = dom_member(table, table->first); m != NULL;
+    for (m = dom_member(table, table->u.in.first); m != NULL;
          m = dom_member(m->parent, m->next)) {
         size_t at = cf_text_hash(seen->seed, m->name, m->nlen) & (cap - 1u);
 
@@ -303,8 +325,8 @@ static cf_bool dom_link(cf_dom* d) {
     cf_dom_node* t;
 
     seen.seed = cf_text_seed(d);
-    for (t = d->root; t != NULL; t = t->u.table.later) {
-        if ((t->u.table.head == NULL) && !dom_link_table(d, t, &seen)) {
+    for (t = d->root; t != NULL; t = t->u.in.names->later) {
+        if ((t->u.in.names->head == NULL) && !dom_link_table(d, t, &seen)) {
             return CF_FALSE;
         }
     }
@@ -384,7 +406,7 @@ const cf_dom_node* cf_dom_root(const cf_dom* dom) {
 }
 
 cf_dom_node_kind cf_dom_kind(const cf_dom_node* n) {
-    return (n != NULL) ? n->kind : CF_DOM_SCALAR;
+    return (n != NULL) ? (cf_dom_node_kind)n->kind : CF_DOM_SCALAR;
 }
 
 const char* cf_dom_name(const cf_dom_node* n, size_t* len) {
@@ -395,7 +417,7 @@ const char* cf_dom_name(const cf_dom_node* n, size_t* len) {
 }
 
 const cf_dom_node* cf_dom_first(const cf_dom_node* n) {
-    return (n != NULL) ? n->first : NULL;
+    return (n != NULL) ? dom_first(n) : NULL;
 }
 
 const cf_dom_node* cf_dom_next(const cf_dom_node* n) {
@@ -405,10 +427,10 @@ const cf_dom_node* cf_dom_next(const cf_dom_node* n) {
 const cf_dom_node* cf_dom_find(const cf_dom_node* table, const char* name, size_t n) {
     const cf_dom_node* m;
 
-    if ((table == NULL) || (table->kind != CF_DOM_TABLE) || (name == NULL)) {
+    if ((table == NULL) || !dom_is(table, CF_DOM_TABLE) || (name == NULL)) {
         return NULL;
     }
-    for (m = table->first; m != NULL; m = m->next) {
+    for (m = dom_first(table); m != NULL; m = m->next) {
         if ((m->nlen == n) && (m->name != NULL) && (memcmp(m->name, name, n) == 0)) {
             return m;
         }
@@ -417,7 +439,7 @@ const cf_dom_node* cf_dom_find(const cf_dom_node* table, const char* name, size_
 }
 
 cf_bool cf_dom_value(const cf_dom_node* n, cf_value* v) {
-    if ((n == NULL) || (n->kind != CF_DOM_SCALAR) || (v == NULL)) {
+    if ((n == NULL) || !dom_is(n, CF_DOM_SCALAR) || (v == NULL)) {
         return CF_FALSE;
     }
     *v = n->u.value;
@@ -437,7 +459,7 @@ cf_loc cf_dom_at(const cf_dom_node* n) {
 }
 
 cf_bool cfi_dom_textual(const cf_dom_node* n) {
-    return ((n != NULL) && (n->kind == CF_DOM_SCALAR)) ? n->textual : CF_FALSE;
+    return ((n != NULL) && dom_is(n, CF_DOM_SCALAR)) ? n->textual : CF_FALSE;
 }
 
 /* The node `up` levels over `n`. */
@@ -464,8 +486,8 @@ void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap) {
     while (level != 0u) {
         --level;
         at = dom_over(n, level);
-        if (at->parent->kind == CF_DOM_ARRAY) {
-            const cf_dom_node* before = at->parent->first;
+        if (dom_is(at->parent, CF_DOM_ARRAY)) {
+            const cf_dom_node* before = dom_first(at->parent);
             size_t             i      = 0u;
 
             while (before != at) {
@@ -485,10 +507,10 @@ void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap) {
 
 /* One node's opening event, or its value. */
 static cf_bool dom_put(const cf_doc_sink* s, const cf_dom_node* n) {
-    if (n->kind == CF_DOM_TABLE) {
+    if (dom_is(n, CF_DOM_TABLE)) {
         return s->begin_table(s->ctx, n->name, n->nlen);
     }
-    if (n->kind == CF_DOM_ARRAY) {
+    if (dom_is(n, CF_DOM_ARRAY)) {
         return s->begin_array(s->ctx, n->name, n->nlen);
     }
     return s->scalar(s->ctx, n->name, n->nlen, &n->u.value, n->textual, &n->at);
@@ -548,16 +570,16 @@ static const char* dom_columns_of(dom_columns* c, cf_arena* ar, const cf_dom_nod
     const cf_dom_node* r;
     const cf_dom_node* m;
 
-    for (r = rows->first; r != NULL; r = r->next) {
+    for (r = dom_first(rows); r != NULL; r = r->next) {
         size_t i = 0u;
 
         *bad = r;
-        if (r->kind != CF_DOM_TABLE) {
+        if (!dom_is(r, CF_DOM_TABLE)) {
             return "a record that is not a table";
         }
-        for (m = r->first; m != NULL; m = m->next) {
+        for (m = dom_first(r); m != NULL; m = m->next) {
             *bad = m;
-            if (m->kind != CF_DOM_SCALAR) {
+            if (!dom_is(m, CF_DOM_SCALAR)) {
                 return "a table or a list inside a record";
             }
             if (m->u.value.type == CF_TYPE_NULL) {
@@ -596,7 +618,7 @@ static const cf_dom_node* dom_record(const cf_doc_sink* s, const dom_columns* c,
     (void)memset(&none, 0, sizeof none);
     none.type = CF_TYPE_NULL;
     (void)memset((void*)cells, 0, c->n * sizeof *cells);
-    for (m = r->first; m != NULL; m = m->next) {
+    for (m = dom_first(r); m != NULL; m = m->next) {
         if ((i < c->n) && dom_same_name(c->list[i], m)) {
             cells[i] = m;
         } else {
@@ -622,7 +644,7 @@ static const cf_dom_node* dom_record(const cf_doc_sink* s, const dom_columns* c,
    as this is written. */
 static cf_bool dom_rows_in(const cf_dom* d, cf_arena* ar, const cf_doc_sink* s,
                            const cf_codec* c, cf_error* err) {
-    const cf_dom_node*  rows = d->root->first;
+    const cf_dom_node*  rows = dom_first(d->root);
     const cf_dom_node*  bad  = rows;
     const cf_dom_node*  r;
     const cf_dom_node** cells;
@@ -633,7 +655,7 @@ static cf_bool dom_rows_in(const cf_dom* d, cf_arena* ar, const cf_doc_sink* s,
 
     (void)memset(&cols, 0, sizeof cols);
     cols.seed = cf_text_seed(d);
-    if ((rows == NULL) || (rows->next != NULL) || (rows->kind != CF_DOM_ARRAY) ||
+    if ((rows == NULL) || (rows->next != NULL) || !dom_is(rows, CF_DOM_ARRAY) ||
         (rows->nlen != (sizeof CSV_ROWS - 1u)) ||
         (memcmp(rows->name, CSV_ROWS, rows->nlen) != 0)) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
@@ -671,7 +693,7 @@ static cf_bool dom_rows_in(const cf_dom* d, cf_arena* ar, const cf_doc_sink* s,
         ok = s->scalar(s->ctx, NULL, 0, &v, CF_FALSE, NULL);
     }
     ok = (ok && s->end(s->ctx)) ? CF_TRUE : CF_FALSE;
-    for (r = rows->first; ok && (r != NULL); r = r->next) {
+    for (r = dom_first(rows); ok && (r != NULL); r = r->next) {
         ok = (dom_record(s, &cols, r, cells) == NULL) ? CF_TRUE : CF_FALSE;
     }
     ok = (ok && s->end(s->ctx)) ? CF_TRUE : CF_FALSE; /* the list, then the document */
@@ -704,7 +726,7 @@ typedef enum dom_form { DOM_AS_READ, DOM_TOML, DOM_INI, DOM_XML } dom_form;
    would take what follows it. TOML writes one for a table at the top only,
    INI for every table. */
 static cf_bool dom_tables_last(const cf_dom_node* p, dom_form form) {
-    return (((form == DOM_INI) && (p->kind == CF_DOM_TABLE)) ||
+    return (((form == DOM_INI) && dom_is(p, CF_DOM_TABLE)) ||
             ((form == DOM_TOML) && (p->parent == NULL)))
                ? CF_TRUE
                : CF_FALSE;
@@ -713,11 +735,11 @@ static cf_bool dom_tables_last(const cf_dom_node* p, dom_form form) {
 /* The next table of n's name, and the first of them where n comes after it;
    NULL for a node that is no table. */
 static const cf_dom_node* dom_again(const cf_dom_node* n) {
-    return (n->kind == CF_DOM_TABLE) ? n->u.table.again : NULL;
+    return (dom_is(n, CF_DOM_TABLE)) ? n->u.in.names->again : NULL;
 }
 
 static const cf_dom_node* dom_head(const cf_dom_node* n) {
-    return (n->kind == CF_DOM_TABLE) ? n->u.table.head : NULL;
+    return (dom_is(n, CF_DOM_TABLE)) ? n->u.in.names->head : NULL;
 }
 
 /* n, or for TOML the first from it that is not walked as part of an earlier
@@ -733,7 +755,7 @@ static const cf_dom_node* dom_pass(const cf_dom_node* n, dom_form form) {
    walked as part of an earlier one of its name is passed over. */
 static const cf_dom_node* dom_pick(const cf_dom_node* n, dom_form form,
                                    cf_bool tables) {
-    while ((n != NULL) && (((n->kind == CF_DOM_TABLE) != (tables != CF_FALSE)) ||
+    while ((n != NULL) && ((dom_is(n, CF_DOM_TABLE) != (tables != CF_FALSE)) ||
                            (tables && (form == DOM_TOML) && (dom_head(n) != NULL)))) {
         n = n->next;
     }
@@ -749,8 +771,7 @@ static int dom_rank(const cf_dom_node* n) {
         rank = 0;
     }
 #if CF_WITH_XML && CF_WITH_EMIT
-    if ((n->kind == CF_DOM_SCALAR) &&
-        (cfi_xml_declares(n->name, n->nlen) != CF_FALSE)) {
+    if (dom_is(n, CF_DOM_SCALAR) && (cfi_xml_declares(n->name, n->nlen) != CF_FALSE)) {
         rank = 1;
     }
 #endif
@@ -761,7 +782,7 @@ static int dom_rank(const cf_dom_node* n) {
    order: `rank` is n's. */
 static const cf_dom_node* dom_ranked(const cf_dom_node* p, const cf_dom_node* n,
                                      int rank) {
-    const cf_dom_node* m = (n != NULL) ? n->next : p->first;
+    const cf_dom_node* m = (n != NULL) ? n->next : dom_first(p);
 
     while (rank <= 2) {
         while ((m != NULL) && (dom_rank(m) != rank)) {
@@ -770,7 +791,7 @@ static const cf_dom_node* dom_ranked(const cf_dom_node* p, const cf_dom_node* n,
         if (m != NULL) {
             return m;
         }
-        m = p->first;
+        m = dom_first(p);
         ++rank;
     }
     return NULL;
@@ -782,7 +803,7 @@ static const cf_dom_node* dom_first_from(const cf_dom_node* p, dom_form form) {
     const cf_dom_node* m = NULL;
 
     while ((p != NULL) && (m == NULL)) {
-        m = dom_pass(p->first, form);
+        m = dom_pass(dom_first(p), form);
         p = (form == DOM_TOML) ? dom_again(p) : NULL;
     }
     return m;
@@ -791,31 +812,31 @@ static const cf_dom_node* dom_first_from(const cf_dom_node* p, dom_form form) {
 static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* m;
 
-    if ((form == DOM_XML) && (n->kind == CF_DOM_TABLE)) {
+    if ((form == DOM_XML) && dom_is(n, CF_DOM_TABLE)) {
         return dom_ranked(n, NULL, 0);
     }
     if (!dom_tables_last(n, form)) {
         return dom_first_from(n, form);
     }
-    m = dom_pick(n->first, form, CF_FALSE);
-    return (m != NULL) ? m : dom_pick(n->first, form, CF_TRUE);
+    m = dom_pick(dom_first(n), form, CF_FALSE);
+    return (m != NULL) ? m : dom_pick(dom_first(n), form, CF_TRUE);
 }
 
 /* The member walked after n, or NULL when its table or array is done. */
 static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* p = n->parent;
 
-    if ((form == DOM_XML) && (p->kind == CF_DOM_TABLE)) {
+    if ((form == DOM_XML) && dom_is(p, CF_DOM_TABLE)) {
         return dom_ranked(p, n, dom_rank(n));
     }
     if (dom_tables_last(p, form) != CF_FALSE) {
         const cf_dom_node* m;
 
-        if (n->kind == CF_DOM_TABLE) {
+        if (dom_is(n, CF_DOM_TABLE)) {
             return dom_pick(n->next, form, CF_TRUE);
         }
         m = dom_pick(n->next, form, CF_FALSE);
-        return (m != NULL) ? m : dom_pick(p->first, form, CF_TRUE);
+        return (m != NULL) ? m : dom_pick(dom_first(p), form, CF_TRUE);
     }
     n = dom_pass(n->next, form);
     if ((n == NULL) && (form == DOM_TOML)) {
@@ -829,7 +850,7 @@ static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
 static cf_bool dom_twice(const cf_dom_node* n, dom_form form) {
     return (((form == DOM_TOML) && n->extra) ||
             ((form == DOM_XML) &&
-             (n->extra || ((n->kind == CF_DOM_TABLE) && (n->u.table.head != NULL)))))
+             (n->extra || (dom_is(n, CF_DOM_TABLE) && (n->u.in.names->head != NULL)))))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -847,7 +868,7 @@ static const cf_dom_node* dom_walk(const cf_doc_sink* s, const cf_dom_node* root
         if (dom_twice(n, form) || !dom_put(s, n)) {
             return n;
         }
-        if (n->kind != CF_DOM_SCALAR) {
+        if (!dom_is(n, CF_DOM_SCALAR)) {
             m = dom_enter(n, form);
             if ((m == NULL) && !s->end(s->ctx)) {
                 return n;
@@ -908,7 +929,7 @@ static cf_bool dom_write_in(const cf_dom* dom, const cf_codec* c, size_t max_dep
                                  "a list of it"
                                : "'%S' is given twice in one table, and TOML has a "
                                  "name once",
-                           bad->name, bad->nlen);
+                           bad->name, (size_t)bad->nlen);
         cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
         return CF_FALSE;
     }

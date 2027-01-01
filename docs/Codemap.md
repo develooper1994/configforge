@@ -3083,39 +3083,39 @@
 - av_decode_stream 1262-1272
 - av_decode 1278-1283
 `lib/serialize/src/avro_emit.c`
-- enum aw_kind 39-50
-- struct aw_node 53-62
-- struct aw_type 64-75
-- struct aw_out 77-85
-- aw_letter 89-93
-- aw_allowed 96-106
-- aw_scalar 108-128
-- aw_node_add 130-174
-- aw_nodes 177-206
-- aw_apart 209-244
-- aw_many 248-254
-- aw_type_add 256-273
-- aw_join 276-287
-- aw_alike 290-310
-- aw_branch 314-324
-- aw_look 328-351
-- aw_close 354-399
-- aw_parts 402-441
-- aw_infer 444-485
-- aw_bytes 489-499
-- aw_say 501-503
-- aw_before 506-537
-- aw_behind 540-557
-- aw_schema 559-594
-- aw_zigzag 600-613
-- aw_long 615-620
-- aw_string 622-624
-- aw_value 626-657
-- aw_data 660-692
-- aw_put_long 696-701
-- aw_put_text 703-706
-- aw_file 710-734
-- cfi_avro_encode 736-762
+- enum aw_kind 40-51
+- struct aw_node 54-63
+- struct aw_type 65-76
+- struct aw_out 78-86
+- aw_letter 90-94
+- aw_allowed 97-107
+- aw_scalar 109-129
+- aw_node_add 131-175
+- aw_nodes 178-207
+- aw_apart 210-245
+- aw_many 249-255
+- aw_type_add 257-274
+- aw_join 277-288
+- aw_alike 291-311
+- aw_branch 315-325
+- aw_look 329-352
+- aw_close 355-400
+- aw_parts 403-442
+- aw_infer 445-486
+- aw_bytes 490-500
+- aw_say 502-504
+- aw_before 507-538
+- aw_behind 541-558
+- aw_schema 560-595
+- aw_zigzag 601-606
+- aw_long 608-613
+- aw_string 615-617
+- aw_value 619-650
+- aw_data 653-685
+- aw_put_long 689-694
+- aw_put_text 696-699
+- aw_file 703-727
+- cfi_avro_encode 729-755
 `lib/serialize/src/bencode.c`
 - struct be_scan 33-38
 - be_at 40-42
@@ -3778,47 +3778,51 @@
 `lib/serialize/src/docedit_internal.h`
 - struct cf_doc_member 40-46
 `lib/serialize/src/dom.c`
-- struct cf_dom 32-47
-- dom_add 52-88
-- dom_open 90-107
-- dom_table 109-111
-- dom_array 113-115
-- dom_place 118-139
-- dom_scalar 141-165
-- dom_end 167-176
-- dom_text 180-188
-- dom_work 190-198
-- dom_same_name 200-205
-- dom_member 209-215
-- dom_repeat 218-225
-- dom_link_few 230-243
-- struct dom_seen 246-250
-- dom_link_table 255-296
-- dom_link 301-312
-- cf_dom_read_within 314-374
-- cf_dom_free 376-380
-- cf_dom_root 382-384
-- cf_dom_kind 386-388
-- cf_dom_name 390-395
-- cf_dom_first 397-399
-- cf_dom_next 401-403
-- cf_dom_find 405-417
-- cf_dom_value 419-425
-- cf_dom_at 427-437
-- cfi_dom_textual 439-441
-- dom_over 444-452
-- cfi_dom_path 454-484
-- dom_put 487-495
-- struct dom_columns 502-509
-- dom_column_at 512-519
-- dom_columns_grow 522-543
-- dom_columns_of 546-587
-- dom_record 590-619
-- dom_rows_in 623-683
-- dom_write_rows 685-697
+- struct dom_table_node 34-37
+- struct cf_dom 39-54
+- dom_add 59-109
+- dom_open 111-128
+- dom_table 130-132
+- dom_array 134-136
+- dom_place 139-160
+- dom_scalar 162-186
+- dom_end 188-197
+- dom_text 201-209
+- dom_work 211-219
+- dom_same_name 221-226
+- dom_member 230-236
+- dom_repeat 239-247
+- dom_link_few 252-265
+- struct dom_seen 268-272
+- dom_link_table 277-318
+- dom_link 323-334
+- cf_dom_read_within 336-396
+- cf_dom_free 398-402
+- cf_dom_root 404-406
+- cf_dom_kind 408-410
+- cf_dom_name 412-417
+- cf_dom_first 419-421
+- cf_dom_next 423-425
+- cf_dom_find 427-439
+- cf_dom_value 441-447
+- cf_dom_at 449-459
+- cfi_dom_textual 461-463
+- dom_over 466-474
+- cfi_dom_path 476-506
+- dom_put 509-517
+- struct dom_columns 524-531
+- dom_column_at 534-541
+- dom_columns_grow 544-565
+- dom_columns_of 568-609
+- dom_record 612-641
+- dom_rows_in 645-705
+- dom_write_rows 707-719
 `lib/serialize/src/dom_internal.h`
 - struct dom_names 22-26
-- struct cf_dom_node 28-44
+- struct dom_held 29-33
+- struct cf_dom_node 37-51
+- dom_is 53-55
+- dom_first 58-60
 `lib/serialize/src/escapes_internal.h`
 - escapes_letter 20-27
 - escapes_digit 38-42
@@ -4811,33 +4815,33 @@
 - th_step 1555-1577
 - cfi_thrift_decode 1579-1613
 `lib/serialize/src/thrift_emit.c`
-- struct tw_open 29-36
-- struct tw_out 38-45
-- tw_byte 49-57
-- tw_big 60-74
-- tw_varint 76-95
-- tw_integer 98-118
-- tw_count 121-128
-- tw_code 131-140
-- tw_list_names 146-159
-- tw_symbol 162-180
-- tw_ranged 182-199
-- tw_double 201-226
-- tw_hex 228-241
-- tw_uuid 244-275
-- tw_string 277-291
-- tw_yes 294-298
-- tw_scalar 301-355
-- tw_key 358-397
-- tw_push 401-417
-- tw_whole 421-442
-- tw_struct 444-457
-- tw_container 460-506
-- tw_value 508-523
-- tw_member 527-582
-- tw_element 585-599
-- tw_ready 602-611
-- cfi_thrift_encode 613-649
+- struct tw_open 30-37
+- struct tw_out 39-46
+- tw_byte 50-58
+- tw_big 61-75
+- tw_varint 77-87
+- tw_integer 90-110
+- tw_count 113-120
+- tw_code 123-132
+- tw_list_names 138-151
+- tw_symbol 154-172
+- tw_ranged 174-191
+- tw_double 193-218
+- tw_hex 220-233
+- tw_uuid 236-267
+- tw_string 269-283
+- tw_yes 286-290
+- tw_scalar 293-347
+- tw_key 350-389
+- tw_push 393-409
+- tw_whole 413-434
+- tw_struct 436-449
+- tw_container 452-498
+- tw_value 500-515
+- tw_member 519-574
+- tw_element 577-591
+- tw_ready 594-603
+- cfi_thrift_encode 605-641
 `lib/serialize/src/thrift_internal.h`
 - enum th_kind 21-37
 - struct th_str 39-42

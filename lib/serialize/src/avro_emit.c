@@ -23,6 +23,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+#include "dom_internal.h"
 #include "schema_internal.h"
 #include "tree_emit_internal.h"
 
@@ -179,7 +180,7 @@ static cf_bool aw_nodes(aw_out* w, const cf_dom_node* root) {
     unsigned           up   = AW_NONE;
 
     while (node != NULL) {
-        const cf_dom_node* next = cf_dom_first(node);
+        const cf_dom_node* next = dom_first(node);
         const unsigned     at   = w->nnodes;
 
         if (!aw_node_add(w, node, up)) {
@@ -190,11 +191,11 @@ static cf_bool aw_nodes(aw_out* w, const cf_dom_node* root) {
         } else {
             unsigned was = at;
 
-            next = (up != AW_NONE) ? cf_dom_next(node) : NULL;
+            next = (up != AW_NONE) ? node->next : NULL;
             while ((next == NULL) && (up != AW_NONE)) {
                 was  = up;
                 up   = w->nodes[was].up;
-                next = (up != AW_NONE) ? cf_dom_next(w->nodes[was].node) : NULL;
+                next = (up != AW_NONE) ? w->nodes[was].node->next : NULL;
             }
             if (next != NULL) {
                 w->nodes[was].next = w->nnodes;
@@ -599,17 +600,9 @@ static cf_bool aw_schema(aw_out* w) {
    takes at `to`, which has room for ten. */
 static size_t aw_zigzag(unsigned char* to, cf_i64 i) {
     cf_u64 u;
-    size_t n = 0u;
 
     (void)memcpy(&u, &i, sizeof u);
-    u = (i < 0) ? ((~u << 1) | 1u) : (u << 1);
-    while (u > 0x7Fu) {
-        to[n] = (unsigned char)((u & 0x7Fu) | 0x80u);
-        u >>= 7;
-        ++n;
-    }
-    to[n] = (unsigned char)u;
-    return n + 1u;
+    return cfi_te_varint(to, (i < 0) ? ((~u << 1) | 1u) : (u << 1));
 }
 
 static cf_bool aw_long(aw_out* w, cf_i64 i) {
