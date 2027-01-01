@@ -17,6 +17,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Changed
 
 - FlatBuffers records are read 8 to 19% faster and Cap'n Proto texts up to 23%: a length and an offset are one load (P-20)
+- Thrift's binary records are read 11 to 19% faster (P-20)
 
 ### Fixed
 

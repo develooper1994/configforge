@@ -1235,6 +1235,10 @@ Cap'n Proto 1.0.1. Not among the comparison's programs.
   takes is worked out once for its type. FlatBuffers' records take 17 and 9% less work
   with GCC and Clang and are read 19 and 8% faster; Cap'n Proto's 14 and 5% less, 12%
   faster with GCC and level with Clang; its texts 19 and 3% less, 23% faster and level.
+- Thrift's, after the table too: a number is one load in every binary reader that has the
+  high byte first (`cfi_bin_big`), its sign is asked of no branch, and the fields of a
+  struct are read in one loop. Binary records take 15 and 12% less work with GCC and Clang
+  and are read 19 and 11% faster; compact ones 8% less, 4% faster and level.
 - FlatBuffers' generated code, which checks the buffer and then takes each value from where
   it lies, is 8 to 17 times as fast as ours. That format is made to be read in place, and a
   reader that gives every value away does not compete with it.

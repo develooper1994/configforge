@@ -203,6 +203,16 @@ static void test_uuid_written(void) {
 #endif
 #endif
 
+/* A number of the compact protocol that takes more than eight bytes, whose bits beside
+   the first byte's are 0. */
+static void test_long_varint(void) {
+    static const char two62[] = "\x56\x80\x80\x80\x80\x80\x80\x80\x80\x80\x01\x00";
+    static const char least[] = "\x56\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\x01\x00";
+
+    reads(&g_c, two62, sizeof two62 - 1u, "i64=4611686018427387904\n");
+    reads(&g_c, least, sizeof least - 1u, "i64=-9223372036854775808\n");
+}
+
 /* A struct may be written in more ways than one. */
 static void test_freedoms(void) {
     READS(&g_b, "\x00", "{}\n");
@@ -556,6 +566,7 @@ int main(void) {
 #endif
 #endif
     test_freedoms();
+    test_long_varint();
     test_unknown();
     test_refusals();
     test_costs();

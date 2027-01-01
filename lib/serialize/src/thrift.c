@@ -867,11 +867,17 @@ static cf_bool th_varint(th_scan* s, size_t start, cf_u64* u) {
     unsigned c     = 0x80u;
 
     if (cfi_view_left(&s->b.v) >= 8u) {
-        const size_t n = cfi_varint_near(s->b.v.p, &x);
+        size_t n = 1u;
 
+        x = (cf_u64)*s->b.v.p;
+        if (x >= 0x80u) { /* most lengths are one byte */
+            n = cfi_varint_near(s->b.v.p, &x);
+        }
         if (n != 0u) {
             s->b.v.p = &s->b.v.p[n];
             c        = 0u;
+        } else {
+            x = 0u; /* a longer one, a byte at a time */
         }
     }
     while (c >= 0x80u) {
@@ -907,33 +913,30 @@ static size_t th_wide(th_kind kind) {
 
 /* An integer of TH_BYTE to TH_I64. */
 static cf_bool th_integer(th_scan* s, size_t start, th_kind kind, cf_i64* i) {
-    const unsigned bits = (unsigned)th_wide(kind) * 8u;
-    const unsigned top  = bits - 1u;
-    const cf_u64   most = ((cf_u64)1u << top) - 1u; /* the largest of the kind */
+    const size_t   wide = th_wide(kind);
+    const unsigned top  = ((unsigned)wide * 8u) - 1u; /* the sign's bit */
     cf_u64         u    = 0u;
-    cf_bool        less;
 
     if ((s->compact != CF_FALSE) && (kind != TH_BYTE)) {
         if (!th_varint(s, start, &u)) {
             return CF_FALSE;
         }
-        less = ((u & 1u) != 0u) ? CF_TRUE : CF_FALSE;
-        u >>= 1;
-        if (u > most) {
+        if (((u >> 1) >> top) != 0u) {
             return cfi_bin_fail_u(&s->b, start, CF_REASON_NUMBER_RANGE,
                                   "an integer past the bits of its type, which are",
-                                  (cf_u64)bits);
+                                  (cf_u64)top + 1u);
         }
+        u = (u >> 1) ^ ((cf_u64)0u - (u & 1u));
     } else {
-        if (!cfi_bin_big(&s->b, start, th_wide(kind), &u)) {
+        const cf_u64 sign = (cf_u64)1u << top;
+
+        if (!cfi_bin_big(&s->b, start, wide, &u)) {
             return CF_FALSE;
         }
-        less = (u > most) ? CF_TRUE : CF_FALSE;
-        if (less != CF_FALSE) {
-            u = ~u & most;
-        }
+        u = (u ^ sign) - sign;
     }
-    *i = (less != CF_FALSE) ? (-(cf_i64)u - 1) : (cf_i64)u;
+    (void)memcpy(i, &u,
+                 sizeof u); /* two's complement, without a question of its sign */
     return CF_TRUE;
 }
 
@@ -1550,11 +1553,18 @@ static cf_bool th_member(th_scan* s, th_open* o, cf_bool* done) {
 
 /* One step in what is open. */
 static cf_bool th_step(th_scan* s) {
-    th_open* const o    = &s->stack[s->depth];
-    const cf_bool  past = o->past;
-    cf_bool        done = CF_FALSE;
+    th_open* const o     = &s->stack[s->depth];
+    const int      depth = s->depth;
+    const cf_bool  past  = o->past;
+    cf_bool        done  = CF_FALSE;
+    cf_bool        ok;
 
-    if (!((o->kind == TH_STRUCT) ? th_member(s, o, &done) : th_element(s, o, &done))) {
+    /* a struct's fields, until one of them is open itself */
+    do {
+        ok = (o->kind == TH_STRUCT) ? th_member(s, o, &done) : th_element(s, o, &done);
+    } while ((ok != CF_FALSE) && (o->kind == TH_STRUCT) && (done == CF_FALSE) &&
+             (s->depth == depth));
+    if (ok == CF_FALSE) {
         return CF_FALSE;
     }
     if (done != CF_FALSE) {

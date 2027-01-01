@@ -3171,17 +3171,17 @@
 - cfi_bin_date 291-304
 - cfi_bin_marker 308-322
 - cfi_bin_fail_u 324-330
-- cfi_bin_next 332-340
-- cfi_bin_big 342-361
-- cfi_bin_work 366-374
-- cfi_bin_raise 377-379
-- cfi_bin_room 382-394
-- cfi_bin_share 398-408
-- cfi_bin_levels 412-424
-- seen_room 429-457
-- cfi_seen_keep 459-478
-- cfi_seen_get 480-489
-- cfi_bin_end 492-498
+- cfi_bin_next_far 332-340
+- cfi_bin_big_far 342-356
+- cfi_bin_work 361-369
+- cfi_bin_raise 372-374
+- cfi_bin_room 377-389
+- cfi_bin_share 393-403
+- cfi_bin_levels 407-419
+- seen_room 424-452
+- cfi_seen_keep 454-473
+- cfi_seen_get 475-484
+- cfi_bin_end 487-493
 `lib/serialize/src/binscan_internal.h`
 - struct cfi_bin 24-36
 - cfi_bin_fits 78-84
@@ -3192,8 +3192,10 @@
 - enum cfi_row_of 179-183
 - enum cfi_row_next 187-191
 - struct cfi_row 193-201
-- struct cfi_seen_at 237-240
-- struct cfi_seen 242-249
+- cfi_bin_next 212-222
+- cfi_bin_big 226-237
+- struct cfi_seen_at 263-266
+- struct cfi_seen 268-275
 `lib/serialize/src/blob.c`
 - cf_blob_mem 24-31
 - feed_mem_read 37-48
@@ -4777,33 +4779,33 @@
 - th_field_of 755-774
 - th_symbol_of 777-831
 - th_code 838-861
-- th_varint 864-890
-- th_wide 893-906
-- th_integer 909-938
-- th_count 941-950
-- th_boolean 952-969
-- th_string 971-978
-- th_past 981-987
-- th_sized 991-1029
-- th_wire 1036-1047
-- th_push 1050-1076
-- th_enter 1079-1104
-- th_ignore 1107-1134
-- th_enum 1137-1150
-- th_uuid 1153-1175
-- th_double 1177-1201
-- th_container 1205-1228
-- th_value 1231-1287
-- th_key 1290-1338
-- th_row 1342-1387
-- th_element 1390-1419
-- th_head 1422-1450
-- th_no_field 1452-1459
-- th_named 1461-1468
-- th_whole 1471-1493
-- th_member 1496-1549
-- th_step 1552-1567
-- cfi_thrift_decode 1569-1603
+- th_varint 864-896
+- th_wide 899-912
+- th_integer 915-941
+- th_count 944-953
+- th_boolean 955-972
+- th_string 974-981
+- th_past 984-990
+- th_sized 994-1032
+- th_wire 1039-1050
+- th_push 1053-1079
+- th_enter 1082-1107
+- th_ignore 1110-1137
+- th_enum 1140-1153
+- th_uuid 1156-1178
+- th_double 1180-1204
+- th_container 1208-1231
+- th_value 1234-1290
+- th_key 1293-1341
+- th_row 1345-1390
+- th_element 1393-1422
+- th_head 1425-1453
+- th_no_field 1455-1462
+- th_named 1464-1471
+- th_whole 1474-1496
+- th_member 1499-1552
+- th_step 1555-1577
+- cfi_thrift_decode 1579-1613
 `lib/serialize/src/thrift_emit.c`
 - struct tw_open 29-36
 - struct tw_out 38-45
