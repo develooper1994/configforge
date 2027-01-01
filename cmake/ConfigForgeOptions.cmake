@@ -37,6 +37,21 @@ set(CF_FORMAT_TABLE
     PLIST:binary:
     TLV:binary:)
 
+# The sources, in the same way (D-343). `all` is those that need nothing from
+# outside: what needs a library or another system is asked for by name. Files
+# and documents are in every build and are no part to choose.
+set(CF_SOURCE_TABLE
+    ENV:own:
+    CLI:own:
+    DIR:own:
+    DOTENV:own:
+    SECRETS:own:DIR # it lists the directory
+    REGISTRY:own:
+    SEARCH:own:
+    IMAGE:own:
+    SQLITE:library:
+    PREFERENCES:library:)
+
 # CF_FORMATS (D-342): the whole choice in one list. Empty, each format's own
 # option decides. Given, a format that it does not name is off.
 set(CF_FORMATS
@@ -45,17 +60,24 @@ set(CF_FORMATS
       STRING
       "The formats to build, as names and the families text, binary, all or none; empty: each CF_WITH_ option decides"
 )
+set(CF_SOURCES
+    ""
+    CACHE
+      STRING
+      "The sources to build beside files, as names, or all or none; empty: each CF_WITH_ option decides"
+)
 # What was given by hand in this run, read before the profile and option() give
 # each a text of their own.
-set(_cf_formats_by_hand "")
-foreach(entry TEXT_FORMATS:: BINARY_FORMATS:: ${CF_FORMAT_TABLE})
+set(_cf_by_hand "")
+foreach(entry TEXT_FORMATS:: BINARY_FORMATS:: ${CF_FORMAT_TABLE}
+              ${CF_SOURCE_TABLE})
   string(REGEX REPLACE ":.*" "" name "${entry}")
   get_property(
     _cf_help
     CACHE CF_WITH_${name}
     PROPERTY HELPSTRING)
   if(_cf_help MATCHES "command line")
-    list(APPEND _cf_formats_by_hand ${name})
+    list(APPEND _cf_by_hand ${name})
   endif()
 endforeach()
 
@@ -125,20 +147,23 @@ option(CF_WITH_PATTERN
 option(CF_WITH_XML "the XML reader" ON)
 option(CF_WITH_HTML "the reader of the settings inside an HTML page" ON)
 option(CF_WITH_YAML "the YAML codec" ON)
-if(NOT CF_FORMATS STREQUAL "")
-  string(REPLACE "," ";" _cf_asked "${CF_FORMATS}")
+# What a list such as CF_FORMATS says, as the CF_WITH_ options of its table's rows.
+# `families` are the words that stand for several rows, `all` beside them, and
+# `outside` is the family that `all` leaves to be named.
+macro(cf_choose list table what families outside)
+  string(REPLACE "," ";" _cf_asked "${${list}}")
   string(TOUPPER "${_cf_asked}" _cf_asked)
   set(_cf_names "")
   set(_cf_wanted "")
-  foreach(entry ${CF_FORMAT_TABLE})
+  foreach(entry ${${table}})
     string(REPLACE ":" ";" entry "${entry};")
     list(GET entry 0 name)
     list(GET entry 1 family)
-    string(TOUPPER "${family}" family)
+    string(TOUPPER "${family}" _cf_family)
     list(APPEND _cf_names ${name})
     if(name IN_LIST _cf_asked
-       OR family IN_LIST _cf_asked
-       OR "ALL" IN_LIST _cf_asked)
+       OR ("${families}" MATCHES "${family}" AND _cf_family IN_LIST _cf_asked)
+       OR ("ALL" IN_LIST _cf_asked AND NOT family STREQUAL "${outside}"))
       list(APPEND _cf_wanted ${name})
       list(GET entry 2 needs)
       if(needs)
@@ -147,24 +172,37 @@ if(NOT CF_FORMATS STREQUAL "")
     endif()
   endforeach()
   foreach(name ${_cf_asked})
-    if(NOT name IN_LIST _cf_names AND NOT name MATCHES
-                                      "^(TEXT|BINARY|ALL|NONE)$")
+    string(TOLOWER "${name}" _cf_name)
+    if(NOT name IN_LIST _cf_names AND NOT " ${families}all, none " MATCHES
+                                      " ${_cf_name},? ")
       string(REPLACE ";" " " _cf_names "${_cf_names}")
-      string(TOLOWER "${name}" name)
       string(TOLOWER "${_cf_names}" _cf_names)
-      message(
-        FATAL_ERROR
-          "CF_FORMATS: '${name}' is no format. They are: ${_cf_names}; "
-          "and text, binary, all, none")
+      message(FATAL_ERROR "${list}: '${_cf_name}' is no ${what}. They are: "
+                          "${_cf_names}; and ${families}all, none")
     endif()
   endforeach()
   list(LENGTH _cf_asked _cf_count)
   if("NONE" IN_LIST _cf_asked AND _cf_count GREATER 1)
-    message(
-      FATAL_ERROR "CF_FORMATS: 'none' stands alone, not in \"${CF_FORMATS}\"")
+    message(FATAL_ERROR "${list}: 'none' stands alone, not in \"${${list}}\"")
   endif()
+  foreach(name ${_cf_names})
+    set(_cf_on OFF)
+    if(name IN_LIST _cf_wanted)
+      set(_cf_on ON)
+    endif()
+    if(name IN_LIST _cf_by_hand
+       AND ((CF_WITH_${name} AND NOT _cf_on) OR (_cf_on AND NOT CF_WITH_${name})
+           ))
+      message(FATAL_ERROR "CF_WITH_${name}=${CF_WITH_${name}} contradicts "
+                          "${list}=\"${${list}}\"")
+    endif()
+    set(CF_WITH_${name} ${_cf_on})
+  endforeach()
+endmacro()
+
+if(NOT CF_FORMATS STREQUAL "")
   foreach(name TEXT_FORMATS BINARY_FORMATS)
-    if(name IN_LIST _cf_formats_by_hand)
+    if(name IN_LIST _cf_by_hand)
       message(
         FATAL_ERROR
           "CF_WITH_${name} and CF_FORMATS are two ways to say one thing: "
@@ -172,19 +210,7 @@ if(NOT CF_FORMATS STREQUAL "")
     endif()
     set(CF_WITH_${name} ON)
   endforeach()
-  foreach(name ${_cf_names})
-    set(_cf_on OFF)
-    if(name IN_LIST _cf_wanted)
-      set(_cf_on ON)
-    endif()
-    if(name IN_LIST _cf_formats_by_hand
-       AND ((CF_WITH_${name} AND NOT _cf_on) OR (_cf_on AND NOT CF_WITH_${name})
-           ))
-      message(FATAL_ERROR "CF_WITH_${name}=${CF_WITH_${name}} contradicts "
-                          "CF_FORMATS=\"${CF_FORMATS}\"")
-    endif()
-    set(CF_WITH_${name} ${_cf_on})
-  endforeach()
+  cf_choose(CF_FORMATS CF_FORMAT_TABLE "format" "text, binary, " "")
 endif()
 set(_cf_in "")
 foreach(entry ${CF_FORMAT_TABLE})
@@ -248,6 +274,21 @@ option(CF_WITH_STREAM
        "documents read a window at a time; without it a stream is read whole"
        ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
+if(NOT CF_SOURCES STREQUAL "")
+  cf_choose(CF_SOURCES CF_SOURCE_TABLE "source" "" "library")
+endif()
+set(_cf_in " file")
+if(CF_NO_STDIO)
+  set(_cf_in " document") # given as text or bytes, no file being opened
+endif()
+foreach(entry ${CF_SOURCE_TABLE})
+  string(REGEX REPLACE ":.*" "" name "${entry}")
+  if(CF_WITH_${name})
+    string(TOLOWER "${name}" name)
+    string(APPEND _cf_in " ${name}")
+  endif()
+endforeach()
+message(STATUS "sources:${_cf_in}")
 option(CF_WITH_INSITU
        "cf_codec_decode_insitu, JSON and CBOR read in the caller's buffer" ON)
 option(CF_WITH_LAZY "a few values of a large JSON or CBOR document, cf_lazy" ON)

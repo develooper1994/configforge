@@ -339,5 +339,5 @@
 | D-340 | Avro is written with a schema made of the document | `unit.test_avro`, `unit.test_fuzz`. |
 | D-341 | More formats are told by their content | `unit.test_detect`. |
 | D-342 | The formats of a build in one list | `matrix.families`. |
-| D-343 | Every source is a part that a build can leave out | `matrix.without_env`, `matrix.without_cli`, `matrix.without_secrets`, `matrix.without_registry`, `matrix.without_search`, `unit.test_features`. |
+| D-343 | Every source is a part that a build can leave out | `matrix.without_env`, `matrix.without_cli`, `matrix.without_secrets`, `matrix.without_registry`, `matrix.without_search`, `matrix.sources_list`, `unit.test_features`. |
 | D-344 | The programs are chosen one by one, and a project that takes the library in gets none | `matrix.tools`, `matrix.taken_in`. |

@@ -13,8 +13,8 @@ then speed again, and the release by `HANDOFF.md`.
 2.17.0: the writers that need a schema or make one are done (W-6 to W-9);
 then speed, reading first and writing after it, and the release.
 
-2.18.0: the formats of a build in one list (D-342, done); then an option and a
-list of the same kind for every source (Y-85). Then the programs become plain
+2.18.0: the formats of a build in one list (D-342, done); an option and a
+list of the same kind for every source (Y-85, done). Then the programs become plain
 users of the SDK (Y-86), configuring and compiling get quicker (Y-87), and
 rounds of shared code and speed end the version (Y-88).
 

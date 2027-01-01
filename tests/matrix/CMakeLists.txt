@@ -46,6 +46,12 @@ foreach(source ENV CLI SECRETS REGISTRY SEARCH)
                    "${CMAKE_CURRENT_SOURCE_DIR}/sources.cmake")
 endforeach()
 
+# And the list of them.
+add_test(NAME matrix.sources_list
+         COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sources-list" -P
+                 "${CMAKE_CURRENT_SOURCE_DIR}/sources_list.cmake")
+
 # And each program (D-344).
 add_test(
   NAME matrix.tools

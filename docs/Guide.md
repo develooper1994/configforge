@@ -3780,6 +3780,9 @@ server.port = 9000  (int)
 
 For such a target:
 
+* choose the sources in one list, `-DCF_SOURCES=env,cli`: what it does not name
+  is off, and files and documents are always in (D-343). `all` and `none` stand
+  for all and none of the others;
 * turn off what it does not use - `CF_WITH_ENV`, `CF_WITH_CLI`, `CF_WITH_SECRETS`,
   `CF_WITH_REGISTRY`, `CF_WITH_SEARCH`, `CF_WITH_DIR`, `CF_WITH_DOTENV`,
   `CF_WITH_EMIT`, `CF_WITH_REPORT`, even `CF_WITH_REAL` - and each part
