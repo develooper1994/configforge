@@ -18,31 +18,6 @@ What holds for every card here:
   `scripts/check/mutation-long.txt`. docs/Formats.md, README's table and CHANGELOG say it.
 - Tests: the format's own unit test, `unit.test_fuzz`'s round trip, `codec.convert`.
 
-<a id="w-3"></a>
-## W-3 - Writers of HOCON and HCL
-
-* **id**: W-3
-* **goal**: `convert --to hocon` and `--to hcl` write documents that their own readers take.
-* **why**: both are read (D-144, D-145) and not written.
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.16.0
-* **status**: open
-* **decided**:
-  * HOCON: `name = value` a line, tables in braces, the outer braces left out; a name with anything but letters, digits, `-` and `_` is quoted.
-  * HCL: attributes only, `name = value`, a table as an object value, since a block and an object are read as one; a name that is no identifier is quoted in an object and refused at the top.
-  * A `${` and a `%{` in a text of HCL are doubled; every text is quoted in both.
-* **files**: `lib/serialize/src/hocon_emit.c` and `hcl_emit.c`, new; `hocon.c`, `hcl.c`; their unit tests.
-* **steps**:
-  1. The test first: documents of every type, name and depth written and read again. See it fail: the codec has no writer.
-  2. The writer, and what it refuses.
-  3. The other reader over the same documents, and the round trip in `unit.test_fuzz`.
-  4. The documents.
-* **accept**: the documents read by lightbend/config and by HashiCorp's reader, as the readers here were held, to the same values.
-* **stop if**: an object of HCL at the top cannot hold what a block does.
-* **docs**: `docs/Formats.md`, `README.md`, `CHANGELOG.md`.
-* **notes**: empty.
-
 <a id="w-4"></a>
 ## W-4 - Writers of property lists, XML and binary
 
