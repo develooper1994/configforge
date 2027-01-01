@@ -125,7 +125,7 @@ static cf_bool bp_put_text(cf_sink* out, const char* p, size_t n, cf_bool escape
 
         at += cf_text_utf8_decode(at, end, &c);
         if (c >= 0x10000u) {
-            bp_put(out, (cf_u64)(0xD800u + ((c - 0x10000u) >> 10)), 2u);
+            bp_put(out, (cf_u64)0xD800u + ((cf_u64)(c - 0x10000u) >> 10), 2u);
             c = 0xDC00u + ((c - 0x10000u) & 0x3FFu);
         }
         bp_put(out, (cf_u64)c, 2u);
