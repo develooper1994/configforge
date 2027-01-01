@@ -279,12 +279,20 @@ allocation words (the default where its header says none).
 | `cf_config_free` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_config_ref` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_config_sizing` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_at` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_count` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_find` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_free` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_new` | `cf_contract.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_schema` | `cf_contract.h` | basic | distinct objects | unsafe | may |
+| `cf_contract_schema_file` | `cf_contract.h` | basic | distinct objects | unsafe | may |
 | `cf_count` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_datetime_format` | `cf_numeric.h` | nothrow | distinct objects | unsafe | may |
 | `cf_datetime_from_unix` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_datetime_parse` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_datetime_to_unix` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_def_init_sized` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
+| `cf_def_refusal` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_default_allocator` | `cf_alloc.h` | nothrow | distinct objects | unsafe | may |
 | `cf_defs` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_defs_apply` | `cf_define.h` | basic | distinct objects | unsafe | may |
@@ -630,7 +638,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 204, strong 156, basic 107, not yet 0
+nothrow 209, strong 157, basic 109, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

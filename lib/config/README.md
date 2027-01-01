@@ -3,7 +3,7 @@
 The configuration library: the key space, definitions and validation (`core`), the sources that produce candidates (`sources`), the bridge between key space and bytes (`bridge`) and the diagnostics that explain a resolution (`diag`).
 
 * **Depends on**: port, numeric, base, platform, serialize
-* **Public headers**: `cf_define.h`, `cf_edit.h`, `cf_emit.h`, `cf_entry.h`, `cf_explain.h`, `cf_flatten.h`, `cf_image.h`, `cf_iterate.h`, `cf_keyspace.h`, `cf_live.h`, `cf_log.h`, `cf_outcome.def`, `cf_report.h`, `cf_source.h`, `cf_version.h`, `configforge.h`
+* **Public headers**: `cf_contract.h`, `cf_define.h`, `cf_edit.h`, `cf_emit.h`, `cf_entry.h`, `cf_explain.h`, `cf_flatten.h`, `cf_image.h`, `cf_iterate.h`, `cf_keyspace.h`, `cf_live.h`, `cf_log.h`, `cf_outcome.def`, `cf_report.h`, `cf_source.h`, `cf_version.h`, `configforge.h`
 * **Version**: ConfigForge's: `CF_VERSION_*` in `cf_version.h` (`lib/config`).
 * **Tests**: `tests/`
 * **Component specification**: [binary image format](docs/ImageFormat.md).

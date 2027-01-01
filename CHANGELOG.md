@@ -14,6 +14,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `CF_WITH_CLI=OFF` leaves out the command line and response files: `cf_app_builder` begins without them (D-343)
 - `CF_SOURCES` chooses the sources of a build in one list: `-DCF_SOURCES=env,cli`, `all` or `none`. Files and documents are in every build (D-343)
 - `CF_TOOLS` chooses the command-line programs of a build: `-DCF_TOOLS=codec,query`, `all` or `none`. The library needs none of them (D-344)
+- `cf_contract.h`: a contract with no configuration loaded, for an editor, a linter or a comparison. `cf_contract_schema_file` reads a JSON Schema, `cf_contract_find` gives a key's definition, and `cf_def_refusal` says whether the definition permits a value (D-345)
 
 ### Changed
 

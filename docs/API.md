@@ -91,6 +91,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_alloc.h`](#cf_alloch) - 12
 - [`cf_baked.h`](#cf_bakedh) - 6
 - [`cf_compress.h`](#cf_compressh) - 20
+- [`cf_contract.h`](#cf_contracth) - 7
 - [`cf_define.h`](#cf_defineh) - 47
 - [`cf_docedit.h`](#cf_docedith) - 12
 - [`cf_docedit_engine.h`](#cf_docedit_engineh) - 7
@@ -2373,6 +2374,89 @@ in bytes. The same bytes, options and libzstd make the same output. Without
 CF_WITH_ZSTD as cf_zstd_unpacker (Y-20, D-201).
 Guarantee: nothrow. A constant, never NULL.
 
+## cf_contract.h
+
+cf_contract.h - a contract by itself, with no configuration loaded.
+
+A program that reads its own settings gives its contract to a builder and
+asks the configuration. A program about settings - an editor, a linter, a
+comparison of two files - has a schema and a value in hand and wants to know
+what the one says of the other. That is this header: the definitions of a
+JSON Schema, found by key and asked of a value.
+
+    cf_error     err = CF_ERROR_INIT;
+    cf_contract* ct  = cf_contract_new(NULL);
+
+    if ((ct != NULL) && cf_contract_schema_file(ct, "app.schema.json", &err)) {
+        const cf_def* d = cf_contract_find(ct, "server.port", 11);
+        ... cf_def_refusal(d, &value) == CF_REFUSAL_NONE ...
+    }
+    cf_contract_free(ct);
+
+```c
+CF_NODISCARD CF_API cf_contract* cf_contract_new(const cf_allocator* a);
+```
+
+Implementation: [`cf_contract_new` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L20).
+
+An empty contract, its memory from `a`, or from malloc for NULL. NULL for no
+memory. Free it with cf_contract_free. (2.18)
+Guarantee: strong.
+
+```c
+CF_API void cf_contract_free(cf_contract* ct);
+```
+
+Implementation: [`cf_contract_free` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L35).
+
+Frees the contract and every definition that came from it. NULL is nothing.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_contract_schema(cf_contract* ct, const char* text, size_t n, const char* name, cf_error* err);
+```
+
+Implementation: [`cf_contract_schema` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L41).
+
+Adds the definitions of a JSON Schema, as cf_builder_schema reads one: `name` is
+what errors call the text. A key that the contract has already is refused.
+CF_E_CAPABILITY in a build without CF_WITH_SCHEMA. (2.18)
+
+Guarantee: basic. After a refusal the contract is only to be freed.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_contract_schema_file(cf_contract* ct, const char* path, cf_error* err);
+```
+
+Implementation: [`cf_contract_schema_file` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L50).
+
+The same, from a file. (2.18)
+Guarantee: basic. After a refusal the contract is only to be freed.
+
+```c
+CF_API size_t cf_contract_count(const cf_contract* ct);
+CF_API const cf_def* cf_contract_at(const cf_contract* ct, size_t i);
+```
+
+Implementation: [`cf_contract_count` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L58), [`cf_contract_at` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L62).
+
+How many definitions the contract has, and the one at `i`, from 0, in the order
+they were read; NULL past the last. (2.18)
+Guarantee: nothrow. Reads the contract, which owns the definition.
+
+```c
+CF_API const cf_def* cf_contract_find(const cf_contract* ct, const char* key, size_t n);
+```
+
+Implementation: [`cf_contract_find` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L66).
+
+The definition of the key[0..n), or NULL. An element of a declared list, as
+"hosts.0", has one too, whose key is the list's. It stays valid until the
+contract is freed or is given another schema; cf_def_refusal asks it of a value.
+(2.18)
+
+Guarantee: nothrow. Reads the contract, which owns the definition.
+
 ## cf_define.h
 
 cf_define.h - definitions, the typed contract.
@@ -2589,6 +2673,19 @@ space, so the two cannot disagree.
 Guarantee: nothrow. A hash of what is given; a NULL key, type or text is empty.
 
 ```c
+CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
+```
+
+Implementation: [`cf_def_refusal` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L165).
+
+Whether `v`, a value of the definition's own type, is one the definition
+permits: CF_REFUSAL_NONE when it is, else the kind (range, allowed
+spelling, length). A value of another type is CF_REFUSAL_NONE. The
+library's own test, with no message and no bound (D-115). A NULL is
+CF_REFUSAL_NONE. (2.18)
+Guarantee: nothrow. Reads the definition and the value.
+
+```c
 CF_API size_t cf_defset_count(const cf_defset* ds);
 CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
 ```
@@ -2609,19 +2706,6 @@ Nearest defined key by edit distance, or NULL when nothing is close.
 This is what turns "unknown key server.pot" into "did you mean
 server.port", and it is available only because the definition set is
 a contract rather than documentation.
-
-```c
-CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_def_refusal` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L165).
-
-Whether `v`, a value of the definition's own type, is one the definition
-permits: CF_REFUSAL_NONE when it is, else the kind (range, allowed
-spelling, length). A value of another type is CF_REFUSAL_NONE. The
-library's own test, with no message and no bound (D-115).
 
 ```c
 CF_API const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap);

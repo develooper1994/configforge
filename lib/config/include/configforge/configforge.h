@@ -41,6 +41,7 @@
 #include "configforge/cf_image.h"
 /* IWYU pragma: end_exports */
 #include "configforge/cf_explain.h"
+#include "configforge/cf_contract.h"
 #include "configforge/cf_iterate.h"
 #include "configforge/cf_fields.h"
 #include "configforge/cf_report.h"

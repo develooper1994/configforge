@@ -616,6 +616,14 @@ typedef struct cf_digest_fn {
 CF_API cf_u64 cf_fingerprint_seed(void);
 CF_API cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen,
                                   const char* type, const char* text, size_t n);
+/* Whether `v`, a value of the definition's own type, is one the definition
+   permits: CF_REFUSAL_NONE when it is, else the kind (range, allowed
+   spelling, length). A value of another type is CF_REFUSAL_NONE. The
+   library's own test, with no message and no bound (D-115). A NULL is
+   CF_REFUSAL_NONE. (2.18)
+   Guarantee: nothrow. Reads the definition and the value. */
+CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
+
 #if CF_INTERNAL_API
 CF_API size_t        cf_defset_count(const cf_defset* ds);
 CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
@@ -626,12 +634,6 @@ CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
    a contract rather than documentation. */
 CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key,
                                        size_t keylen, size_t* distance);
-
-/* Whether `v`, a value of the definition's own type, is one the definition
-   permits: CF_REFUSAL_NONE when it is, else the kind (range, allowed
-   spelling, length). A value of another type is CF_REFUSAL_NONE. The
-   library's own test, with no message and no bound (D-115). */
-CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
 
 /* The range as the messages, the help and the man page show it, `1..65535`;
    an end nobody set, held as the type's smallest or largest number, is left

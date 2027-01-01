@@ -28,7 +28,14 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: `tools.apart` and the gate pass; the programs answer as before, by their own tests.
 * **stop if**: a function would have to be public that exposes a structure of the library: report it.
 * **docs**: `CHANGELOG.md`, `docs/Tools.md`, `docs/Design.md`, `docs/Decisions.md`.
-* **notes**: empty.
+* **notes**: what each program lacks without `CF_INTERNAL_API`, measured 2027-01-01:
+  * `diff`, 4: the definition set and `cf_def_refusal`. Done: `cf_contract.h` (D-345).
+  * `jq` and the front door: nothing of their own. `tools/node_path.c`, which `codec`, `query` and `jq` share, needs `cf_text_to_u64`.
+  * `codec`, 8: `cf_infer_scalar`, `cf_text_to_f64`, `_i64`, `_u64`, the document editor (`cfi_docedit`, `cfi_docedit_bare`, `cfi_doc_editor_for`), `cfi_dom_textual`.
+  * `query`, 13: the three number readers, `cf_text_hash`, `cf_text_seed`, `cf_text_utf8_decode`, `cf_text_utf8_valid`, `cf_f64_bits`, `cf_f64_from_f32_bits`, `cf_platform_dir_list`, `_fopen`, `_now_ms`, `_write_file_if`.
+  * `doctor`, 27: the definition set, the key space (`cf_ks_*`), the fingerprint state, `cf_platform_fd_*`, `cf_platform_fopen`, the number readers.
+  * `gen`, 42: the definition set, the key space, the commands (`cfi_command_*`), the tables' texts, SHA-256, `cf_platform_*`.
+  * Shared first, then by length: the number readers serve four of them.
 
 <a id="y-87"></a>
 ## Y-87 - Configuring and compiling take less time

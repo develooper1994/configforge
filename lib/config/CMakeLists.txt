@@ -29,6 +29,7 @@ cf_component(
   src/core/keyspace.c
   src/core/sha256.c
   src/core/define.c
+  src/core/contract.c
   src/core/validate.c
   src/core/config.c
   src/core/iterate.c

@@ -32,6 +32,7 @@ set(CF_UNIT_TESTS
     test_image
     test_share
     test_iterate
+    test_contract
     test_fields
     test_emit
     test_threads

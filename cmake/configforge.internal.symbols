@@ -9,7 +9,6 @@ cf_def_bool
 cf_def_int
 cf_def_range_text
 cf_def_real real
-cf_def_refusal
 cf_def_text
 cf_define
 cf_defset_at

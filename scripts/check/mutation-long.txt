@@ -33,6 +33,7 @@ unit.test_fuzz config bridge/unpack.c
 unit.test_fuzz config core/command.c
 unit.test_fuzz config core/config.c
 unit.test_fuzz config core/define.c
+unit.test_fuzz config core/contract.c
 unit.test_fuzz config core/edit.c
 unit.test_fuzz config core/errors.c
 unit.test_fuzz config core/fields.c

@@ -364,6 +364,7 @@ gets reopened every six months.
 | [D-342](decisions/D-342.md) | The formats of a build in one list, `CF_FORMATS` | adds to D-150 | Built |
 | [D-343](decisions/D-343.md) | Every source is a part that a build can leave out | adds to D-38 | Built |
 | [D-344](decisions/D-344.md) | The programs are chosen one by one, and a project that takes the library in gets none | adds to D-55 | Built |
+| [D-345](decisions/D-345.md) | A program about settings has the SDK's own way to a contract | adds to D-51, D-88 | Built |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
