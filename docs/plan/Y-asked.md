@@ -4,38 +4,6 @@ Cards from the maintainer's ideas. The finished ones are in [Done.md](Done.md),
 their decisions in [Decisions](../Decisions.md), and the research behind them in
 `docs/research/`.
 
-<a id="y-86"></a>
-## Y-86 - The programs are users of the SDK
-
-* **id**: Y-86
-* **goal**: every program of `tools/` is built from the public headers and an installed library alone, as a program of anybody else is.
-* **why**: the maintainer, 2027-01-01: "The SDK and the applications should be separate. An application is a user of the SDK, and the SDK is the most capable of them." Today each of the six is compiled with `CF_INTERNAL_API`, so a program can do what a user of the SDK cannot.
-* **needs**: nothing
-* **size**: large
-* **version**: 2.18.0
-* **status**: open
-* **decided**:
-  * What a program needs and only the internal tier has is decided function by function: another public function does it, or it becomes public with its documentation, its test and its place in the bindings, or the program writes it itself. The default is the first.
-  * A rule that is useful to others moves from a program into the library, not the other way round.
-  * `tools/` configures by itself too: `cmake -S tools -DCMAKE_PREFIX_PATH=<install>` finds the library with `find_package(ConfigForge)`. Inside the repository it goes on as now.
-  * The programs stay in this repository, with `CF_TOOLS` (D-344).
-* **files**: `tools/CMakeLists.txt`, `tools/*/CMakeLists.txt`, the sources that fail to compile without the internal tier, `lib/*/include/`.
-* **steps**:
-  1. Compile each program without `CF_INTERNAL_API` and write the list of what is missing into the notes. That is the test that fails first.
-  2. One program at a time, the one with the shortest list first; a commit each.
-  3. A test, `tools.apart`: install the library, then configure and build `tools/` against the installation.
-  4. A gate that refuses `CF_INTERNAL_API` and a private header under `tools/`.
-* **accept**: `tools.apart` and the gate pass; the programs answer as before, by their own tests.
-* **stop if**: a function would have to be public that exposes a structure of the library: report it.
-* **docs**: `CHANGELOG.md`, `docs/Tools.md`, `docs/Design.md`, `docs/Decisions.md`.
-* **notes**: what each program lacks without `CF_INTERNAL_API`, measured 2027-01-01:
-  * `diff`, 4: the definition set and `cf_def_refusal`. Done: `cf_contract.h` (D-345).
-  * `jq` and the front door: `CF_TEXTUAL_NUMBER`; `tools/node_path.c` needed `cf_text_to_u64`. Done: it is public, and every program reads other numbers with `cf_value_from_text` and `cf_value_infer`.
-  * `codec`, 8 and four more that no fence held: done. `cf_docedit_bytes` for the editor; public now: `cf_dom_textual`, `cf_encoder_room`, `cf_encoder_deepen`, `CF_ENCODE_BARE_TEXT`, `CF_TEXTUAL_NUMBER`, `cf_encoding_mark`, `cf_text_hash`, `cf_text_seed`. Left for step 3: the program compiles `lib/compress` from its sources. `CF_CODEC_VALIDATION_ONLY_EXPERIMENT` is an experiment of the repository's and stays one.
-  * `query`, 13: done. `cf_encoding_check` for UTF-8; public now: `cf_file_replace_if`, `cf_platform_fopen`, `cf_platform_dir_list`, `cf_platform_now_ms`.
-  * `doctor`, 27: done. The adapters are over `cf_provenance.h`; the rules are a library of the SDK in `doctor/`, with `CF_BUILD_DOCTOR`; `doctor.c` and `gen`'s `hover.c` read a report with `cf_doctor_report_open`.
-  * `gen`, 42: done; its contract code is over `cf_contract`, its drafts over `cf_dom`, `check` and `build` over `cf_key_info_at`, `cf_builder_predict` and `cf_sha256`. `matrix.tools_apart` and `gate.programs` hold it.
-
 <a id="y-87"></a>
 ## Y-87 - Configuring and compiling take less time
 
