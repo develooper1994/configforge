@@ -415,6 +415,40 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
     return n;
 }
 
+#if CF_WITH_REAL
+/* The value of an integer's text, start to s->t.p, of as many digits as the least i64
+   has, or one more: that one, and the real of one past it or past the largest, as an
+   unsigned one may be. One of 20 digits is a u64 where it begins with 1 and has not
+   wrapped, as what is left of a wrapped one has a digit less. CF_FALSE for any other.
+ */
+static cf_bool js_large(const js_scan* s, const char* start, cf_value* v) {
+    const cf_bool     neg   = (*start == '-') ? CF_TRUE : CF_FALSE;
+    const char* const from  = &start[(neg != CF_FALSE) ? 1 : 0];
+    const size_t      n     = (size_t)(s->t.p - from);
+    const cf_u64      least = (cf_u64)CF_I64_MAX + 1u;
+    const char*       p     = from;
+    cf_u64            w     = 0u;
+    double            d     = 0.0;
+
+    if ((n < DIGITS_U64) || (n > (DIGITS_U64 + 1u)) ||
+        ((n > DIGITS_U64) && (*from != '1')) ||
+        (digits_read_long(&p, s->t.p, &w) != n)) {
+        return CF_FALSE;
+    }
+    if ((w == least) && (neg != CF_FALSE)) {
+        cf_value_int(v, CF_I64_MIN);
+        return CF_TRUE;
+    }
+    if ((w <= least) || ((s->numbers & CF_NUMBERS_TEXT) != 0u) ||
+        ((n > DIGITS_U64) && (w < ((cf_u64)10000000000u * (cf_u64)1000000000u))) ||
+        !cf_f64_from_decimal(w, 0, &d)) {
+        return CF_FALSE;
+    }
+    cf_value_real(v, (neg != CF_FALSE) ? -d : d);
+    return CF_TRUE;
+}
+#endif
+
 /* A decimal number's text, start to s->t.p, as a value. JSON has one
    numeric type; ConfigForge has two. The rule is mechanical rather than
    a guess: a fractional part or an exponent makes it real, and an
@@ -426,6 +460,11 @@ static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
 
     if (!is_real) {
         cf_i64 i;
+#if CF_WITH_REAL
+        if (js_large(s, start, v) != CF_FALSE) {
+            return CF_TRUE;
+        }
+#endif
         if (cf_text_to_i64(start, len, &i, NULL) != CF_FALSE) {
             cf_value_int(v, i);
             return CF_TRUE;
