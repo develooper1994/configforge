@@ -13,7 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cf_oom.h"
+#if CF_WITH_REPORT
+#include "cf_oom.h" /* only the report is tried without memory */
+#endif
 #include "cf_test.h"
 
 static void test_refusals(void) {

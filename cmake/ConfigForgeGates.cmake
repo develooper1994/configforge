@@ -298,6 +298,7 @@ function(configforge_add_gates tgt)
   if(trace_ready
      AND CF_BUILD_TESTING
      AND CF_BUILD_TOOLS
+     AND (NOT CF_TOOLS OR CF_TOOLS STREQUAL "all")
      AND TARGET configforge_front
      AND NOT CF_NO_STDIO
      AND NOT CF_NO_STDLIB

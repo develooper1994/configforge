@@ -342,4 +342,4 @@
 | D-343 | Every source is a part that a build can leave out | `matrix.without_env`, `matrix.without_cli`, `matrix.without_secrets`, `matrix.without_registry`, `matrix.without_search`, `matrix.sources_list`, `unit.test_features`. |
 | D-344 | The programs are chosen one by one, and a project that takes the library in gets none | `matrix.tools`, `matrix.taken_in`. |
 | D-345 | A program about settings has the SDK's own way to a contract | `unit.test_contract`, `unit.test_numeric`, `unit.test_dom`, `unit.test_text`, `unit.test_writefile`, `unit.test_provenance`. |
-| D-346 | One compile for both libraries | `gate.abi`, `gate.abi.serialize`, `unit.serialize_alone`, `gate.install`. |
+| D-346 | One compile for both libraries | `gate.abi`, `gate.abi.serialize`, `unit.serialize_alone`, `gate.install` [non-msvc-unix]. |
