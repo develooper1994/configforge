@@ -54,6 +54,30 @@ CF_NODISCARD CF_API cf_bool cf_contract_schema(cf_contract* ct, const char* text
 CF_NODISCARD CF_API cf_bool cf_contract_schema_file(cf_contract* ct, const char* path,
                                                     cf_error* err);
 
+/* Adds a definition, as cf_builder_define does for a program's own; its texts stay the
+   caller's for as long as the contract. cf_def_init makes one. (2.18)
+   Guarantee: strong. A refused definition is not added. */
+CF_NODISCARD CF_API cf_bool cf_contract_define(cf_contract* ct, const cf_def* d,
+                                               cf_error* err);
+
+/* Gives the definition at `i` another description, copied into the contract, which
+   what cf_contract_write writes then has. False, with the old one kept, for an `i` past
+   the last and for no memory. (2.18)
+   Guarantee: strong. */
+CF_NODISCARD CF_API cf_bool cf_contract_describe(cf_contract* ct, size_t i,
+                                                 const char* text);
+
+/* The contract as a JSON Schema, which cf_contract_schema reads back as the same
+   definitions; cf_schema_write says what it holds and what it never does. `closed` is
+   whether a key that the contract does not know is an error. `markdown`, or NULL, has
+   for each definition a "markdownDescription" that an editor shows, or NULL for none.
+   Measure-or-write: the length, whatever `cap` is; 0 with `err` set when it cannot be
+   written. (2.18)
+   Guarantee: strong. A refusal leaves an empty `buf`. */
+CF_API size_t cf_contract_write(const cf_contract* ct, const char* title,
+                                cf_bool closed, const char* const* markdown, char* buf,
+                                size_t cap, cf_error* err);
+
 /* How many definitions the contract has, and the one at `i`, from 0, in the order
    they were read; NULL past the last. (2.18)
    Guarantee: nothrow. Reads the contract, which owns the definition. */

@@ -9,6 +9,7 @@
 #include "configforge/cf_define.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_report.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -54,6 +55,40 @@ cf_bool cf_contract_schema_file(cf_contract* ct, const char* path, cf_error* err
                             "cf_contract_schema_file: no contract to read into");
     }
     return cf_defset_schema_file(&ct->defs, path, err);
+}
+
+cf_bool cf_contract_define(cf_contract* ct, const cf_def* d, cf_error* err) {
+    if (ct == NULL) {
+        return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
+                            "cf_contract_define: no contract to add to");
+    }
+    return cf_define(&ct->defs, d, err);
+}
+
+cf_bool cf_contract_describe(cf_contract* ct, size_t i, const char* text) {
+    const char* kept = NULL;
+
+    if ((ct != NULL) && (text != NULL) && (i < cf_defset_count(&ct->defs))) {
+        kept = cf_arena_dup(ct->arena, text, strlen(text));
+    }
+    if (kept != NULL) {
+        ct->defs.defs[i].description = kept;
+    }
+    return (kept != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+size_t cf_contract_write(const cf_contract* ct, const char* title, cf_bool closed,
+                         const char* const* markdown, char* buf, size_t cap,
+                         cf_error* err) {
+    if (ct == NULL) {
+        if ((buf != NULL) && (cap > 0u)) {
+            buf[0] = '\0';
+        }
+        (void)cf_error_set(err, CF_E_DEFINITION, NULL, title,
+                           "cf_contract_write: no contract to write");
+        return 0u;
+    }
+    return cf_schema_write_hover(&ct->defs, title, closed, markdown, buf, cap, err);
 }
 
 size_t cf_contract_count(const cf_contract* ct) {

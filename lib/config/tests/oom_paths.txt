@@ -17,6 +17,7 @@ cf_builder_relation|test_oom_paths.c:test_builder_document
 cf_builder_pattern_budget|-|it allocates nothing
 cf_codec_decode|test_oom_decode.c:sweep_codec
 cf_codec_decode_insitu|-|allocates nothing: it calls no allocator and lends the sink no storage; the strings are the caller's own buffer, checked in lib/serialize/tests/test_insitu.c
+cf_contract_write|-|allocates nothing: it writes into the caller's buffer, as cf_schema_write does
 cf_derive|test_oom_paths.c:test_derive
 cf_derive_in|test_oom_paths.c:test_derive
 cf_edit_commit|test_oom_paths.c:test_edit_commit

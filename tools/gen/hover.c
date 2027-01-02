@@ -24,7 +24,6 @@
 #include <configforge/cf_doctor.h>
 
 #include <configforge/cf_platform.h>
-#include <configforge/cf_report.h>
 #include <configforge/configforge.h>
 
 #include <float.h>
@@ -371,9 +370,9 @@ static const char* hv_compose(cf_arena* ar, const cf_def* d, const hv_seen* k,
 
 /* The schema written, whole or not at all, to `path`, or to standard
    output when it is NULL. 0, or 2. */
-static int hv_write(const cf_defset* ds, const char* title, const char* const* md,
+static int hv_write(const cf_contract* ct, const char* title, const char* const* md,
                     const char* path, cf_arena* ar, cf_error* err) {
-    size_t need = cf_schema_write_hover(ds, title, CF_TRUE, md, NULL, 0, err);
+    size_t need = cf_contract_write(ct, title, CF_TRUE, md, NULL, 0, err);
     char*  buf;
 
     if (need == 0) {
@@ -382,7 +381,7 @@ static int hv_write(const cf_defset* ds, const char* title, const char* const* m
     }
     buf = (char*)cf_arena_alloc(ar, need + 1u);
     if (buf == NULL ||
-        cf_schema_write_hover(ds, title, CF_TRUE, md, buf, need + 1u, err) != need) {
+        cf_contract_write(ct, title, CF_TRUE, md, buf, need + 1u, err) != need) {
         fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err->message);
         return 2;
     }
@@ -407,7 +406,7 @@ int gen_hover(int argc, char** argv) {
     const char*       title  = NULL;
     const char**      md;
     cf_arena*         ar;
-    cf_defset         ds;
+    cf_contract*      ct;
     cf_doctor*        D;
     cf_doctor_report* r;
     cf_blob           blob;
@@ -430,23 +429,27 @@ int gen_hover(int argc, char** argv) {
         return hover_usage();
     }
     ar = cf_arena_new(NULL, 0);
-    if (ar == NULL || !cf_defset_init(&ds, ar, 0)) {
+    ct = cf_contract_new(NULL);
+    if (ar == NULL || ct == NULL) {
         fprintf(stderr, "gen: cannot start\n");
+        cf_contract_free(ct);
         cf_arena_free(ar);
         return 2;
     }
     /* The contract, and its title from the same bytes. */
     if (!cf_blob_file(&blob, ar, schema, &err) ||
-        !cf_defset_schema(&ds, blob.p, blob.n, schema, &err) ||
+        !cf_contract_schema(ct, blob.p, blob.n, schema, &err) ||
         !gen_schema_title(&blob, ar, &title, &err)) {
         fprintf(stderr, "gen: %s\n", err.message);
+        cf_contract_free(ct);
         cf_arena_free(ar);
         return 2;
     }
-    cf_defset_seal(&ds);
+    cf_contract_seal(ct);
     D = cf_doctor_new();
     if (D == NULL) {
         fprintf(stderr, "gen: cannot start\n");
+        cf_contract_free(ct);
         cf_arena_free(ar);
         return 2;
     }
@@ -456,34 +459,34 @@ int gen_hover(int argc, char** argv) {
     if (r == NULL) {
         fprintf(stderr, "gen: %s\n", err.message);
         cf_doctor_free(D);
+        cf_contract_free(ct);
         cf_arena_free(ar);
         return 2;
     }
-    n  = cf_defset_count(&ds);
+    n  = cf_contract_count(ct);
     md = (const char**)cf_arena_calloc(ar, (n + 1u) * sizeof *md);
     rc = (md == NULL) ? 2 : 0;
     for (i = 0; rc == 0 && i < n; ++i) {
-        cf_def*     d = &ds.defs[i];
-        hv_seen     k;
-        const char* text;
+        const cf_def* d = cf_contract_at(ct, i);
+        hv_seen       k;
+        const char*   text;
 
         hv_key(r, d, &k);
         md[i] = hv_compose(ar, d, &k, CF_TRUE);
         text  = hv_compose(ar, d, &k, CF_FALSE);
-        if (md[i] == NULL || text == NULL) {
+        if (md[i] == NULL || text == NULL || !cf_contract_describe(ct, i, text)) {
             rc = 2;
-        } else {
-            d->description = text;
         }
     }
     if (rc != 0) {
         fprintf(stderr, "gen: cannot start\n");
     } else {
         /* Reuse the operation's error storage even when hv_write is inlined. */
-        rc = hv_write(&ds, title, md, out, ar, &err);
+        rc = hv_write(ct, title, md, out, ar, &err);
     }
     cf_doctor_report_close(r);
     cf_doctor_free(D);
+    cf_contract_free(ct);
     cf_arena_free(ar);
     return rc;
 }

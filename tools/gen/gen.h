@@ -16,14 +16,6 @@
 
 #include <stdio.h>
 
-/* A document read as a configuration file is - its format named by
-   `as`, else from its name and then its content (D-73) - into `ks`,
-   resolved; `path` "-" is standard input. 0 when read, else the exit
-   code (2) with the reason on stderr. `used`, when not NULL, is the
-   codec that read it. */
-int gen_read_keys(const char* path, const char* as, cf_arena* ar, cf_keyspace* ks,
-                  const cf_codec** used);
-
 /* Whether the contract has any of `part`; and the definition of `name`'s command when
    that names one, or NULL (common.c). */
 cf_bool       gen_has(const cf_contract* ct, cf_contract_part part);

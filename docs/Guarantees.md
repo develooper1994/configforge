@@ -282,6 +282,8 @@ allocation words (the default where its header says none).
 | `cf_contract_at` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
 | `cf_contract_command` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
 | `cf_contract_count` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_define` | `cf_contract.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_describe` | `cf_contract.h` | strong | distinct objects | unsafe | may |
 | `cf_contract_find` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
 | `cf_contract_free` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
 | `cf_contract_is_length` | `cf_contract.h` | strong | distinct objects | unsafe | may |
@@ -293,6 +295,7 @@ allocation words (the default where its header says none).
 | `cf_contract_table_of` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
 | `cf_contract_told` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
 | `cf_contract_typed` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_write` | `cf_contract.h` | strong | distinct objects | unsafe | may |
 | `cf_count` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_datetime_format` | `cf_numeric.h` | nothrow | distinct objects | unsafe | may |
 | `cf_datetime_from_unix` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
@@ -667,7 +670,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 220, strong 170, basic 114, not yet 0
+nothrow 220, strong 173, basic 114, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

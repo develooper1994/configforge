@@ -122,6 +122,8 @@ cf_config_sizing
 cf_contract_at
 cf_contract_command
 cf_contract_count
+cf_contract_define
+cf_contract_describe
 cf_contract_find
 cf_contract_free
 cf_contract_is_length
@@ -133,6 +135,7 @@ cf_contract_seal
 cf_contract_table_of
 cf_contract_told
 cf_contract_typed
+cf_contract_write
 cf_count
 cf_datetime_format
 cf_datetime_from_unix

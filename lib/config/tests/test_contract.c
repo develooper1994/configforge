@@ -190,9 +190,73 @@ static void test_asked(void) {
 }
 #endif
 
+/* A contract made by a program, and written. */
+static void test_made(void) {
+    cf_error     err = CF_ERROR_INIT;
+    cf_contract* ct  = cf_contract_new(NULL);
+    const char*  md[2];
+    static char  buf[2048];
+    char         text[16] = "The port";
+    cf_def       d;
+    size_t       n;
+
+    cf_def_init(&d, CF_TYPE_INT, "server.port");
+    check(cf_contract_define(ct, &d, &err), "a definition");
+    check(!cf_contract_define(ct, &d, &err) && cf_contract_count(ct) == 1u,
+          "the same key again is refused");
+    cf_error_clear(&err);
+    check(!cf_contract_define(NULL, &d, &err), "nothing to add to");
+    cf_error_clear(&err);
+    cf_def_init(&d, CF_TYPE_TEXT, "name");
+    check(cf_contract_define(ct, &d, &err), "another");
+
+    check(cf_contract_describe(ct, 0, text), "a description");
+    text[0] = 'X';
+    check(strcmp(cf_contract_at(ct, 0)->description, "The port") == 0,
+          "is the contract's own");
+    check(!cf_contract_describe(ct, 2, text) && !cf_contract_describe(ct, 0, NULL) &&
+              !cf_contract_describe(NULL, 0, text),
+          "of a definition that is there");
+
+    cf_contract_seal(ct);
+    check(cf_contract_describe(ct, 1, "Of the server"), "also when it is sealed");
+    md[0] = NULL;
+    md[1] = "**Of** the server";
+    n     = cf_contract_write(ct, "app", CF_TRUE, md, NULL, 0, &err);
+#if CF_WITH_REPORT
+    check(n > 0u && n < sizeof buf, err.message);
+    check(cf_contract_write(ct, "app", CF_TRUE, md, buf, sizeof buf, &err) == n,
+          "as long as it was measured");
+    has(buf, "\"markdownDescription\": \"**Of** the server\"", "the Markdown");
+    has(buf, "\"description\": \"Of the server\"", "the description");
+    check(cf_contract_write(ct, "app", CF_TRUE, NULL, buf, sizeof buf, &err) < n,
+          "and without the Markdown");
+#if CF_WITH_SCHEMA
+    {
+        cf_contract* back = cf_contract_new(NULL);
+
+        check(cf_contract_schema(back, buf, strlen(buf), "app", &err) &&
+                  cf_contract_count(back) == 2u,
+              "what is written is read back");
+        cf_contract_free(back);
+    }
+#endif
+#else
+    check(n == 0u && err.code == CF_E_CAPABILITY, "a build without reports says so");
+    cf_error_clear(&err);
+#endif
+    buf[0] = 'x';
+    check(cf_contract_write(NULL, "app", CF_TRUE, NULL, buf, sizeof buf, &err) == 0u &&
+              buf[0] == '\0',
+          "nothing to write");
+    cf_contract_free(ct);
+    cf_error_clear(&err);
+}
+
 int main(void) {
     test_nothing();
     test_asked();
     test_facts();
+    test_made();
     return cf_test_done();
 }
