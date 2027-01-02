@@ -124,7 +124,7 @@ cf_bool cf_contract_next(const cf_contract* ct, cf_contract_part part,
     if (part == CF_CONTRACT_OPEN) {
         const char* const* p = contract_open(ds, f);
 
-        said.at  = p;
+        said.at  = (const void*)p;
         said.key = (p != NULL) ? *p : NULL;
     } else if (part == CF_CONTRACT_ENV) {
         const cf_env_name* e = (const cf_env_name*)f->at;

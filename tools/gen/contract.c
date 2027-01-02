@@ -4611,6 +4611,7 @@ static cf_bool sd_members(sd_walk* w, const sd_member* m, size_t n) {
     static const cf_dom_node_kind turn[] = {CF_DOM_SCALAR, CF_DOM_ARRAY, CF_DOM_TABLE};
     sd_member*                    all    = NULL;
     size_t                        count  = 0;
+    size_t                        room   = 0;
     size_t                        i, j, k;
     cf_bool                       ok = CF_TRUE;
 
@@ -4618,21 +4619,20 @@ static cf_bool sd_members(sd_walk* w, const sd_member* m, size_t n) {
         const cf_dom_node* at = cf_dom_first(m[i].node);
 
         for (; at != NULL; at = cf_dom_next(at)) {
-            ++count;
+            ++room;
         }
     }
-    if (count == 0) {
+    if (room == 0) {
         return CF_TRUE;
     }
-    all = (sd_member*)malloc(count * sizeof *all);
+    all = (sd_member*)malloc(room * sizeof *all);
     if (all == NULL) {
         return CF_FALSE;
     }
-    count = 0;
     for (i = 0; i < n; ++i) {
         const cf_dom_node* at = cf_dom_first(m[i].node);
 
-        for (; at != NULL; at = cf_dom_next(at)) {
+        for (; at != NULL && count < room; at = cf_dom_next(at)) {
             if (sd_hollow(w, at)) {
                 continue;
             }

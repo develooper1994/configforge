@@ -4,32 +4,6 @@ Cards from the maintainer's ideas. The finished ones are in [Done.md](Done.md),
 their decisions in [Decisions](../Decisions.md), and the research behind them in
 `docs/research/`.
 
-<a id="y-87"></a>
-## Y-87 - Configuring and compiling take less time
-
-* **id**: Y-87
-* **goal**: a first configure, a full build and a build after one edited file are each measured, and the largest parts of each are made smaller.
-* **why**: the maintainer, 2027-01-01: "work on CMake and on the compile time".
-* **needs**: nothing
-* **size**: medium
-* **version**: 2.18.0
-* **status**: open
-* **decided**:
-  * Measured before anything is changed: `cmake --profiling-output`, `ninja -d stats` with the build log, and `-ftime-report` of the slowest files; the numbers go into the notes.
-  * Nothing that a build checks is taken out to make it faster. A check that only the tests need runs when `CF_BUILD_TESTING` is on.
-  * `libconfigforge` compiles again every source that `configforge_serialize` compiles (D-90). Whether one compile can serve both is looked at first, since it may be the largest part.
-* **files**: `CMakeLists.txt`, `cmake/*.cmake`, `lib/CMakeLists.txt`.
-* **steps**:
-  1. Measure, and write the table into the notes.
-  2. Take the largest item that is not needed; measure again; a commit each.
-  3. `docs/Build.md` says which options make a build quick.
-* **accept**: the three times are lower and in the notes, before and after; the library has the same symbols and size.
-* **stop if**: a gain needs a compiler or a generator that the project does not ask for now.
-* **docs**: `CHANGELOG.md`, `docs/Build.md`.
-* **notes**:
-  * 2027-01-02, in turn on one machine, from nothing: library 20.2 s to 13.1 s, its configure 3.7 s to 1.8 s; the tree 51.0 s to 44.9 s, its configure 6.5 s to 5.2 s; a second configure 0.4 s and 1.6 s, a build of nothing 0.05 s. 96 files were compiled twice into the same bytes; 34 warning flags were 34 test compiles (D-346).
-  * Left, of the tree's compile time: `lib/cxx/tests/test_wrapper_load.cpp`, compiled for four standards, was 51 of 226 processor seconds, and the C tests 59.
-
 <a id="y-88"></a>
 ## Y-88 - Rounds of shared code and speed
 

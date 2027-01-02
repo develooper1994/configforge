@@ -374,6 +374,21 @@ so the fallback is tested rather than merely present. There used to be a
 hand-written `Makefile` for this; it needed updating in step with
 `CMakeLists.txt` eight times and was never run by anyone. See `D-31`.
 
+## A quick build
+
+The library alone, without the tests, the programs and the examples, is a few seconds' work:
+
+```sh
+cmake -B build -G Ninja -DCF_BUILD_TESTING=OFF -DCF_TOOLS=none -DCF_BUILD_EXAMPLES=OFF
+cmake --build build
+```
+
+- **Ninja** uses every processor by itself; with Make say `--parallel`.
+- **One library** is `cmake --build build --target configforge`, or `configforge_serialize` for the formats alone.
+- **Fewer formats and sources** (`CF_FORMATS`, `CF_SOURCES`) are fewer files to compile.
+- **After an edit**, `-DBUILD_SHARED_LIBS=ON -DCMAKE_LINK_DEPENDS_NO_SHARED=ON` saves linking every test again.
+- **ccache** is asked for as in any project: `-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache`.
+
 ## Targets
 
 Where the library has run, and how it was shown. A target moves up as a
