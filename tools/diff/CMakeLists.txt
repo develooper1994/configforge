@@ -1,5 +1,5 @@
 add_executable(configforge_diff main.c ../args.c)
-target_link_libraries(configforge_diff PRIVATE configforge)
+target_link_libraries(configforge_diff PRIVATE ConfigForge::configforge)
 if(MINGW)
   target_link_libraries(configforge_diff PRIVATE -municode) # args.c has wmain
 endif()
@@ -21,8 +21,8 @@ if(WIN32 AND BUILD_SHARED_LIBS)
     TARGET configforge_diff
     POST_BUILD
     COMMAND
-      ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:configforge_serialize>
-      $<TARGET_FILE:configforge> $<TARGET_FILE_DIR:configforge_diff>
+      ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:ConfigForge::configforge_serialize>
+      $<TARGET_FILE:ConfigForge::configforge> $<TARGET_FILE_DIR:configforge_diff>
     VERBATIM)
 endif()
 # An installed shared build finds the library by its run path.

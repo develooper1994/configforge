@@ -34,7 +34,7 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
   * `codec`, 8 and four more that no fence held: done. `cf_docedit_bytes` for the editor; public now: `cf_dom_textual`, `cf_encoder_room`, `cf_encoder_deepen`, `CF_ENCODE_BARE_TEXT`, `CF_TEXTUAL_NUMBER`, `cf_encoding_mark`, `cf_text_hash`, `cf_text_seed`. Left for step 3: the program compiles `lib/compress` from its sources. `CF_CODEC_VALIDATION_ONLY_EXPERIMENT` is an experiment of the repository's and stays one.
   * `query`, 13: done. `cf_encoding_check` for UTF-8; public now: `cf_file_replace_if`, `cf_platform_fopen`, `cf_platform_dir_list`, `cf_platform_now_ms`.
   * `doctor`, 27: done. The adapters are over `cf_provenance.h`; the rules are a library of the SDK in `doctor/`, with `CF_BUILD_DOCTOR`; `doctor.c` and `gen`'s `hover.c` read a report with `cf_doctor_report_open`.
-  * `gen`, 42: done; its contract code is over `cf_contract`, its drafts over `cf_dom`, `check` and `build` over `cf_key_info_at`, `cf_builder_predict` and `cf_sha256`. Left of the card: the test that builds `tools/` against an installed library, and the gate.
+  * `gen`, 42: done; its contract code is over `cf_contract`, its drafts over `cf_dom`, `check` and `build` over `cf_key_info_at`, `cf_builder_predict` and `cf_sha256`. `matrix.tools_apart` and `gate.programs` hold it.
 
 <a id="y-87"></a>
 ## Y-87 - Configuring and compiling take less time

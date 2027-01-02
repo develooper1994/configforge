@@ -256,6 +256,10 @@ function(configforge_add_gates tgt)
     NAME gate.guarantees
     COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT} -P
             ${CF_REPO_ROOT}/cmake/gates/GateGuarantees.cmake)
+  # The programs use the public interface alone (D-345).
+  add_test(NAME gate.programs
+           COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                   ${CF_REPO_ROOT}/cmake/gates/GatePrograms.cmake)
   # OSS-Fuzz's project files agree with ClusterFuzzLite's build (M-18).
   add_test(NAME gate.ossfuzz
            COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P

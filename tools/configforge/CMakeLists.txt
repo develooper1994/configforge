@@ -24,10 +24,10 @@ set_target_properties(
 # platform is decided once, where the library decides it.
 target_include_directories(
   configforge_front
-  PRIVATE $<TARGET_PROPERTY:configforge,INTERFACE_INCLUDE_DIRECTORIES>)
+  PRIVATE $<TARGET_PROPERTY:ConfigForge::configforge,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_definitions(
   configforge_front
-  PRIVATE $<TARGET_PROPERTY:configforge,INTERFACE_COMPILE_DEFINITIONS>)
+  PRIVATE $<TARGET_PROPERTY:ConfigForge::configforge,INTERFACE_COMPILE_DEFINITIONS>)
 if(WIN32)
   target_link_libraries(configforge_front PRIVATE shell32)
 endif()

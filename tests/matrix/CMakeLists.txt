@@ -65,3 +65,22 @@ add_test(
     ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/taken-in" -DPARENT=ON -P
     "${CMAKE_CURRENT_SOURCE_DIR}/tools.cmake")
+
+# And all of them against an installed library, with no lib/ beside them (D-345):
+# once static, once shared with a compression. Not with MSVC: a DLL
+# would have to be beside each program first.
+if(NOT CMAKE_CROSSCOMPILING AND NOT MSVC)
+  add_test(
+    NAME matrix.tools_apart
+    COMMAND
+      ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/apart" -P
+      "${CMAKE_CURRENT_SOURCE_DIR}/apart.cmake")
+  add_test(
+    NAME matrix.tools_apart_shared
+    COMMAND
+      ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/apart-shared"
+      "-DOPTIONS=-DBUILD_SHARED_LIBS=ON;-DCF_WITH_COMPRESS=ON;-DCF_WITH_INFLATE=ON"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/apart.cmake")
+endif()

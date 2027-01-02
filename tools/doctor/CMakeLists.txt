@@ -10,7 +10,7 @@ add_executable(
   systemd.c
   pull.c
   ../args.c)
-target_link_libraries(doctor PRIVATE configforge_doctor)
+target_link_libraries(doctor PRIVATE ConfigForge::configforge_doctor)
 if(MINGW)
   target_link_libraries(doctor PRIVATE -municode) # args.c has wmain
 endif()
@@ -31,7 +31,7 @@ if(WIN32 AND BUILD_SHARED_LIBS)
   add_custom_command(
     TARGET doctor
     POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:configforge>
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:ConfigForge::configforge>
             $<TARGET_FILE_DIR:doctor>
     VERBATIM)
 endif()

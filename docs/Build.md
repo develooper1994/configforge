@@ -337,6 +337,21 @@ creates the source distribution and builds its wheel. For Rust,
 verified standalone crate containing its native sources. Both paths
 need CMake and a C compiler when building, and publish nothing.
 
+### The programs by themselves
+
+The programs under `tools/` use the public interface alone, so they also build over a
+library that is installed already (D-345):
+
+```sh
+cmake -S . -B build -DCF_TOOLS=none -DCF_BUILD_DOCTOR=ON -DCMAKE_INSTALL_PREFIX=sdk
+cmake --build build --target install
+cmake -S tools -B build-tools -DCMAKE_PREFIX_PATH=$PWD/sdk
+cmake --build build-tools
+```
+
+What the library was built with decides what they can do; `-DCF_TOOLS=codec,diff` picks
+some of them.
+
 ### From a build that is not CMake
 
 The install carries a relocatable `configforge.pc`:

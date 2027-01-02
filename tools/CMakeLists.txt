@@ -1,3 +1,13 @@
+# The programs, over the library's public interface and nothing else (D-345). A part
+# of this build, or a build of their own against an installed library:
+#
+#     cmake -S tools -B build-tools -DCMAKE_PREFIX_PATH=<where it is installed>
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  cmake_minimum_required(VERSION 3.10)
+  project(configforge_tools C)
+  include(${CMAKE_CURRENT_LIST_DIR}/apart.cmake)
+endif()
+
 # Every tool is built into one directory, so that the front door finds
 # the tools beside itself in the build tree as it does in an install
 # (a multi-config generator adds its Debug/ or Release/ below it).
@@ -89,7 +99,7 @@ endforeach()
 set(doctor_needs "CF_WITH_JSON and CF_WITH_REPORT")
 set(gen_needs "CF_WITH_SCHEMA and CF_WITH_REPORT")
 foreach(tool doctor gen)
-  if(NOT TARGET configforge_doctor OR (tool STREQUAL "gen" AND NOT
+  if(NOT TARGET ConfigForge::configforge_doctor OR (tool STREQUAL "gen" AND NOT
                                                               CF_WITH_SCHEMA))
     if(tool IN_LIST tools_asked)
       message(FATAL_ERROR "CF_TOOLS: ${tool} needs ${${tool}_needs}, and "

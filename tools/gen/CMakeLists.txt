@@ -36,7 +36,7 @@ if(MINGW)
   target_link_libraries(configforge_gen PRIVATE -municode) # args.c has wmain
 endif()
 # `gen hover` reads a report as Doctor does (D-219): its engine, static.
-target_link_libraries(configforge_gen PRIVATE configforge_doctor)
+target_link_libraries(configforge_gen PRIVATE ConfigForge::configforge_doctor)
 set_target_properties(
   configforge_gen
   PROPERTIES C_STANDARD 90
@@ -54,7 +54,7 @@ if(WIN32 AND BUILD_SHARED_LIBS)
   add_custom_command(
     TARGET configforge_gen
     POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:configforge>
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:ConfigForge::configforge>
             $<TARGET_FILE_DIR:configforge_gen>
     VERBATIM)
 endif()

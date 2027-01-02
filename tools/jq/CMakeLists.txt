@@ -34,7 +34,7 @@ endif()
 
 add_executable(configforge_jq main.c limits.c ../args.c)
 target_include_directories(configforge_jq SYSTEM PRIVATE "${CF_JQ_INCLUDE_DIR}")
-target_link_libraries(configforge_jq PRIVATE configforge_serialize
+target_link_libraries(configforge_jq PRIVATE ConfigForge::configforge_serialize
                                              "${CF_JQ_LIBRARY}")
 set_target_properties(
   configforge_jq
