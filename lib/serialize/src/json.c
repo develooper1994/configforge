@@ -440,7 +440,7 @@ static cf_bool js_large(const js_scan* s, const char* start, cf_value* v) {
         return CF_TRUE;
     }
     if ((w <= least) || ((s->numbers & CF_NUMBERS_TEXT) != 0u) ||
-        ((n > DIGITS_U64) && (w < ((cf_u64)10000000000u * (cf_u64)1000000000u))) ||
+        ((n > DIGITS_U64) && (w < ((cf_u64)1000000000u * (cf_u64)1000000000u * 10u))) ||
         !cf_f64_from_decimal(w, 0, &d)) {
         return CF_FALSE;
     }
