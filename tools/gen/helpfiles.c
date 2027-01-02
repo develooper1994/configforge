@@ -213,11 +213,11 @@ static void range(FILE* out, const cf_def* d, cf_bool* any) {
     }
 }
 
-static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
+static void man_details(FILE* out, const cf_contract* ct, const cf_def* d,
                         const cf_keymap* map) {
-    const cf_env_name* own = cfi_env_next(ds, d->key, NULL);
-    cf_bool            any = CF_FALSE;
-    char               env[256];
+    cf_contract_fact own = CF_CONTRACT_FACT_INIT;
+    cf_bool          any = CF_FALSE;
+    char             env[256];
 
     if ((d->flags & CF_REQUIRED) != 0) {
         fact(out, &any, "Required");
@@ -247,7 +247,7 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
         value(out, &step, HELP_MAN);
     }
     if (d->format != CF_FORMAT_NONE) {
-        const char* name = cfi_text_format_name(d->format);
+        const char* name = cf_text_format_name(d->format);
 
         fact(out, &any, "Format ");
         roff(out, name, strlen(name), CF_FALSE, CF_FALSE);
@@ -275,9 +275,11 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
         fact(out, &any, "Environment ");
         roff_key(out, env);
     }
-    for (; own != NULL; own = cfi_env_next(ds, d->key, own)) {
-        fact(out, &any, "Environment ");
-        roff(out, own->name, strlen(own->name), CF_FALSE, CF_FALSE);
+    while (cf_contract_next(ct, CF_CONTRACT_ENV, &own)) {
+        if (strcmp(own.key, d->key) == 0) {
+            fact(out, &any, "Environment ");
+            roff(out, own.text, strlen(own.text), CF_FALSE, CF_FALSE);
+        }
     }
     if ((d->flags & CF_SENSITIVE) != 0) {
         fact(out, &any, "Sensitive");
@@ -289,12 +291,12 @@ static void man_details(FILE* out, const cf_defset* ds, const cf_def* d,
 
 /* One line of the synopsis: the words up to a command, and the arguments of its scope
    (D-295, D-296). */
-static void man_line(FILE* out, const cf_defset* ds, const char* name,
+static void man_line(FILE* out, const cf_contract* ct, const char* name,
                      const char* scope) {
-    const cf_def*      next = cfi_command_at(ds, scope, strlen(scope));
-    const cf_argument* a;
-    const char*        p;
-    size_t             n;
+    const cf_def*    next = cf_contract_command(ct, scope);
+    cf_contract_fact a    = CF_CONTRACT_FACT_INIT;
+    const char*      p;
+    size_t           n;
 
     fputs(".B ", out);
     roff(out, name, strlen(name), CF_FALSE, CF_FALSE);
@@ -311,40 +313,41 @@ static void man_line(FILE* out, const cf_defset* ds, const char* name,
         }
         fputs("\\fR ...", out);
     }
-    for (a = ds->arguments; a != NULL; a = a->next) {
-        const cf_def* d    = cf_defset_find(ds, a->key, strlen(a->key));
-        const cf_bool must = d != NULL && (d->flags & CF_REQUIRED) != 0;
-        const char*   typed;
+    while (cf_contract_next(ct, CF_CONTRACT_ARGUMENT, &a)) {
+        const cf_def* d     = cf_contract_find(ct, a.key, strlen(a.key));
+        const cf_bool must  = d != NULL && (d->flags & CF_REQUIRED) != 0;
+        const char*   typed = cf_contract_typed(ct, scope, a.key);
 
-        if (cfi_command_in(ds, scope, a->key) != CFI_COMMAND_IN) {
+        if (typed == NULL) {
             continue;
         }
-        typed = cfi_command_short(ds, scope, a->key);
         fputs(must ? " \\fI" : " [\\fI", out);
         roff(out, typed, strlen(typed), CF_FALSE, CF_FALSE);
         fputs("\\fR", out);
-        fputs(a->rest ? "..." : "", out);
+        fputs(a.rest ? "..." : "", out);
         fputs(must ? "" : "]", out);
     }
     fputc('\n', out);
 }
 
-static void man_synopsis(FILE* out, const cf_defset* ds, const char* name) {
-    const cf_command* c;
-    char              scope[CF_KEY_MAX];
-    size_t            i;
+static void man_synopsis(FILE* out, const cf_contract* ct, const char* name) {
+    cf_contract_fact c = CF_CONTRACT_FACT_INIT;
+    char             scope[CF_KEY_MAX];
+    size_t           i;
 
     fputs(".SH SYNOPSIS\n", out);
-    man_line(out, ds, name, "");
-    for (c = ds->commands; c != NULL; c = c->next) {
-        const cf_def* d = cf_defset_find(ds, c->key, strlen(c->key));
+    man_line(out, ct, name, "");
+    while (cf_contract_next(ct, CF_CONTRACT_COMMAND, &c)) {
+        const cf_def* d   = cf_contract_find(ct, c.key, strlen(c.key));
+        const char*   dot = strrchr(c.key, '.');
+        const size_t  up  = (dot != NULL) ? (size_t)(dot - c.key) + 1u : 0u;
 
         for (i = 0; d != NULL && d->allowed[i] != NULL; ++i) {
-            if (c->table + strlen(d->allowed[i]) + 2 <= sizeof scope) {
-                memcpy(scope, d->key, c->table);
-                cf_fmt(scope + c->table, sizeof scope - c->table, "%s.", d->allowed[i]);
+            if (up + strlen(d->allowed[i]) + 2 <= sizeof scope) {
+                memcpy(scope, d->key, up);
+                cf_fmt(scope + up, sizeof scope - up, "%s.", d->allowed[i]);
                 fputs(".br\n", out);
-                man_line(out, ds, name, scope);
+                man_line(out, ct, name, scope);
             }
         }
     }
@@ -355,7 +358,7 @@ static cf_bool under(const char* key, const char* parent, size_t len) {
 }
 
 /* An option: its names and its value, what it is for, and what the contract knows. */
-static void man_option(FILE* out, const cf_defset* ds, const cf_def* d,
+static void man_option(FILE* out, const cf_contract* ct, const cf_def* d,
                        const cf_keymap* map) {
     size_t j;
 
@@ -390,71 +393,62 @@ static void man_option(FILE* out, const cf_defset* ds, const cf_def* d,
     }
     fputc('\n', out);
     description(out, d->description, HELP_MAN, 0);
-    man_details(out, ds, d, map);
+    man_details(out, ct, d, map);
 }
 
-/* Whether the table is a command's, whose text stands with the commands. */
-static cf_bool man_command(const cf_defset* ds, const cf_table_text* t) {
-    const char*  dot = strrchr(t->name, '.');
-    const size_t at  = dot != NULL ? (size_t)(dot - t->name) + 1 : 0;
-    char         scope[CF_KEY_MAX];
-
-    memcpy(scope, t->name, at);
-    scope[at] = '\0';
-    return cfi_command_named(ds, scope, t->name);
-}
-
-/* The options of the table, or of no table that has a text, under its name. */
-static void man_options(FILE* out, const cf_defset* ds, const cf_table_text* t,
+/* The options of the table `name`, or of no table that has a text, under its name. */
+static void man_options(FILE* out, const cf_contract* ct, const cf_contract_fact* t,
                         const cf_keymap* map) {
     cf_bool first = CF_TRUE;
     size_t  i;
 
-    for (i = 0; i < cf_defset_count(ds); ++i) {
-        const cf_def* d = cf_defset_at(ds, i);
+    for (i = 0; i < cf_contract_count(ct); ++i) {
+        const cf_def* d    = cf_contract_at(ct, i);
+        const char*   over = cf_contract_table_of(ct, d->key);
 
-        if ((d->flags & CF_HIDDEN) != 0 ||
-            (t != NULL && !under(d->key, t->name, strlen(t->name))) ||
-            cfi_table_of(ds, d->key) != t) {
+        if ((d->flags & CF_HIDDEN) != 0 || (t == NULL) != (over == NULL) ||
+            (t != NULL && strcmp(over, t->key) != 0)) {
             continue;
         }
         if (first && t != NULL) {
             fputs(".SS ", out);
-            roff_key(out, t->name);
+            roff_key(out, t->key);
             fputc('\n', out);
-            if (!man_command(ds, t)) {
+            /* A command's text stands with the commands. */
+            if (gen_command_of(ct, t->key) == NULL) {
                 description(out, t->text, HELP_MAN, 0);
             }
         }
         first = CF_FALSE;
-        man_option(out, ds, d, map);
+        man_option(out, ct, d, map);
     }
 }
 
 /* The commands that have a text, each by all of its words. */
-static void man_commands(FILE* out, const cf_defset* ds) {
-    const cf_table_text* t;
-    cf_bool              first = CF_TRUE;
+static void man_commands(FILE* out, const cf_contract* ct) {
+    cf_contract_fact t     = CF_CONTRACT_FACT_INIT;
+    cf_bool          first = CF_TRUE;
 
-    for (t = ds->texts; t != NULL; t = t->next) {
+    while (cf_contract_next(ct, CF_CONTRACT_TABLE, &t)) {
         const char* p;
 
-        if (!man_command(ds, t)) {
+        if (gen_command_of(ct, t.key) == NULL) {
             continue;
         }
         fputs(first ? ".SH COMMANDS\n.TP\n.B " : ".TP\n.B ", out);
         first = CF_FALSE;
-        for (p = t->name; *p != '\0'; ++p) {
+        for (p = t.key; *p != '\0'; ++p) {
             roff(out, *p == '.' ? " " : p, 1, CF_FALSE, CF_FALSE);
         }
         fputc('\n', out);
-        description(out, t->text, HELP_MAN, 0);
+        description(out, t.text, HELP_MAN, 0);
     }
 }
 
-int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_prefix) {
-    cf_keymap            map;
-    const cf_table_text* t;
+int gen_man(FILE* out, const cf_contract* ct, const char* name,
+            const char* env_prefix) {
+    cf_keymap        map;
+    cf_contract_fact t = CF_CONTRACT_FACT_INIT;
 
     if (env_prefix != NULL) {
         cf_keymap_init(&map, CF_KEYMAP_ENV, env_prefix);
@@ -464,14 +458,14 @@ int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_pr
     fputs(" 1 \"\" \"ConfigForge\" \"User Commands\"\n.SH NAME\n", out);
     roff(out, name, strlen(name), CF_TRUE, CF_FALSE);
     fputs(" \\- a program configured with ConfigForge\n", out);
-    if (ds->arguments != NULL || ds->commands != NULL) {
-        man_synopsis(out, ds, name);
+    if (gen_has(ct, CF_CONTRACT_ARGUMENT) || gen_has(ct, CF_CONTRACT_COMMAND)) {
+        man_synopsis(out, ct, name);
     }
-    man_commands(out, ds);
+    man_commands(out, ct);
     fputs(".SH OPTIONS\n", out);
-    man_options(out, ds, NULL, env_prefix != NULL ? &map : NULL);
-    for (t = ds->texts; t != NULL; t = t->next) {
-        man_options(out, ds, t, env_prefix != NULL ? &map : NULL);
+    man_options(out, ct, NULL, env_prefix != NULL ? &map : NULL);
+    while (cf_contract_next(ct, CF_CONTRACT_TABLE, &t)) {
+        man_options(out, ct, &t, env_prefix != NULL ? &map : NULL);
     }
     return 0;
 }
@@ -633,12 +627,19 @@ static void gap(FILE* out, cf_bool* first) {
     *first = CF_FALSE;
 }
 
-static void sample_roots(FILE* out, const cf_defset* ds, help_format fmt,
+/* The keys that a sample offers: the contract's but the hidden ones. */
+typedef struct sample_keys {
+    const cf_contract* ct;
+    const cf_def**     defs;
+    size_t             n;
+} sample_keys;
+
+static void sample_roots(FILE* out, const sample_keys* k, help_format fmt,
                          cf_bool* first) {
     size_t i;
 
-    for (i = 0; i < cf_defset_count(ds); ++i) {
-        const cf_def* d = cf_defset_at(ds, i);
+    for (i = 0; i < k->n; ++i) {
+        const cf_def* d = k->defs[i];
 
         if (parent_length(d->key) == 0) {
             gap(out, first);
@@ -674,8 +675,8 @@ static size_t table_length(const char* key, size_t level) {
 
 /* "[[up]]", "[[up.path]]" and "[server.name]", an outer one's before those in it;
    what is in a table of a table is written as a dotted key. */
-static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
-    const size_t n     = cf_defset_count(ds);
+static void sample_toml_tables(FILE* out, const sample_keys* k, cf_bool* first) {
+    const size_t n     = k->n;
     size_t       level = 1;
     cf_bool      any   = CF_TRUE;
 
@@ -684,7 +685,7 @@ static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
 
         any = CF_FALSE;
         for (i = 0; i < n; ++i) {
-            const char*  key = cf_defset_at(ds, i)->key;
+            const char*  key = k->defs[i]->key;
             const size_t len = table_length(key, level);
             size_t       j   = 0;
 
@@ -692,7 +693,7 @@ static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
                 continue;
             }
             any = CF_TRUE;
-            while (j < i && !under(cf_defset_at(ds, j)->key, key, len)) {
+            while (j < i && !under(k->defs[j]->key, key, len)) {
                 ++j;
             }
             if (j < i) {
@@ -706,10 +707,10 @@ static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
                                            : "] # any names\n",
                   out);
             for (j = i; j < n; ++j) {
-                const cf_def* d = cf_defset_at(ds, j);
+                const cf_def* d = k->defs[j];
 
                 if (under(d->key, key, len) && table_length(d->key, level + 1u) == 0 &&
-                    !cfi_table_length(ds, d)) {
+                    !cf_contract_is_length(k->ct, d->key)) {
                     sample_member(out, d, d->key + len + 1, HELP_TOML, 0, CF_FALSE);
                 }
             }
@@ -718,68 +719,70 @@ static void sample_toml_tables(FILE* out, const cf_defset* ds, cf_bool* first) {
 }
 
 /* What the table key[0, len) is for, as a comment over it. */
-static void table_told(FILE* out, const cf_defset* ds, const char* key, size_t len,
+static void table_told(FILE* out, const cf_contract* ct, const char* key, size_t len,
                        help_format fmt, size_t depth) {
-    const cf_table_text* t = cfi_table_text(ds, key, len);
+    const char* text = cf_contract_told(ct, key, len);
 
-    if (t != NULL) {
-        description(out, t->text, fmt, depth);
+    if (text != NULL) {
+        description(out, text, fmt, depth);
     }
 }
 
-/* The contract without its hidden keys, which a sample does not offer. */
-static int sample_shown(FILE* out, const cf_defset* ds,
-                        void (*write)(FILE* out, const cf_defset* ds)) {
-    cf_defset view = *ds;
-    size_t    i;
+static int sample_shown(FILE* out, const cf_contract* ct,
+                        void (*write)(FILE* out, const sample_keys* k)) {
+    const size_t n = cf_contract_count(ct);
+    sample_keys  k;
+    size_t       i;
 
-    view.defs  = malloc((ds->count + 1u) * sizeof *view.defs);
-    view.count = 0;
-    if (view.defs == NULL) {
+    k.ct   = ct;
+    k.n    = 0;
+    k.defs = (const cf_def**)malloc((n + 1u) * sizeof *k.defs);
+    if (k.defs == NULL) {
         fputs("gen: no room for the sample\n", stderr);
         return 2;
     }
-    for (i = 0; i < ds->count; ++i) {
-        if ((ds->defs[i].flags & CF_HIDDEN) == 0) {
-            view.defs[view.count++] = ds->defs[i];
+    for (i = 0; i < n; ++i) {
+        const cf_def* d = cf_contract_at(ct, i);
+
+        if ((d->flags & CF_HIDDEN) == 0) {
+            k.defs[k.n++] = d;
         }
     }
-    write(out, &view);
-    free(view.defs);
+    write(out, &k);
+    free((void*)k.defs);
     return 0;
 }
 
-static void sample_toml(FILE* out, const cf_defset* ds) {
+static void sample_toml(FILE* out, const sample_keys* k) {
     cf_bool first = CF_TRUE;
-    size_t  i, n = cf_defset_count(ds);
+    size_t  i, n = k->n;
 
-    sample_roots(out, ds, HELP_TOML, &first);
+    sample_roots(out, k, HELP_TOML, &first);
     for (i = 0; i < n; ++i) {
-        const char* key = cf_defset_at(ds, i)->key;
+        const char* key = k->defs[i]->key;
         size_t      len = parent_length(key);
         size_t      j;
 
-        if (len == 0 || in_table(cf_defset_at(ds, i)) ||
-            cfi_table_length(ds, cf_defset_at(ds, i))) {
+        if (len == 0 || in_table(k->defs[i]) || cf_contract_is_length(k->ct, key)) {
             continue;
         }
         for (j = i; j > 0; --j) {
-            const char* prior = cf_defset_at(ds, j - 1)->key;
+            const char* prior = k->defs[j - 1]->key;
 
             if (!under(prior, key, len) || parent_length(prior) == len) {
                 break;
             }
         }
-        if (j > 0 && under(cf_defset_at(ds, j - 1)->key, key, len)) {
+        if (j > 0 && under(k->defs[j - 1]->key, key, len)) {
             continue;
         }
         gap(out, &first);
-        table_told(out, ds, key, len, HELP_TOML, 0);
+        table_told(out, k->ct, key, len, HELP_TOML, 0);
         fputc('[', out);
         (void)fwrite(key, 1, len, out);
         fputs("]\n", out);
-        for (j = i; j < n && under(cf_defset_at(ds, j)->key, key, len); ++j) {
-            const cf_def* d = cf_defset_at(ds, j);
+        for (j = i; j < n && under(k->defs[j]->key, key, len); ++j) {
+            const cf_def* d = k->defs[j];
 
             if (parent_length(d->key) == len) {
                 if (j != i) {
@@ -789,18 +792,18 @@ static void sample_toml(FILE* out, const cf_defset* ds) {
             }
         }
     }
-    sample_toml_tables(out, ds, &first);
+    sample_toml_tables(out, k, &first);
 }
 
-int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
+int gen_sample_toml(FILE* out, const cf_contract* ct, const char* schema,
                     const char* name, const gen_lang* self) {
     (void)schema;
     (void)name;
     (void)self;
-    return sample_shown(out, ds, sample_toml);
+    return sample_shown(out, ct, sample_toml);
 }
 
-static void yaml_parent(FILE* out, const cf_defset* ds, size_t i, const char* key,
+static void yaml_parent(FILE* out, const sample_keys* k, size_t i, const char* key,
                         const char* segment, const char* end, size_t depth,
                         cf_bool dash) {
     size_t  len = (size_t)(end - key);
@@ -826,10 +829,10 @@ static void yaml_parent(FILE* out, const cf_defset* ds, size_t i, const char* ke
         fputs(any ? ": # any name\n" : names ? ": # any names\n" : ":\n", out);
         return;
     }
-    table_told(out, ds, key, len, HELP_YAML, depth);
+    table_told(out, k->ct, key, len, HELP_YAML, depth);
     indent(out, depth);
-    for (; i < cf_defset_count(ds) && under(cf_defset_at(ds, i)->key, key, len); ++i) {
-        if (active(cf_defset_at(ds, i)) && !in_table(cf_defset_at(ds, i))) {
+    for (; i < k->n && under(k->defs[i]->key, key, len); ++i) {
+        if (active(k->defs[i]) && !in_table(k->defs[i])) {
             set = CF_TRUE;
             break;
         }
@@ -842,20 +845,20 @@ static void yaml_parent(FILE* out, const cf_defset* ds, size_t i, const char* ke
     fputs(":\n", out);
 }
 
-static void sample_yaml(FILE* out, const cf_defset* ds) {
+static void sample_yaml(FILE* out, const sample_keys* k) {
     const char* prior = "";
     cf_bool     first = CF_TRUE;
     size_t      i;
 
-    sample_roots(out, ds, HELP_YAML, &first);
-    for (i = 0; i < cf_defset_count(ds); ++i) {
-        const cf_def* d       = cf_defset_at(ds, i);
+    sample_roots(out, k, HELP_YAML, &first);
+    for (i = 0; i < k->n; ++i) {
+        const cf_def* d       = k->defs[i];
         const char*   segment = d->key;
         const char*   end     = strchr(segment, '.');
         size_t        depth   = 0;
         cf_bool       dash    = CF_FALSE;
 
-        if (end == NULL || cfi_table_length(ds, d)) {
+        if (end == NULL || cf_contract_is_length(k->ct, d->key)) {
             continue;
         }
         gap(out, &first);
@@ -864,7 +867,7 @@ static void sample_yaml(FILE* out, const cf_defset* ds) {
                 if (*segment == '*') {
                     dash = CF_TRUE; /* on the line of its first member */
                 } else {
-                    yaml_parent(out, ds, i, d->key, segment, end, depth, dash);
+                    yaml_parent(out, k, i, d->key, segment, end, depth, dash);
                     dash = CF_FALSE;
                 }
             }
@@ -880,10 +883,10 @@ static void sample_yaml(FILE* out, const cf_defset* ds) {
     }
 }
 
-int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
+int gen_sample_yaml(FILE* out, const cf_contract* ct, const char* schema,
                     const char* name, const gen_lang* self) {
     (void)schema;
     (void)name;
     (void)self;
-    return sample_shown(out, ds, sample_yaml);
+    return sample_shown(out, ct, sample_yaml);
 }

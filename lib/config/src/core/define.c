@@ -382,7 +382,7 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
         !cfi_text_format_holds(d->format, v->u.t.p, v->u.t.n)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "'%s': the default is not in the format %s", d->key,
-                            cfi_text_format_name(d->format));
+                            cf_text_format_name(d->format));
     }
     if (d->check != NULL) {
         char        reason[CF_MESSAGE_MAX];
@@ -500,7 +500,7 @@ static cf_bool def_check(const cf_def* d, size_t* keylen, cf_bool* member,
                             "could ever be accepted");
     }
     if (d->format != CF_FORMAT_NONE) {
-        if (cfi_text_format_name(d->format) == NULL) {
+        if (cf_text_format_name(d->format) == NULL) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "'%s': its format is none that there is", d->key);
         }

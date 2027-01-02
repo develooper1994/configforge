@@ -213,7 +213,7 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
     }
     if (d->format != CF_FORMAT_NONE) {
         cf_sink_puts(o, any ? " In the format " : "In the format ");
-        hv_code_z(o, cfi_text_format_name(d->format), md);
+        hv_code_z(o, cf_text_format_name(d->format), md);
         cf_sink_puts(o, ".");
         any = CF_TRUE;
     }

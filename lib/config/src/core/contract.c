@@ -11,6 +11,7 @@
 #include "configforge/cf_port.h"
 
 #include <stddef.h>
+#include <string.h>
 
 struct cf_contract {
     cf_arena* arena; /* which holds this struct too */
@@ -65,4 +66,130 @@ const cf_def* cf_contract_at(const cf_contract* ct, size_t i) {
 
 const cf_def* cf_contract_find(const cf_contract* ct, const char* key, size_t n) {
     return ((ct != NULL) && (key != NULL)) ? cf_defset_find(&ct->defs, key, n) : NULL;
+}
+
+void cf_contract_seal(cf_contract* ct) {
+    if (ct != NULL) {
+        cf_defset_seal(&ct->defs);
+    }
+}
+
+static const char* const* contract_open(const cf_defset*        ds,
+                                        const cf_contract_fact* f) {
+    const char* const* p = (const char* const*)f->at;
+
+    p = (p == NULL) ? ds->open_prefixes : &p[1];
+    return ((p != NULL) && (p < &ds->open_prefixes[ds->open_count])) ? p : NULL;
+}
+
+cf_bool cf_contract_next(const cf_contract* ct, cf_contract_part part,
+                         cf_contract_fact* f) {
+    static const cf_contract_fact none = CF_CONTRACT_FACT_INIT;
+    const cf_defset*              ds;
+    cf_contract_fact              said = none;
+
+    if ((ct == NULL) || (f == NULL)) {
+        return CF_FALSE;
+    }
+    ds = &ct->defs;
+    if (part == CF_CONTRACT_OPEN) {
+        const char* const* p = contract_open(ds, f);
+
+        said.at  = p;
+        said.key = (p != NULL) ? *p : NULL;
+    } else if (part == CF_CONTRACT_ENV) {
+        const cf_env_name* e = (const cf_env_name*)f->at;
+
+        e = (e == NULL) ? ds->env_names : e->next;
+        if (e != NULL) {
+            said.at   = e;
+            said.key  = e->key;
+            said.text = e->name;
+            said.turn = e->turn;
+        }
+    } else if (part == CF_CONTRACT_ARGUMENT) {
+        const cf_argument* a = (const cf_argument*)f->at;
+
+        a = (a == NULL) ? ds->arguments : a->next;
+        if (a != NULL) {
+            said.at   = a;
+            said.key  = a->key;
+            said.turn = a->turn;
+            said.rest = a->rest;
+        }
+    } else if (part == CF_CONTRACT_TABLE) {
+        const cf_table_text* t = (const cf_table_text*)f->at;
+
+        t = (t == NULL) ? ds->texts : t->next;
+        if (t != NULL) {
+            said.at   = t;
+            said.key  = t->name;
+            said.text = t->text;
+        }
+    } else if (part == CF_CONTRACT_COMMAND) {
+        const cf_command* c = (const cf_command*)f->at;
+
+        c = (c == NULL) ? ds->commands : c->next;
+        if (c != NULL) {
+            said.at  = c;
+            said.key = c->key;
+        }
+    } else if (part == CF_CONTRACT_RELATION) {
+        const cf_rel* r = (const cf_rel*)f->at;
+
+        r = (r == NULL) ? ds->relations : r->next;
+        if (r != NULL) {
+            said.at       = r;
+            said.key      = r->key;
+            said.text     = r->text;
+            said.others   = r->others;
+            said.relation = r->kind;
+            said.value    = (r->text != NULL) ? &r->value : NULL;
+        }
+    } else {
+        /* no part of a contract */
+    }
+    if (said.at == NULL) {
+        return CF_FALSE;
+    }
+    *f = said;
+    return CF_TRUE;
+}
+
+const char* cf_contract_told(const cf_contract* ct, const char* name, size_t n) {
+    const cf_table_text* t =
+        ((ct != NULL) && (name != NULL)) ? cfi_table_text(&ct->defs, name, n) : NULL;
+
+    return (t != NULL) ? t->text : NULL;
+}
+
+const char* cf_contract_table_of(const cf_contract* ct, const char* key) {
+    const cf_table_text* t =
+        ((ct != NULL) && (key != NULL)) ? cfi_table_of(&ct->defs, key) : NULL;
+
+    return (t != NULL) ? t->name : NULL;
+}
+
+const cf_def* cf_contract_command(const cf_contract* ct, const char* scope) {
+    return ((ct != NULL) && (scope != NULL))
+               ? cfi_command_at(&ct->defs, scope, strlen(scope))
+               : NULL;
+}
+
+const char* cf_contract_typed(const cf_contract* ct, const char* scope,
+                              const char* key) {
+    if ((ct == NULL) || (scope == NULL) || (key == NULL) ||
+        (cfi_command_in(&ct->defs, scope, key) != CFI_COMMAND_IN)) {
+        return NULL;
+    }
+    return cfi_command_short(&ct->defs, scope, key);
+}
+
+cf_bool cf_contract_is_length(const cf_contract* ct, const char* key) {
+    const cf_def* d = ((ct != NULL) && (key != NULL))
+                          ? cf_defset_find(&ct->defs, key, strlen(key))
+                          : NULL;
+
+    return ((d != NULL) && (strcmp(d->key, key) == 0)) ? cfi_table_length(&ct->defs, d)
+                                                       : CF_FALSE;
 }

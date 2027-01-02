@@ -25,7 +25,7 @@ static const char* const format_names[] = {"",    "ipv4", "ipv6", "hostname",
 
 #define FORMAT_COUNT (sizeof(format_names) / sizeof(format_names[0]))
 
-const char* cfi_text_format_name(cf_text_format f) {
+const char* cf_text_format_name(cf_text_format f) {
     const size_t i = (size_t)f;
 
     return ((i != 0u) && (i < FORMAT_COUNT)) ? format_names[i] : NULL;

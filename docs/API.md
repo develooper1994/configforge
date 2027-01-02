@@ -91,7 +91,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_alloc.h`](#cf_alloch) - 12
 - [`cf_baked.h`](#cf_bakedh) - 6
 - [`cf_compress.h`](#cf_compressh) - 20
-- [`cf_contract.h`](#cf_contracth) - 7
+- [`cf_contract.h`](#cf_contracth) - 14
 - [`cf_define.h`](#cf_defineh) - 47
 - [`cf_docedit.h`](#cf_docedith) - 12
 - [`cf_docedit_engine.h`](#cf_docedit_engineh) - 7
@@ -2398,7 +2398,7 @@ JSON Schema, found by key and asked of a value.
 CF_NODISCARD CF_API cf_contract* cf_contract_new(const cf_allocator* a);
 ```
 
-Implementation: [`cf_contract_new` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L20).
+Implementation: [`cf_contract_new` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L21).
 
 An empty contract, its memory from `a`, or from malloc for NULL. NULL for no
 memory. Free it with cf_contract_free. (2.18)
@@ -2408,7 +2408,7 @@ Guarantee: strong.
 CF_API void cf_contract_free(cf_contract* ct);
 ```
 
-Implementation: [`cf_contract_free` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L35).
+Implementation: [`cf_contract_free` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L36).
 
 Frees the contract and every definition that came from it. NULL is nothing.
 Guarantee: nothrow.
@@ -2417,7 +2417,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_contract_schema(cf_contract* ct, const char* text, size_t n, const char* name, cf_error* err);
 ```
 
-Implementation: [`cf_contract_schema` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L41).
+Implementation: [`cf_contract_schema` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L42).
 
 Adds the definitions of a JSON Schema, as cf_builder_schema reads one: `name` is
 what errors call the text. A key that the contract has already is refused.
@@ -2429,7 +2429,7 @@ Guarantee: basic. After a refusal the contract is only to be freed.
 CF_NODISCARD CF_API cf_bool cf_contract_schema_file(cf_contract* ct, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_contract_schema_file` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L50).
+Implementation: [`cf_contract_schema_file` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L51).
 
 The same, from a file. (2.18)
 Guarantee: basic. After a refusal the contract is only to be freed.
@@ -2439,7 +2439,7 @@ CF_API size_t cf_contract_count(const cf_contract* ct);
 CF_API const cf_def* cf_contract_at(const cf_contract* ct, size_t i);
 ```
 
-Implementation: [`cf_contract_count` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L58), [`cf_contract_at` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L62).
+Implementation: [`cf_contract_count` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L59), [`cf_contract_at` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L63).
 
 How many definitions the contract has, and the one at `i`, from 0, in the order
 they were read; NULL past the last. (2.18)
@@ -2449,7 +2449,7 @@ Guarantee: nothrow. Reads the contract, which owns the definition.
 CF_API const cf_def* cf_contract_find(const cf_contract* ct, const char* key, size_t n);
 ```
 
-Implementation: [`cf_contract_find` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L66).
+Implementation: [`cf_contract_find` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L67).
 
 The definition of the key[0..n), or NULL. An element of a declared list, as
 "hosts.0", has one too, whose key is the list's. It stays valid until the
@@ -2457,6 +2457,61 @@ contract is freed or is given another schema; cf_def_refusal asks it of a value.
 (2.18)
 
 Guarantee: nothrow. Reads the contract, which owns the definition.
+
+```c
+CF_API void cf_contract_seal(cf_contract* ct);
+```
+
+Implementation: [`cf_contract_seal` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L71).
+
+Puts the definitions in the order of their keys, gives a deprecated key the
+CF_SENSITIVE of the one that replaced it, and takes no more: what a loaded
+configuration's contract is. NULL is nothing. (2.18)
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_contract_next(const cf_contract* ct, cf_contract_part   part, cf_contract_fact*  f);
+```
+
+Implementation: [`cf_contract_next` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L85).
+
+The next fact of `part`, in the order of the contract, from a fact that starts as
+CF_CONTRACT_FACT_INIT; false after the last. (2.18)
+Guarantee: strong. After the last the fact is as it was.
+
+```c
+CF_API const char* cf_contract_told(const cf_contract* ct, const char* name, size_t n);
+CF_API const char* cf_contract_table_of(const cf_contract* ct, const char* key);
+```
+
+Implementation: [`cf_contract_told` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L159), [`cf_contract_table_of` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L166).
+
+What the table or the command name[0..n) is for, or NULL; and the nearest table
+over `key` that has such a text, or NULL. (2.18)
+Guarantee: nothrow.
+
+```c
+CF_API const cf_def* cf_contract_command(const cf_contract* ct, const char* scope);
+CF_API const char* cf_contract_typed(const cf_contract* ct, const char* scope, const char* key);
+```
+
+Implementation: [`cf_contract_command` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L173), [`cf_contract_typed` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L179).
+
+A program with commands: after the words of `scope`, "" or "remote.add.", the
+definition whose `allowed` are the commands that may follow, or NULL; and how `key`
+is typed there, "force" for remote.add.force, or NULL for a key that has no meaning
+there. Without commands every key is typed whole. (2.18)
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_contract_is_length(const cf_contract* ct, const char*        key);
+```
+
+Implementation: [`cf_contract_is_length` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L188).
+
+Whether `key` is the length of a list of tables, "peers.count", which a file says
+by its tables and not by name. (2.18)
+Guarantee: strong.
 
 ## cf_define.h
 
@@ -2687,6 +2742,22 @@ CF_REFUSAL_NONE. (2.18)
 Guarantee: nothrow. Reads the definition and the value.
 
 ```c
+CF_API const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap);
+```
+
+Implementation: [`cf_def_range_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L305).
+
+```c
+CF_API const char* cf_text_format_name(cf_text_format f);
+```
+
+Implementation: [`cf_text_format_name` (lib/config/src/core/textformat.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/textformat.c#L28).
+
+The name that JSON Schema's `format` has for it, "date-time"; NULL for
+CF_FORMAT_NONE and what is no format. (2.18)
+Guarantee: nothrow.
+
+```c
 CF_API size_t cf_defset_count(const cf_defset* ds);
 CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
 ```
@@ -2707,14 +2778,6 @@ Nearest defined key by edit distance, or NULL when nothing is close.
 This is what turns "unknown key server.pot" into "did you mean
 server.port", and it is available only because the definition set is
 a contract rather than documentation.
-
-```c
-CF_API const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_def_range_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L305).
 
 ```c
 CF_API const struct cf_source* cfi_cand_source(const struct cf_source_view* sv, const cf_candidate*          c);
@@ -2754,17 +2817,6 @@ Applies the definitions to the key space: types, defaults, policy, lists, arrays
 Guarantee: basic. `ks` stays valid but may be applied up to the key that failed
 (the caller drops it, as the builder does); `ds` is untouched, `report` is zeroed
 first, and a NULL `ks` or `ds` fails with `err` set before anything is touched.
-
-```c
-CF_API const char* cfi_text_format_name(cf_text_format f);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cfi_text_format_name` (lib/config/src/core/textformat.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/textformat.c#L28).
-
-The name of a format, NULL for none; the format of a name, CF_FORMAT_NONE for one
-that is not known; and whether a text is of it.
 
 ```c
 CF_API const cf_def* cfi_command_at(const cf_defset* ds, const char* scope, size_t n);

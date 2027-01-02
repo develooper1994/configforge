@@ -7,6 +7,7 @@
 #ifndef CONFIGFORGE_GEN_H
 #define CONFIGFORGE_GEN_H
 
+#include <configforge/cf_contract.h>
 #include <configforge/cf_define.h>
 #include <configforge/cf_flatten.h>
 #include <configforge/cf_keyspace.h>
@@ -22,6 +23,11 @@
    codec that read it. */
 int gen_read_keys(const char* path, const char* as, cf_arena* ar, cf_keyspace* ks,
                   const cf_codec** used);
+
+/* Whether the contract has any of `part`; and the definition of `name`'s command when
+   that names one, or NULL (common.c). */
+cf_bool       gen_has(const cf_contract* ct, cf_contract_part part);
+const cf_def* gen_command_of(const cf_contract* ct, const char* name);
 
 /* Files read against a JSON Schema contract, as a program built from
    it would read them (contract.c). argv is what follows `check`. */
@@ -92,20 +98,20 @@ int gen_code(int argc, char** argv);
 /* Shell completion writers (D-118). */
 typedef struct gen_lang gen_lang;
 cf_bool                 shell_program_name(const char* name);
-int gen_bash_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
-                  const gen_lang* self);
-int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
+int gen_bash_file(FILE* out, const cf_contract* ct, const char* schema,
+                  const char* name, const gen_lang* self);
+int gen_zsh_file(FILE* out, const cf_contract* ct, const char* schema, const char* name,
                  const gen_lang* self);
-int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
-                  const gen_lang* self);
-int gen_powershell_file(FILE* out, const cf_defset* ds, const char* schema,
+int gen_fish_file(FILE* out, const cf_contract* ct, const char* schema,
+                  const char* name, const gen_lang* self);
+int gen_powershell_file(FILE* out, const cf_contract* ct, const char* schema,
                         const char* name, const gen_lang* self);
 
 /* A man page and sample configurations (D-119). */
-int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_prefix);
-int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
+int gen_man(FILE* out, const cf_contract* ct, const char* name, const char* env_prefix);
+int gen_sample_toml(FILE* out, const cf_contract* ct, const char* schema,
                     const char* name, const gen_lang* self);
-int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
+int gen_sample_yaml(FILE* out, const cf_contract* ct, const char* schema,
                     const char* name, const gen_lang* self);
 
 /* The contract as the JSON every generator outside the tree is
@@ -116,7 +122,7 @@ int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
    contract JSON cannot hold` on stderr for a definition with a flag no
    name is known for (a bit above CF_UNIQUE), or a value of a type a
    definition cannot have. */
-int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
+int gen_contract_json(const cf_contract* ct, const char* schema, const char* name,
                       const char* text, size_t n, cf_sink* out);
 
 /* A JSON Schema contract drafted from a sample configuration file

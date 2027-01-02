@@ -7,7 +7,6 @@ cf_cmp_bytes
 cf_decode_budget
 cf_def_bool
 cf_def_int
-cf_def_range_text
 cf_def_real real
 cf_def_text
 cf_define
@@ -199,7 +198,6 @@ cfi_table_length
 cfi_table_of
 cfi_table_text
 cfi_text_blank_run
-cfi_text_format_name
 cfi_text_marks
 cfi_text_markup
 cfi_text_plain

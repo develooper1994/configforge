@@ -135,3 +135,30 @@ cf_builder* gen_builder(const char* schema, cf_arena* arena, const char** title,
     cf_builder_unknown(b, unknown);
     return b;
 }
+
+cf_bool gen_has(const cf_contract* ct, cf_contract_part part) {
+    cf_contract_fact f = CF_CONTRACT_FACT_INIT;
+
+    return cf_contract_next(ct, part, &f);
+}
+
+const cf_def* gen_command_of(const cf_contract* ct, const char* name) {
+    const char*   dot = strrchr(name, '.');
+    const size_t  at  = (dot != NULL) ? (size_t)(dot - name) + 1u : 0u;
+    char          scope[CF_KEY_MAX];
+    const cf_def* d;
+    size_t        i;
+
+    if (at >= sizeof scope) {
+        return NULL;
+    }
+    memcpy(scope, name, at);
+    scope[at] = '\0';
+    d         = cf_contract_command(ct, scope);
+    for (i = 0; d != NULL && d->allowed[i] != NULL; ++i) {
+        if (strcmp(d->allowed[i], name + at) == 0) {
+            return d;
+        }
+    }
+    return NULL;
+}

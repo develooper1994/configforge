@@ -68,6 +68,66 @@ CF_API const cf_def* cf_contract_at(const cf_contract* ct, size_t i);
    Guarantee: nothrow. Reads the contract, which owns the definition. */
 CF_API const cf_def* cf_contract_find(const cf_contract* ct, const char* key, size_t n);
 
+/* Puts the definitions in the order of their keys, gives a deprecated key the
+   CF_SENSITIVE of the one that replaced it, and takes no more: what a loaded
+   configuration's contract is. NULL is nothing. (2.18)
+   Guarantee: nothrow. */
+CF_API void cf_contract_seal(cf_contract* ct);
+
+/* What a contract says besides its definitions, and what each has in a
+   cf_contract_fact. */
+typedef enum cf_contract_part {
+    CF_CONTRACT_OPEN = 1, /* `key`, a prefix under which any key is taken  */
+    CF_CONTRACT_ENV,      /* `text`, a variable that gives `key`; `turn`   */
+    CF_CONTRACT_ARGUMENT, /* `key`, given without a dash; `turn`, `rest`   */
+    CF_CONTRACT_TABLE,    /* `text`, what the table or command `key` is for */
+    CF_CONTRACT_COMMAND,  /* `key`, whose value names a command            */
+    CF_CONTRACT_RELATION  /* `relation` of `key` and `others`; `text`, the
+                             value or the pattern, and `value`             */
+} cf_contract_part;
+
+/* One of them. Its texts are the contract's and stay as long as it does. */
+typedef struct cf_contract_fact {
+    const void*        at; /* the library's: where the walk stands          */
+    const char*        key;
+    const char*        text;     /* or NULL                                 */
+    const char* const* others;   /* or NULL; ends with NULL                 */
+    const cf_value*    value;    /* `text` read as the key's type; or NULL  */
+    cf_relation        relation; /* of CF_CONTRACT_RELATION                 */
+    size_t             turn;     /* which of a key's or of the arguments, from 1 */
+    cf_bool            rest;     /* an argument that takes all that are left */
+} cf_contract_fact;
+
+#define CF_CONTRACT_FACT_INIT {NULL, NULL, NULL, NULL, NULL, CF_REL_REQUIRES, 0u, 0}
+
+/* The next fact of `part`, in the order of the contract, from a fact that starts as
+   CF_CONTRACT_FACT_INIT; false after the last. (2.18)
+   Guarantee: strong. After the last the fact is as it was. */
+CF_NODISCARD CF_API cf_bool cf_contract_next(const cf_contract* ct,
+                                             cf_contract_part   part,
+                                             cf_contract_fact*  f);
+
+/* What the table or the command name[0..n) is for, or NULL; and the nearest table
+   over `key` that has such a text, or NULL. (2.18)
+   Guarantee: nothrow. */
+CF_API const char* cf_contract_told(const cf_contract* ct, const char* name, size_t n);
+CF_API const char* cf_contract_table_of(const cf_contract* ct, const char* key);
+
+/* A program with commands: after the words of `scope`, "" or "remote.add.", the
+   definition whose `allowed` are the commands that may follow, or NULL; and how `key`
+   is typed there, "force" for remote.add.force, or NULL for a key that has no meaning
+   there. Without commands every key is typed whole. (2.18)
+   Guarantee: nothrow. */
+CF_API const cf_def* cf_contract_command(const cf_contract* ct, const char* scope);
+CF_API const char*   cf_contract_typed(const cf_contract* ct, const char* scope,
+                                       const char* key);
+
+/* Whether `key` is the length of a list of tables, "peers.count", which a file says
+   by its tables and not by name. (2.18)
+   Guarantee: strong. */
+CF_NODISCARD CF_API cf_bool cf_contract_is_length(const cf_contract* ct,
+                                                  const char*        key);
+
 #ifdef __cplusplus
 }
 #endif

@@ -77,7 +77,107 @@ static void test_asked(void) {
     cf_contract_free(ct);
     cf_error_clear(&err);
 }
+
+/* What a contract says besides its definitions, and a program with commands. */
+static void test_facts(void) {
+    static const char schema[] =
+        "{\"type\": \"object\", \"properties\": {"
+        "\"run\": {\"type\": \"string\", \"enum\": [\"serve\", \"stop\"], "
+        "\"x-command\": true},"
+        "\"serve\": {\"type\": \"object\", \"description\": \"Answers requests\","
+        " \"properties\": {\"port\": {\"type\": \"integer\", \"minimum\": 1,"
+        " \"x-env\": [\"PORT\", \"SERVE_PORT\"]},"
+        " \"root\": {\"type\": \"string\", \"x-argument\": 1}}},"
+        "\"peers\": {\"type\": \"array\", \"items\": {\"type\": \"object\","
+        " \"properties\": {\"host\": {\"type\": \"string\", \"format\": \"ipv4\"}}}},"
+        "\"plugin\": {\"type\": \"object\"}},"
+        "\"dependentRequired\": {\"serve.port\": [\"serve.root\"]}}";
+    static const cf_contract_fact start = CF_CONTRACT_FACT_INIT;
+    cf_error                      err   = CF_ERROR_INIT;
+    cf_contract*                  ct    = cf_contract_new(NULL);
+    cf_contract_fact              f     = CF_CONTRACT_FACT_INIT;
+    const cf_def*                 d;
+    char                          range[CF_RANGE_TEXT_MAX];
+    int                           part, n = 0;
+
+    check(cf_contract_schema(ct, schema, sizeof schema - 1, "app", &err), err.message);
+
+    check(cf_contract_next(ct, CF_CONTRACT_ENV, &f) &&
+              strcmp(f.key, "serve.port") == 0 && strcmp(f.text, "PORT") == 0 &&
+              f.turn == 1u,
+          "the variable that gives a key");
+    check(cf_contract_next(ct, CF_CONTRACT_ENV, &f) &&
+              strcmp(f.text, "SERVE_PORT") == 0 && f.turn == 2u,
+          "and the next");
+    check(!cf_contract_next(ct, CF_CONTRACT_ENV, &f) &&
+              strcmp(f.text, "SERVE_PORT") == 0,
+          "after the last the fact is as it was");
+    f = start;
+    check(cf_contract_next(ct, CF_CONTRACT_ARGUMENT, &f) &&
+              strcmp(f.key, "serve.root") == 0 && f.turn == 1u && !f.rest,
+          "the argument");
+    f = start;
+    check(cf_contract_next(ct, CF_CONTRACT_COMMAND, &f) && strcmp(f.key, "run") == 0,
+          "the key that names a command");
+    f = start;
+    while (cf_contract_next(ct, CF_CONTRACT_TABLE, &f)) {
+        n += (strcmp(f.key, "serve") == 0 && strcmp(f.text, "Answers requests") == 0)
+                 ? 1
+                 : 0;
+    }
+    check(n == 1, "what the command is for, once");
+    for (part = 0; part <= (int)CF_CONTRACT_RELATION + 1; ++part) {
+        f = start;
+        check(!cf_contract_next(NULL, (cf_contract_part)part, &f),
+              "nothing of nothing");
+    }
+    f = start;
+    check(!cf_contract_next(ct, (cf_contract_part)0, &f) &&
+              !cf_contract_next(ct, CF_CONTRACT_OPEN, NULL),
+          "nor of a part that is none");
+
+    check(cf_contract_told(ct, "serve", 5) != NULL &&
+              cf_contract_told(ct, "server", 6) == NULL &&
+              cf_contract_told(NULL, "serve", 5) == NULL,
+          "a table's text by its name");
+    check(cf_contract_table_of(ct, "serve.port") != NULL &&
+              strcmp(cf_contract_table_of(ct, "serve.port"), "serve") == 0 &&
+              cf_contract_table_of(ct, "run") == NULL,
+          "the table that a key is in");
+    d = cf_contract_command(ct, "");
+    check(d != NULL && strcmp(d->key, "run") == 0 &&
+              cf_contract_command(ct, "serve.") == NULL,
+          "what names a command, and where none follows");
+    check(strcmp(cf_contract_typed(ct, "serve.", "serve.port"), "port") == 0 &&
+              cf_contract_typed(ct, "stop.", "serve.port") == NULL &&
+              strcmp(cf_contract_typed(ct, "", "run"), "run") == 0 &&
+              cf_contract_typed(ct, NULL, "run") == NULL,
+          "how a key is typed after a command, and where it has no meaning");
+    check(!cf_contract_is_length(ct, "serve.port") &&
+              !cf_contract_is_length(ct, "no.such") && !cf_contract_is_length(ct, NULL),
+          "no length of a list of tables");
+
+    d = cf_contract_find(ct, "serve.port", 10);
+    check(strcmp(cf_def_range_text(d, range, sizeof range), "1..") == 0,
+          "a range with one end");
+    check(strcmp(cf_text_format_name(CF_FORMAT_DATE_TIME), "date-time") == 0 &&
+              cf_text_format_name(CF_FORMAT_NONE) == NULL &&
+              cf_text_format_name((cf_text_format)99) == NULL,
+          "a format by its name");
+
+    cf_contract_seal(ct);
+    cf_contract_seal(NULL);
+    check(strcmp(cf_contract_at(ct, cf_contract_count(ct) - 1u)->key, "serve.root") ==
+              0,
+          "a sealed contract is in the order of its keys");
+    check(!cf_contract_schema(ct, schema, sizeof schema - 1, "more", &err),
+          "and takes no more");
+    cf_contract_free(ct);
+    cf_error_clear(&err);
+}
 #else
+static void test_facts(void) {
+}
 static void test_asked(void) {
     cf_error     err = CF_ERROR_INIT;
     cf_contract* ct  = cf_contract_new(NULL);
@@ -93,5 +193,6 @@ static void test_asked(void) {
 int main(void) {
     test_nothing();
     test_asked();
+    test_facts();
     return cf_test_done();
 }

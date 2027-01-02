@@ -624,6 +624,18 @@ CF_API cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen,
    Guarantee: nothrow. Reads the definition and the value. */
 CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
 
+/* The range as the messages, the help and the man page show it, `1..65535`;
+   an end nobody set, held as the type's smallest or largest number, is left
+   out: `3..`, `..65535`. Returns `buf`. (2.18)
+   Guarantee: nothrow. */
+#define CF_RANGE_TEXT_MAX (2 * CF_VALUE_TEXT_MAX + 2)
+CF_API const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap);
+
+/* The name that JSON Schema's `format` has for it, "date-time"; NULL for
+   CF_FORMAT_NONE and what is no format. (2.18)
+   Guarantee: nothrow. */
+CF_API const char* cf_text_format_name(cf_text_format f);
+
 #if CF_INTERNAL_API
 CF_API size_t        cf_defset_count(const cf_defset* ds);
 CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
@@ -635,11 +647,6 @@ CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
 CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key,
                                        size_t keylen, size_t* distance);
 
-/* The range as the messages, the help and the man page show it, `1..65535`;
-   an end nobody set, held as the type's smallest or largest number, is left
-   out: `3..`, `..65535`. Returns `buf`. */
-#define CF_RANGE_TEXT_MAX (2 * CF_VALUE_TEXT_MAX + 2)
-CF_API const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap);
 #endif /* CF_INTERNAL_API */
 
 /* An existing deprecated scalar that may feed a split. Internal (D-122). */
@@ -848,9 +855,8 @@ cf_bool       cfi_defset_pattern_add(cf_defset* ds, const cf_rel* r);
 
 /* The name of a format, NULL for none; the format of a name, CF_FORMAT_NONE for one
    that is not known; and whether a text is of it. */
-CF_API const char* cfi_text_format_name(cf_text_format f);
-cf_text_format     cfi_text_format_named(const char* p, size_t n);
-cf_bool            cfi_text_format_holds(cf_text_format f, const char* p, size_t n);
+cf_text_format cfi_text_format_named(const char* p, size_t n);
+cf_bool        cfi_text_format_holds(cf_text_format f, const char* p, size_t n);
 
 /* One more name of a variable, and the one that is `name`, or NULL. */
 /* One more option of `key`, and the argument whose turn is `turn`, 0 for the next. */
