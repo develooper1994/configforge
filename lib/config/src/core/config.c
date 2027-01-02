@@ -5310,16 +5310,15 @@ size_t cf_count(const cf_config* c) {
 }
 
 cf_bool cf_key_info_at(const cf_config* c, size_t i, cf_key_info* k) {
-    static const cf_key_info none;
-    const cf_entry*          e;
-    const cf_source*         s;
-    const cf_def*            d;
+    const cf_entry*  e;
+    const cf_source* s;
+    const cf_def*    d;
 
     if ((c == NULL) || (k == NULL) || (i >= cf_ks_count(&c->keys))) {
         return CF_FALSE;
     }
-    e         = cf_ks_at(&c->keys, i);
-    *k        = none;
+    e = cf_ks_at(&c->keys, i);
+    (void)memset(k, 0, sizeof *k);
     k->key    = e->key;
     k->keylen = e->keylen;
     if (e->selected != NULL) {

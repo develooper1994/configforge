@@ -1554,15 +1554,15 @@
 - cf_fingerprint_format 5299-5301
 - cf_fingerprint_text 5303-5306
 - cf_count 5308-5310
-- cf_key_info_at 5312-5345
-- cf_is_array_length 5347-5356
-- cf_apply_stats 5358-5360
-- cf_sources 5362-5364
-- cf_defs 5366-5368
-- cf_explain_json 5370-5380
-- cf_report 5382-5411
-- cf_keys 5413-5415
-- cf_log_level_name 5417-5429
+- cf_key_info_at 5312-5344
+- cf_is_array_length 5346-5355
+- cf_apply_stats 5357-5359
+- cf_sources 5361-5363
+- cf_defs 5365-5367
+- cf_explain_json 5369-5379
+- cf_report 5381-5410
+- cf_keys 5412-5414
+- cf_log_level_name 5416-5428
 `lib/config/src/core/contract.c`
 - cf_contract_new 17-29
 - cf_contract_free 31-35
