@@ -261,7 +261,12 @@ typedef struct cfi_text {
 
 /* The whole document, past its byte order mark. */
 CF_INLINE void cfi_text_open(cfi_text* t, const cf_blob* in) {
-    (void)memset(t, 0, sizeof *t);
+    t->w        = NULL;
+    t->off      = 0u;
+    t->cut_line = 0u;
+    t->cut_col  = 0u;
+    t->held     = CF_FALSE;
+    (void)memset(&t->item, 0, sizeof t->item);
     t->base = in->p;
     t->p    = in->p;
     if ((in->n >= 3u) && ((unsigned char)in->p[0] == 0xEFu)) {

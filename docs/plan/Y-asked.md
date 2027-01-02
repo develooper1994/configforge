@@ -28,6 +28,9 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **notes**:
   * 2027-01-02, ours to the fastest, GCC and Clang. JSON to simdjson's on-demand reader: `many-tiny` 0.46 and 0.48, `numbers-edge` 0.80 and 0.80, `mixed` 0.91 and 0.85, `keys-prefix` 0.97 and 0.83; to yyjson `nest-deep` 0.94 and 0.83. MessagePack to mpack `nest-deep` 0.92 and 0.84. XML to pugixml `strings-escape` 1.07 and 0.98, `nest-deep` 1.35 and 1.01. TOML, CBOR, BSON and INI have none.
   * `many-tiny`, 48 bytes a document: 1,112 instructions to simdjson's 741, and 3 wrong guesses in callgrind to its 1.6, of which two are the simulation's own (calls that have one target).
+  * Round 1. The whole state of a text reader was cleared by the library's memset before every document; its members are set one by one now. GCC, best of rounds in turn: JSON `many-tiny` 1.08 to 1.12 times as fast, INI 1.06 to 1.09, TOML 1.02; Clang, which did that already, the same. YAML and XML do not use it: what they measure between the two builds, up to 4 % with the same machine code, is where the code lies.
+  * Round 1, tried and not taken: a string's first 32 bytes in one look with no question of how long it is (`many-tiny` 3 % more with the first and `records` 3 % less); the step over one line feed in place and not in a call (3 % more instructions, no time); the state copied from a constant (slower than the memset).
+  * What is left of the gap is not the way in. 21,907 documents that are all the same: 68 ns to simdjson's 57 and yyjson's 63. With strings of 15 to 40 bytes: 80 ns to simdjson's 37 and yyjson's 80. simdjson finds the ends of strings 64 bytes at a time before it reads, and so guesses no length; that is another reader, and not one for this version.
 
 <a id="y-50-m"></a>
 ## Y-50-m - OpenZL as an optional backend, `CF_WITH_OPENZL` (parked)

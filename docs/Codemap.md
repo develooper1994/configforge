@@ -5510,13 +5510,13 @@
 - place_digits 208-216
 - cfi_place_at 222-240
 - struct cfi_text 244-257
-- cfi_text_open 263-273
-- cfi_text_offset 279-281
-- cfi_text_col 283-287
-- cfi_text_failed 290-292
-- cfi_text_short 295-299
-- typedef cfi_text_ends 307
-- cfi_text_skip 321-326
+- cfi_text_open 263-278
+- cfi_text_offset 284-286
+- cfi_text_col 288-292
+- cfi_text_failed 295-297
+- cfi_text_short 300-304
+- typedef cfi_text_ends 312
+- cfi_text_skip 326-331
 `lib/serialize/src/xml.c`
 - struct xml_name 93-96
 - struct xml_slot 102-106

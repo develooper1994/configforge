@@ -22,6 +22,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - JSON and TOML: lists of whole numbers are read 1.2 to 1.6 times as fast, by one loop for both (Y-88)
 - YAML: small documents are read 1.7 to 1.9 times as fast, and quoted values 1.3 to 1.4 times (Y-88)
 - Every reader: a little less work and a smaller stack frame on the way in, which a small document notices (Y-88)
+- Small JSON and INI documents are read up to 1.1 times as fast in a GCC build: a reader sets what it needs and clears no more (Y-89)
 - C++: a program that uses `cf::load` has 15 to 27 % less code for its structs and compiles faster (D-346)
 - The library builds in about two thirds of the time and configures in half: what both libraries have is compiled once, and the warning flags are asked about together (D-346)
 - The programs build by themselves over an installed library: `cmake -S tools -DCMAKE_PREFIX_PATH=<install>`. In a build with a compression `configforge codec` links the configuration library, whose compression it uses, and no longer compiles its own copy (D-345)
