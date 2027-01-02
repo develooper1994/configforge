@@ -253,25 +253,38 @@ static void test_made(void) {
     cf_error_clear(&err);
 }
 
-/* A loaded configuration's contract, its keys, and a configuration made to be
-   looked at. */
-static void test_loaded(void) {
-    static const char doc[]            = "{\"port\": 9000, \"hosts\": [\"a\", \"b\"],"
-                                         " \"retry\": {\"count\": 3}, \"api_tokn\": \"t\"}";
+/* What needs no document. */
+static void test_alone(void) {
     static const unsigned char abc[32] = {
         0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40,
         0xde, 0x5d, 0xae, 0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17,
         0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
     cf_error      err = CF_ERROR_INIT;
-    cf_builder*   b   = cf_build(NULL);
-    cf_config*    c;
-    cf_def        d;
-    cf_key_info   k;
-    size_t        i, seen = 0;
+    cf_builder*   b;
     unsigned char sum[32];
 
     cf_sha256("abc", 3, sum);
     check(memcmp(sum, abc, sizeof sum) == 0, "the SHA-256 of FIPS 180-4's abc");
+
+    b = cf_build(NULL);
+    check(!cf_builder_predict(b, 4u), "no such prediction");
+    check(cf_builder_create(b, &err) == NULL && err.code == CF_E_POLICY,
+          "is the builder's failure");
+    cf_error_clear(&err);
+}
+
+#if CF_WITH_JSON
+/* A loaded configuration's contract, its keys, and a configuration made to be
+   looked at. */
+static void test_loaded(void) {
+    static const char doc[] = "{\"port\": 9000, \"hosts\": [\"a\", \"b\"],"
+                              " \"retry\": {\"count\": 3}, \"api_tokn\": \"t\"}";
+    cf_error          err   = CF_ERROR_INIT;
+    cf_builder*       b     = cf_build(NULL);
+    cf_config*        c;
+    cf_def            d;
+    cf_key_info       k;
+    size_t            i, seen = 0;
 
     (void)cf_builder_int(b, "port", 80, 1, 9999, 0u);
     (void)cf_builder_int(b, "size", 7, 1, 9, 0u);
@@ -325,19 +338,17 @@ static void test_loaded(void) {
     c = cf_builder_create(b, &err);
     check(c != NULL && cf_get_int(c, "port", 0) == 80, "a refused value falls back");
     cf_config_free(c);
-
-    b = cf_build(NULL);
-    check(!cf_builder_predict(b, 4u), "no such prediction");
-    check(cf_builder_create(b, &err) == NULL && err.code == CF_E_POLICY,
-          "is the builder's failure");
-    cf_error_clear(&err);
 }
+#endif
 
 int main(void) {
     test_nothing();
     test_asked();
     test_facts();
     test_made();
+    test_alone();
+#if CF_WITH_JSON
     test_loaded();
+#endif
     return cf_test_done();
 }
