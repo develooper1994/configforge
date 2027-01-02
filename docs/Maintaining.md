@@ -357,6 +357,7 @@ left out. An incomplete issue search prevents writing a row.
 
 | month | downloads to date | views | clones | issues opened | issues closed |
 | ----- | ----------------- | ----- | ------ | ------------- | ------------- |
+| 2026-12 | 316 | not collected | not collected | 349 | 349 |
 
 ## Where the tokens go
 
