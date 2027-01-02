@@ -70,7 +70,8 @@ static cf_bool shell_plain_word(const char* s) {
    being the first; CF_FALSE when there is none. `at` and `i` keep the place. */
 static cf_bool shell_scope(const cf_contract* ct, cf_contract_fact* at, size_t* i,
                            char* scope, size_t cap) {
-    while (at->at != NULL || cf_contract_next(ct, CF_CONTRACT_COMMAND, at)) {
+    while ((at->at != NULL || cf_contract_next(ct, CF_CONTRACT_COMMAND, at)) &&
+           at->key != NULL) {
         const cf_def* d   = cf_contract_find(ct, at->key, strlen(at->key));
         const char*   dot = strrchr(at->key, '.');
         const size_t  up  = (dot != NULL) ? (size_t)(dot - at->key) + 1u : 0u;

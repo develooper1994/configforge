@@ -313,7 +313,7 @@ static void man_line(FILE* out, const cf_contract* ct, const char* name,
         }
         fputs("\\fR ...", out);
     }
-    while (cf_contract_next(ct, CF_CONTRACT_ARGUMENT, &a)) {
+    while (cf_contract_next(ct, CF_CONTRACT_ARGUMENT, &a) && a.key != NULL) {
         const cf_def* d     = cf_contract_find(ct, a.key, strlen(a.key));
         const cf_bool must  = d != NULL && (d->flags & CF_REQUIRED) != 0;
         const char*   typed = cf_contract_typed(ct, scope, a.key);
@@ -337,7 +337,7 @@ static void man_synopsis(FILE* out, const cf_contract* ct, const char* name) {
 
     fputs(".SH SYNOPSIS\n", out);
     man_line(out, ct, name, "");
-    while (cf_contract_next(ct, CF_CONTRACT_COMMAND, &c)) {
+    while (cf_contract_next(ct, CF_CONTRACT_COMMAND, &c) && c.key != NULL) {
         const cf_def* d   = cf_contract_find(ct, c.key, strlen(c.key));
         const char*   dot = strrchr(c.key, '.');
         const size_t  up  = (dot != NULL) ? (size_t)(dot - c.key) + 1u : 0u;
@@ -429,7 +429,7 @@ static void man_commands(FILE* out, const cf_contract* ct) {
     cf_contract_fact t     = CF_CONTRACT_FACT_INIT;
     cf_bool          first = CF_TRUE;
 
-    while (cf_contract_next(ct, CF_CONTRACT_TABLE, &t)) {
+    while (cf_contract_next(ct, CF_CONTRACT_TABLE, &t) && t.key != NULL) {
         const char* p;
 
         if (gen_command_of(ct, t.key) == NULL) {
