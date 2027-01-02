@@ -122,6 +122,9 @@ static void test_report(void) {
     f = fopen("cf_prov.json", "wb");
     if (out == NULL || f == NULL) {
         check(0, "the report is kept in a file");
+        if (f != NULL) {
+            (void)fclose(f);
+        }
         free(out);
         return;
     }

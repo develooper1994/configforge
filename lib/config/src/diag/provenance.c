@@ -109,16 +109,17 @@ cf_bool cf_provenance_add(cf_provenance* p, int rank, const char* key, size_t n,
 
 /* The definition that has the key shown as a secret. */
 static cf_bool prov_define(cf_provenance* p, const char* key, size_t n) {
-    cf_error    err = CF_ERROR_INIT;
-    const char* own;
-    cf_bool     ok = CF_TRUE;
+    cf_error err = CF_ERROR_INIT;
+    cf_bool  ok  = CF_TRUE;
 
     if (cf_defset_find(&p->secrets, key, n) == NULL) {
-        own = cf_arena_dup(p->arena, key, n); /* a definition keeps its key */
-        ok  = ((own != NULL) &&
-               cf_def_text(&p->secrets, own, NULL, (unsigned)CF_SENSITIVE, &err))
-                  ? CF_TRUE
-                  : CF_FALSE;
+        /* a definition keeps its key */
+        const char* const own = cf_arena_dup(p->arena, key, n);
+
+        ok = ((own != NULL) &&
+              cf_def_text(&p->secrets, own, NULL, (unsigned)CF_SENSITIVE, &err))
+                 ? CF_TRUE
+                 : CF_FALSE;
         cf_error_clear(&err);
     }
     return ok;

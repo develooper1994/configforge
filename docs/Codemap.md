@@ -2228,10 +2228,10 @@
 - prov_has_rank 60-67
 - cf_provenance_source 69-97
 - cf_provenance_add 99-108
-- prov_define 111-125
-- cf_provenance_secret 127-136
-- prov_close 139-173
-- cf_provenance_report 175-188
+- prov_define 111-126
+- cf_provenance_secret 128-137
+- prov_close 140-174
+- cf_provenance_report 176-189
 `lib/config/src/diag/report.c`
 - report_quote_z 43-49
 - report_z_field 51-54
@@ -5843,21 +5843,21 @@
 - yp_tabbed 1778-1786
 - yp_one_line 1790-1800
 - yp_word_over 1804-1816
-- yp_pairs 1823-1921
-- yp_block_map 1924-2023
-- yp_words 2029-2070
-- yp_block_seq 2073-2104
-- yp_same_seq 2109-2112
-- yp_none_here 2116-2119
-- yp_tab_before 2122-2131
-- yp_block_node 2133-2233
-- yp_directive 2240-2328
-- yp_init 2330-2337
-- yp_documents 2340-2422
-- cfi_yaml_parse_within 2424-2439
-- cf_yaml_parse 2441-2444
-- cfi_yaml_parse_window 2446-2469
-- typedef cf_yamlparse_empty 2474
+- yp_pairs 1823-1922
+- yp_block_map 1925-2024
+- yp_words 2030-2071
+- yp_block_seq 2074-2105
+- yp_same_seq 2110-2113
+- yp_none_here 2117-2120
+- yp_tab_before 2123-2132
+- yp_block_node 2134-2234
+- yp_directive 2241-2329
+- yp_init 2331-2338
+- yp_documents 2341-2423
+- cfi_yaml_parse_within 2425-2440
+- cf_yaml_parse 2442-2445
+- cfi_yaml_parse_window 2447-2470
+- typedef cf_yamlparse_empty 2475
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

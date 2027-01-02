@@ -1832,7 +1832,6 @@ static CF_NOINLINE cf_bool yp_pairs(yp* y, int m, cf_bool* ended) {
         const char*       stop;
         const char*       next;
         size_t            vlen;
-        size_t            k = 0u;
         cf_bool           word;
         cf_bool           more = CF_FALSE;
         yp_place          at;
@@ -1855,6 +1854,8 @@ static CF_NOINLINE cf_bool yp_pairs(yp* y, int m, cf_bool* ended) {
         next = (stop < y->end) ? (stop + 1) : stop;
         /* Whether the line after it is one more, as most are. */
         if ((size_t)(y->end - next) > in) {
+            size_t k = 0u;
+
             while ((k < in) && (next[k] == ' ')) {
                 ++k;
             }

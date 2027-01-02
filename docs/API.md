@@ -7649,7 +7649,7 @@ a report was written.
 CF_NODISCARD CF_API cf_bool cf_provenance_secret(cf_provenance* p, const char* key, size_t n);
 ```
 
-Implementation: [`cf_provenance_secret` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L127).
+Implementation: [`cf_provenance_secret` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L128).
 
 The key is a secret: a blind report has the length and a digest of its values and
 not the values. A NULL `key` is every key, for a source that may hold credentials
@@ -7661,7 +7661,7 @@ written.
 CF_API size_t cf_provenance_report(cf_provenance* p, const cf_report_info* info, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_provenance_report` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L175).
+Implementation: [`cf_provenance_report` (lib/config/src/diag/provenance.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/provenance.c#L176).
 
 The report, as cf_report_write writes one: with a NULL `buf` only the length. The
 record is closed by the first call, and may be written again. 0 and an empty `buf`

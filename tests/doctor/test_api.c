@@ -654,6 +654,9 @@ static void test_report_read(void) {
     out          = fopen(text, "wb");
     if (buf == NULL || out == NULL || cf_report(c, &info, buf, n + 1u) != n) {
         check(0, "the report to read is written");
+        if (out != NULL) {
+            (void)fclose(out);
+        }
         free(buf);
         return;
     }

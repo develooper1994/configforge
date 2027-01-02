@@ -5310,9 +5310,8 @@ size_t cf_count(const cf_config* c) {
 }
 
 cf_bool cf_key_info_at(const cf_config* c, size_t i, cf_key_info* k) {
-    const cf_entry*  e;
-    const cf_source* s;
-    const cf_def*    d;
+    const cf_entry* e;
+    const cf_def*   d;
 
     if ((c == NULL) || (k == NULL) || (i >= cf_ks_count(&c->keys))) {
         return CF_FALSE;
@@ -5322,7 +5321,8 @@ cf_bool cf_key_info_at(const cf_config* c, size_t i, cf_key_info* k) {
     k->key    = e->key;
     k->keylen = e->keylen;
     if (e->selected != NULL) {
-        s             = cfi_cand_source(&c->sv, e->selected);
+        const cf_source* const s = cfi_cand_source(&c->sv, e->selected);
+
         k->value      = &e->selected->value;
         k->source     = (s != NULL) ? s->name : NULL;
         k->at         = e->selected->at;
