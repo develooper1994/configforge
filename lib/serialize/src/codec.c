@@ -501,11 +501,22 @@ static cf_bool guard_sink(cfi_depth_guard* g, const cf_doc_sink* out, const char
     return CF_TRUE;
 }
 
-cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out,
-                        cf_error* err) {
+/* For a sink that asks for levels of its own, apart: the guard is not small, and most
+   ask for none. */
+static CF_NOINLINE cf_bool decode_guarded(const cf_codec* c, const cf_blob* in,
+                                          const cf_doc_sink* out, cf_error* err) {
     cfi_depth_guard    g;
     const cf_doc_sink* to;
 
+    if (!guard_sink(&g, out, (in != NULL) ? in->name : NULL, err, &to)) {
+        return CF_FALSE;
+    }
+    return cfi_depth_guard_said(&g, cfi_codec_decode_raw(c, in, to, err),
+                                (in != NULL) ? in->name : NULL, err);
+}
+
+cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out,
+                        cf_error* err) {
     /* Every text codec reads UTF-8 and nothing else (D-108): XML declares
        its own encoding, and a binary format checks its text strings as it
        reads them. */
@@ -520,11 +531,7 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
         (out->max_depth == 0u)) {
         return cfi_codec_decode_raw(c, in, out, err);
     }
-    if (!guard_sink(&g, out, (in != NULL) ? in->name : NULL, err, &to)) {
-        return CF_FALSE;
-    }
-    return cfi_depth_guard_said(&g, cfi_codec_decode_raw(c, in, to, err),
-                                (in != NULL) ? in->name : NULL, err);
+    return decode_guarded(c, in, out, err);
 }
 
 cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name,

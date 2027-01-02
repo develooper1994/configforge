@@ -3765,25 +3765,26 @@
 - cfi_depth_guard_sink 415-451
 - cfi_depth_guard_said 453-473
 - guard_sink 477-502
-- cf_codec_decode 504-528
-- cf_codec_decode_insitu 530-579
-- codec_has_stream 586-591
-- cf_codec_decode_stream 597-662
-- struct cf_format_info 672-680
-- cf_format_of_path 762-775
-- cf_format_at 777-784
-- cf_format_holds 786-802
-- cf_format_reads 804-817
-- cf_format_limits 819-833
-- cf_format_option 835-847
-- cf_sink_key_limit 853-860
-- cfi_sink_numbers 862-867
-- cf_sink_number 869-877
-- cf_sink_grow 879-904
-- struct deeper 914-918
-- deeper_of 920-990
-- cf_encoder_room 993-1012
-- cf_encoder_deepen 1014-1036
+- decode_guarded 506-516
+- cf_codec_decode 518-535
+- cf_codec_decode_insitu 537-586
+- codec_has_stream 593-598
+- cf_codec_decode_stream 604-669
+- struct cf_format_info 679-687
+- cf_format_of_path 769-782
+- cf_format_at 784-791
+- cf_format_holds 793-809
+- cf_format_reads 811-824
+- cf_format_limits 826-840
+- cf_format_option 842-854
+- cf_sink_key_limit 860-867
+- cfi_sink_numbers 869-874
+- cf_sink_number 876-884
+- cf_sink_grow 886-911
+- struct deeper 921-925
+- deeper_of 927-997
+- cf_encoder_room 1000-1019
+- cf_encoder_deepen 1021-1043
 `lib/serialize/src/codecs_internal.h`
 - struct cfi_depth_guard 88-94
 `lib/serialize/src/compose.c`
@@ -5882,7 +5883,8 @@
 - enc_utf16 215-244
 - cf_encoding_recode 246-267
 - enc_look 273-306
-- cf_encoding_check 319-351
+- enc_invalid 321-349
+- cf_encoding_check 351-355
 `lib/text/src/escape.c`
 - esc_in 19-26
 - esc_hex 30-49

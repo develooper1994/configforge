@@ -25,7 +25,10 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: the notes have three tables; no cell of the comparison is slower than in 2.17.0.
 * **stop if**: a change makes a reader accept or refuse something else than before.
 * **docs**: `CHANGELOG.md`, `docs/Performance.md`.
-* **notes**: empty.
+* **notes**:
+  * 2027-01-02, where a rival is ahead at the start (ours to the fastest, GCC and Clang): JSON to simdjson's on-demand reader `many-tiny` 0.38 and 0.44, `whitespace` 0.63 and 0.44, `records` 0.88 and 0.73, the others 0.75 to 1.1; `reals` 0.78 and 0.81 to yyjson; TOML `array-huge` and `numbers-int` 1.4 and 1.6 with GCC but 0.65 and 0.72 with Clang, and `nest-deep` 0.1, to tomlc17; MessagePack strings 0.15 to 0.44 to msgpack-c, which does not check UTF-8. XML, YAML, CBOR, BSON and INI: none.
+  * Round 1, the way into every reader. What `cf_codec_decode` and `cf_encoding_check` need only for a sink with levels of its own, or for a refusal, is apart: 1 to 3 % fewer instructions for a document of 48 bytes in JSON, TOML, YAML, INI, XML and CBOR, and a smaller frame. The comparison made our sink and error anew for each document while it kept simdjson's parser: made once, `many-tiny` reads 428 to 529 MiB/s with GCC and 491 to 515 with Clang, and is 0.47 of simdjson.
+  * Round 1, tried and not taken: a whole number's digits found and added up in one word, with no branch on how many they are (simdjson's eight digits, for a number of any length). `reals` +10 to 20 %, lists of one digit -9 to -37 %, three digits -15 %: where lengths are regular the loop's end is guessed and the next number is begun before this one is known, and a length that is computed has to be waited for. With the loop for one and two digits nothing was gained. Where a length is not regular, `mixed`, it was +2 to 6 %.
 
 <a id="y-50-m"></a>
 ## Y-50-m - OpenZL as an optional backend, `CF_WITH_OPENZL` (parked)

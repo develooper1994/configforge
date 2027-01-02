@@ -316,19 +316,17 @@ static const struct {
                  {"windows-1252", "", "CF_ENCODING_WINDOWS_1252"},
                  {"iso-8859-1", "", "CF_ENCODING_ISO_8859_1"}};
 
-cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error* err) {
+/* The refusal of the byte at `at`, apart from the check: its text needs room that a
+   document which is well would pay for too. */
+static CF_NOINLINE cf_bool enc_invalid(const char* origin, const char* p, size_t n,
+                                       size_t at, cf_error* err) {
     static const char digits[] = "0123456789ABCDEF";
     char              hint[200];
     char              hex[3];
-    size_t            at;
     size_t            look;
     cf_u32            line = 1;
     cf_u32            col  = 1;
 
-    at = (n == 0u) ? 0 : cf_text_utf8_valid(p, n);
-    if (at == n) {
-        return CF_TRUE;
-    }
     if (origin == NULL) {
         origin = "input";
     }
@@ -348,4 +346,10 @@ cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error*
     return cf_text_fail_at(err, CF_E_SOURCE, origin, (unsigned int)line,
                            (unsigned int)col, at, CF_REASON_UTF8,
                            "byte 0x%s is not valid UTF-8%s", hex, hint);
+}
+
+cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error* err) {
+    const size_t at = (n == 0u) ? 0u : cf_text_utf8_valid(p, n);
+
+    return (at == n) ? CF_TRUE : enc_invalid(origin, p, n, at, err);
 }
