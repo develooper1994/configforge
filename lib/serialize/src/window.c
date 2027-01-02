@@ -651,16 +651,14 @@ int cfi_text_skip_more(cfi_text* t, const cf_text_syntax* sy) {
 #define RUN_DIGITS 18
 
 CF_INLINE cf_bool run_digit(char c) {
-    return (((unsigned)(unsigned char)c - 0x30u) <= 9u) ? CF_TRUE : CF_FALSE;
+    return ((c >= '0') && (c <= '9')) ? CF_TRUE : CF_FALSE;
 }
 
 /* Whether a number may begin with c. Signs come in no order that a processor could
    guess, so '-' to '9' are one question, and the two between them that no number begins
    with are another, whose answer is always the same. */
 CF_INLINE cf_bool run_begins(char c) {
-    return ((((unsigned)(unsigned char)c - 0x2Du) <= 12u) && (c != '.') && (c != '/'))
-               ? CF_TRUE
-               : CF_FALSE;
+    return ((c >= '-') && (c <= '9') && (c != '.') && (c != '/')) ? CF_TRUE : CF_FALSE;
 }
 
 size_t cfi_text_numbers(cfi_text* t, const char* file, const cf_doc_sink* out,

@@ -5491,8 +5491,8 @@
 - cfi_text_comment 575-594
 - cfi_text_skip_more 596-647
 - run_digit 653-655
-- run_begins 660-664
-- cfi_text_numbers 666-732
+- run_begins 660-662
+- cfi_text_numbers 664-730
 `lib/serialize/src/window_internal.h`
 - cfi_streamed 19-26
 - struct cfi_gather 29-32
