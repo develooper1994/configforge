@@ -22,7 +22,10 @@
  * it (YAML 1.2 reads that line as an empty line of a keep block scalar,
  * libyaml drops it); yd_last_spaces is its scan. A seventh, unicode-break
  * (key `-`), covers any difference on an input that holds U+0085, U+2028 or
- * U+2029 (line breaks in YAML 1.1 and libyaml, content in YAML 1.2).
+ * U+2029 (line breaks in YAML 1.1 and libyaml, content in YAML 1.2). An eighth,
+ * mark-column (key `-`), covers a document that libyaml refuses, or reads to other
+ * events, with a byte order mark at the start of a line after the first (a mark is
+ * no column of its line in YAML 1.2, libyaml counts it as one).
  * The rule file and the line buffer are diff_known.c's, shared with the
  * other differential targets (K-4a); the scan sides are this file's.
  * C89, public headers only.
@@ -63,6 +66,7 @@ static cf_bool  g_anchor_name;
 static cf_bool  g_flow_question;
 static cf_bool  g_last_spaces;
 static cf_bool  g_unicode_break;
+static cf_bool  g_mark_column;
 
 /* One side: the lines of its events, and the room its reader asked for. */
 typedef dk_out yd_out;
@@ -70,13 +74,13 @@ typedef dk_out yd_out;
 /* A scan side's line of the rule file, which dk_load leaves to this file:
    its key is `-`. */
 static cf_bool yd_scan_side(const char* side, const char* key, unsigned line) {
-    static const char* const names[4] = {"anchor-name", "unicode-break", "last-spaces",
-                                         "flow-question"};
-    static cf_bool* const flags[4] = {&g_anchor_name, &g_unicode_break, &g_last_spaces,
-                                      &g_flow_question};
+    static const char* const names[5] = {"anchor-name", "unicode-break", "last-spaces",
+                                         "flow-question", "mark-column"};
+    static cf_bool* const flags[5] = {&g_anchor_name, &g_unicode_break, &g_last_spaces,
+                                      &g_flow_question, &g_mark_column};
     size_t                i;
 
-    for (i = 0; i < 4u; ++i) {
+    for (i = 0; i < 5u; ++i) {
         if (strcmp(side, names[i]) == 0) {
             if (strcmp(key, "-") != 0) {
                 char what[64];
@@ -184,13 +188,34 @@ static cf_bool yd_last_spaces(const unsigned char* d, size_t n) {
     return (cf_bool)(memchr(d, '|', i) != NULL || memchr(d, '>', i) != NULL);
 }
 
+/* Whether a byte order mark is at i, the start of a line after the first. */
+static cf_bool yd_mark_at(const unsigned char* d, size_t n, size_t i) {
+    return (cf_bool)(i > 0 && n - i >= 3 && (d[i - 1] == '\n' || d[i - 1] == '\r') &&
+                     d[i] == 0xEF && d[i + 1] == 0xBB && d[i + 2] == 0xBF);
+}
+
+static cf_bool yd_mark_column(const unsigned char* d, size_t n) {
+    size_t i = 0;
+
+    while (i < n && !yd_mark_at(d, n, i)) {
+        ++i;
+    }
+    return (cf_bool)(i < n);
+}
+
 /* The scan sides cover a difference only where the input without their
    feature compares the same: the feature is taken out of a copy (an anchor
    name's other bytes become `_`, the `?` a `q`, the last spaces go, a
-   Unicode break becomes `x`s) and the copy compared again, with that side
+   Unicode break becomes `x`s, a mark goes) and the copy compared again, with that side
    off. A difference left on the copy has another cause, and aborts. */
-enum { YD_SCAN_ANCHOR = 1, YD_SCAN_FLOWQ = 2, YD_SCAN_LAST = 4, YD_SCAN_UBREAK = 8 };
-enum { YD_DEPTH = 5 }; /* the input and one copy for each scan side */
+enum {
+    YD_SCAN_ANCHOR = 1,
+    YD_SCAN_FLOWQ  = 2,
+    YD_SCAN_LAST   = 4,
+    YD_SCAN_UBREAK = 8,
+    YD_SCAN_MARK   = 16
+};
+enum { YD_DEPTH = 6 }; /* the input and one copy for each scan side */
 
 static cf_bool yd_differs(const unsigned char* d, size_t n, unsigned off, int depth);
 
@@ -264,6 +289,18 @@ static size_t yd_strip_ubreak(unsigned char* d, size_t n) {
     return n;
 }
 
+static size_t yd_strip_mark(unsigned char* d, size_t n) {
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        if (yd_mark_at(d, n, i)) {
+            memmove(d + i, d + i + 3, n - i - 3);
+            n -= 3;
+        }
+    }
+    return n;
+}
+
 /* Whether the scan side `scan` covers the difference on `d`: the copy of
    `d` without its feature shows no difference that the other sides leave. */
 static cf_bool yd_scan_covers(unsigned scan, const unsigned char* d, size_t n,
@@ -285,6 +322,8 @@ static cf_bool yd_scan_covers(unsigned scan, const unsigned char* d, size_t n,
         m = yd_strip_flowq(c, n);
     } else if (scan == YD_SCAN_LAST) {
         m = yd_strip_last(c, n);
+    } else if (scan == YD_SCAN_MARK) {
+        m = yd_strip_mark(c, n);
     } else {
         m = yd_strip_ubreak(c, n);
     }
@@ -313,6 +352,10 @@ static cf_bool yd_covered(int side, const unsigned char* d, size_t n, const char
         (dk_has(d, n, "\302\205", 2) || dk_has(d, n, "\342\200\250", 3) ||
          dk_has(d, n, "\342\200\251", 3)) &&
         yd_scan_covers(YD_SCAN_UBREAK, d, n, off, depth)) {
+        return CF_TRUE;
+    }
+    if (g_mark_column && (off & YD_SCAN_MARK) == 0u && side != YD_BI_REFUSES &&
+        yd_mark_column(d, n) && yd_scan_covers(YD_SCAN_MARK, d, n, off, depth)) {
         return CF_TRUE;
     }
     return dk_covered(&g_known, side, d, n, msg);
