@@ -18,6 +18,9 @@ list of the same kind for every source (Y-85, done). Then the programs become pl
 users of the SDK (Y-86), configuring and compiling get quicker (Y-87), and
 rounds of shared code and speed go on to its end (Y-88, Y-89).
 
+2.19.0: no new feature. It gathers gains in speed and changes until they are
+worth an update (docs/Maintaining.md, "Versions"), by Y-90.
+
 A new card is named here, under its version, when it is written.
 
 ## Interim releases

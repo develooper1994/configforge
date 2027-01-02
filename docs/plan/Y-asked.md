@@ -26,3 +26,32 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **notes**: empty.
 
 ---
+
+---
+
+<a id="y-90"></a>
+## Y-90 - The gains of 2.19.0, gathered
+
+* **id**: Y-90
+* **goal**: 2.19.0 reads and writes faster than 2.18.0 by enough that a user updates for it.
+* **why**: the maintainer, 2027-01-02: a version without a new feature gathers meaningful gains and changes before it comes out.
+* **needs**: Y-89
+* **size**: large
+* **version**: 2.19.0
+* **status**: open
+* **decided**:
+  * As Y-88 and Y-89: how the rival does it first, time and instructions with GCC and Clang, old against new on random and broken documents, no document slower beyond the noise.
+  * The release waits for the measure in docs/Maintaining.md, "Versions": three kinds of document at 1.2 times, or one of every day.
+  * What one reader gains is tried in the others before the next round begins.
+* **files**: `lib/serialize/src/`, `lib/text/src/`, `lib/numeric/src/`.
+* **steps**:
+  1. A table of 2.18.0 against the rivals, reading and writing, both compilers: the start that the release is measured from.
+  2. Small JSON documents, where simdjson does two thirds of our work.
+  3. Writing MessagePack's numbers and small values, where mpack is ahead.
+  4. Numbers of JSON with a long exponent or past `int64`, where simdjson is ahead.
+  5. Nested documents of MessagePack and XML (mpack, pugixml).
+  6. The binary formats that were never set beside a rival, one a round.
+* **accept**: the notes have a table for each round, or why nothing was taken, and one of 2.19.0 against 2.18.0 that meets the measure.
+* **stop if**: a change makes a reader accept or refuse something else than before.
+* **docs**: `CHANGELOG.md`, `docs/Performance.md`.
+* **notes**: empty.
