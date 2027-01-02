@@ -1076,10 +1076,8 @@ static cf_bool js_kept(js_scan* s, size_t klen) {
     return js_value(s, keep, klen);
 }
 
-static JS_ALIGNED cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
-    cf_bool first = CF_TRUE;
-    int     got;
-
+/* Into the object at the cursor. */
+CF_INLINE cf_bool js_open(js_scan* s, const char* name, size_t nlen) {
     if (++s->depth > s->most) {
         return js_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
@@ -1087,58 +1085,87 @@ static JS_ALIGNED cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
         return js_fail(s, s->t.p, CF_REASON_KEY, "key is not valid");
     }
     ++s->t.p; /* '{' */
+    return CF_TRUE;
+}
+
+/* An object, and the objects that are members of it, of those and so on, in the one
+   loop: a processor knows where the last sixteen calls return to, and guesses wrong for
+   each level that is deeper. Their names are the sink's once they are begun, so that
+   nothing is kept of a level but that it is there. */
+static JS_ALIGNED cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
+    cf_bool  first = CF_TRUE;
+    unsigned inner = 0u; /* the objects open in the one this was called for */
+
+    if (js_open(s, name, nlen) == CF_FALSE) {
+        return CF_FALSE;
+    }
     for (;;) {
         const char* lies;
         size_t      klen = 0;
-        got = js_between(s, first, '}', "object is not closed", "expected ',' or '}'");
+        const int   got =
+            js_between(s, first, '}', "object is not closed", "expected ',' or '}'");
+
         if (got != JS_MEMBER) {
-            break;
+            if (got == JS_FAILED) {
+                return CF_FALSE;
+            }
+            --s->depth;
+            if (!s->out->end(s->out->ctx)) {
+                return js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
+            }
+            if (inner == 0u) {
+                return CF_TRUE;
+            }
+            --inner;
+            first = CF_FALSE;
+            continue;
         }
         first = CF_FALSE;
 #ifdef VECTOR_BYTES
         lies = js_name_near(s, &klen);
-        if (lies != NULL) {
-            if (!js_value_at(s, lies, klen)) {
-                return CF_FALSE;
-            }
-            continue;
-        }
+        if (lies == NULL)
 #endif
-        lies = js_name_lies(s, &klen);
-        if (lies == NULL) {
-            klen = js_member_name(s);
-        }
-        if ((klen == (size_t)-1) || !js_space(s)) {
-            return CF_FALSE;
-        }
-        if ((s->t.p >= s->t.end) || (*s->t.p != ':')) {
-            return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
-        }
-        ++s->t.p;
-        if (lies != NULL) {
-            if (!js_value(s, lies, klen)) {
+        {
+            lies = js_name_lies(s, &klen);
+            if (lies == NULL) {
+                klen = js_member_name(s);
+            }
+            if ((klen == (size_t)-1) || !js_space(s)) {
                 return CF_FALSE;
             }
-        } else if ((klen + 1u) > sizeof(s->scratch)) {
-            /* Only where the sizing mode lets a name outgrow scratch: the
-               name is consumed (begin_table, begin_array, scalar) before
-               anything reads another name into the buffer. */
-            if (!js_value(s, s->kbuf, klen)) {
+            if ((s->t.p >= s->t.end) || (*s->t.p != ':')) {
+                return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
+            }
+            ++s->t.p;
+            if (lies == NULL) {
+                /* Only where the sizing mode lets a name outgrow scratch: the
+                   name is consumed (begin_table, begin_array, scalar) before
+                   anything reads another name into the buffer. */
+                if (((klen + 1u) > sizeof(s->scratch)) ? !js_value(s, s->kbuf, klen)
+                                                       : !js_kept(s, klen)) {
+                    return CF_FALSE;
+                }
+                continue;
+            }
+            if (!js_space(s)) {
                 return CF_FALSE;
             }
-        } else if (!js_kept(s, klen)) {
+            if (s->t.p >= s->t.end) {
+                return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
+            }
+        }
+        if (*s->t.p == '{') {
+            if (js_open(s, lies, klen) == CF_FALSE) {
+                return CF_FALSE;
+            }
+            ++inner;
+            first = CF_TRUE;
+        } else if (!js_value_at(s, lies, klen)) {
             return CF_FALSE;
         } else {
             /* the member is read */
         }
     }
-    if (got == JS_FAILED) {
-        return CF_FALSE;
-    }
-    --s->depth;
-    return s->out->end(s->out->ctx)
-               ? CF_TRUE
-               : js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
 }
 
 #ifndef CF_PROJECTION_PILOT

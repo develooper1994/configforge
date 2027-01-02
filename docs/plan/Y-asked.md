@@ -34,6 +34,15 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
   * Round 2. `numbers-edge` repeats one list of numbers, which a processor learns by heart, so lists of 30,000 random numbers of one kind were measured, in ns a number, ours, simdjson and yyjson, GCC: 19 digits 28, 30, 30; 17 digits and a point 36, 35, 38; with an exponent 48, 32, 43; short with an exponent 20, 21, 22; whole numbers from 2^63 to 2^64 87, 24, 22. The last were read a second and a third time, as text. Now they are made of the digits once read, and the least i64 is too: 2.2 to 2.3 times as fast with GCC and 2.7 with Clang, a mix of all kinds 1.2 times, `numbers-edge` 6 % fewer instructions. The functions that read every other number are the same machine code as before, and what `reals` measures between the two builds, 9 % less to 1 % more, is where the code lies.
   * Round 2, tried and not taken: a minus that is added and not asked for. Callgrind counts 211 wrong guesses a KB down to 153, and lists of 19 digits with random signs are 1.2 to 1.3 times as fast, but short numbers with no sign measured up to 10 % slower with GCC, as the digits wait for the sign, and most lists have none. The same of the exponent's letter and sign: slower. A real times 1 or -1 in place of a question: a third slower where there are subnormals, which a processor multiplies by a slow way.
   * What is left: numbers with an exponent, 1.5 times simdjson's.
+  * Round 3. JSON `nest-deep`, objects 31 levels deep, was slower than yyjson's with fewer instructions. Each level was a call, and a processor of this kind knows where the last sixteen calls return to: the returns past those are guessed wrong, which callgrind does not count. yyjson has no recursion. An object that is a member of an object is now read in the loop of the outer one, for its name is the sink's once it is begun and nothing else is kept of a level:
+
+    | `nest-deep` | before | now | yyjson |
+    | --- | --- | --- | --- |
+    | GCC, MiB/s | 273 | 320 | 290 |
+    | Clang, MiB/s | 255 | 320 | 296 |
+
+    The others are within 3 % either way, which is what the layout does.
+  * Round 3, not taken: the same of MessagePack, 0.92 to 0.95 of mpack on `nest-deep`. A container there has to be counted to its end, so a loop needs a place for every level, which a small device's stack would pay for and 5 to 8 % of a document 31 levels deep does not.
 
 <a id="y-50-m"></a>
 ## Y-50-m - OpenZL as an optional backend, `CF_WITH_OPENZL` (parked)
