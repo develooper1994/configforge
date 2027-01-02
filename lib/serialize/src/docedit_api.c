@@ -12,7 +12,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_docedit.h"
 #include "configforge/cf_docedit_engine.h"
-#include "configforge/cf_platform_file.h"
+#include "configforge/cf_file.h"
 
 #include <string.h>
 

@@ -2385,7 +2385,7 @@ JSON Schema, found by key and asked of a value.
 CF_NODISCARD CF_API cf_contract* cf_contract_new(const cf_allocator* a);
 ```
 
-Implementation: [`cf_contract_new` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L17).
+Implementation: [`cf_contract_new` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L18).
 
 An empty contract, its memory from `a`, or from malloc for NULL. NULL for no
 memory. Free it with cf_contract_free. (2.18)
@@ -2395,7 +2395,7 @@ Guarantee: strong.
 CF_API void cf_contract_free(cf_contract* ct);
 ```
 
-Implementation: [`cf_contract_free` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L31).
+Implementation: [`cf_contract_free` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L32).
 
 Frees the contract and every definition that came from it. NULL is nothing.
 Guarantee: nothrow.
@@ -2404,7 +2404,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_contract_schema(cf_contract* ct, const char* text, size_t n, const char* name, cf_error* err);
 ```
 
-Implementation: [`cf_contract_schema` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L37).
+Implementation: [`cf_contract_schema` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L38).
 
 Adds the definitions of a JSON Schema, as cf_builder_schema reads one: `name` is
 what errors call the text. A key that the contract has already is refused.
@@ -2416,7 +2416,7 @@ Guarantee: basic. After a refusal the contract is only to be freed.
 CF_NODISCARD CF_API cf_bool cf_contract_schema_file(cf_contract* ct, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_contract_schema_file` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L46).
+Implementation: [`cf_contract_schema_file` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L47).
 
 The same, from a file. (2.18)
 Guarantee: basic. After a refusal the contract is only to be freed.
@@ -2425,7 +2425,7 @@ Guarantee: basic. After a refusal the contract is only to be freed.
 CF_NODISCARD CF_API cf_bool cf_contract_define(cf_contract* ct, const cf_def* d, cf_error* err);
 ```
 
-Implementation: [`cf_contract_define` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L54).
+Implementation: [`cf_contract_define` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L55).
 
 Adds a definition, as cf_builder_define does for a program's own; its texts stay the
 caller's for as long as the contract. cf_def_init makes one. (2.18)
@@ -2435,7 +2435,7 @@ Guarantee: strong. A refused definition is not added.
 CF_NODISCARD CF_API cf_bool cf_contract_describe(cf_contract* ct, size_t i, const char* text);
 ```
 
-Implementation: [`cf_contract_describe` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L62).
+Implementation: [`cf_contract_describe` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L63).
 
 Gives the definition at `i` another description, copied into the contract, which
 what cf_contract_write writes then has. False, with the old one kept, for an `i` past
@@ -2446,7 +2446,7 @@ Guarantee: strong.
 CF_API size_t cf_contract_write(const cf_contract* ct, const char* title, cf_bool closed, const char* const* markdown, char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_contract_write` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L74).
+Implementation: [`cf_contract_write` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L75).
 
 The contract as a JSON Schema, which cf_contract_schema reads back as the same
 definitions; cf_schema_write says what it holds and what it never does. `closed` is
@@ -2461,7 +2461,7 @@ CF_API size_t cf_contract_count(const cf_contract* ct);
 CF_API const cf_def* cf_contract_at(const cf_contract* ct, size_t i);
 ```
 
-Implementation: [`cf_contract_count` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L88), [`cf_contract_at` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L92).
+Implementation: [`cf_contract_count` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L89), [`cf_contract_at` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L93).
 
 How many definitions the contract has, and the one at `i`, from 0, in the order
 they were read; NULL past the last. (2.18)
@@ -2471,7 +2471,7 @@ Guarantee: nothrow. Reads the contract, which owns the definition.
 CF_API const cf_def* cf_contract_find(const cf_contract* ct, const char* key, size_t n);
 ```
 
-Implementation: [`cf_contract_find` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L96).
+Implementation: [`cf_contract_find` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L97).
 
 The definition of the key[0..n), or NULL. An element of a declared list, as
 "hosts.0", has one too, whose key is the list's. It stays valid until the
@@ -2484,7 +2484,7 @@ Guarantee: nothrow. Reads the contract, which owns the definition.
 CF_API void cf_contract_seal(cf_contract* ct);
 ```
 
-Implementation: [`cf_contract_seal` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L100).
+Implementation: [`cf_contract_seal` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L101).
 
 Puts the definitions in the order of their keys, gives a deprecated key the
 CF_SENSITIVE of the one that replaced it, and takes no more: what a loaded
@@ -2495,7 +2495,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_contract_next(const cf_contract* ct, cf_contract_part   part, cf_contract_fact*  f);
 ```
 
-Implementation: [`cf_contract_next` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L114).
+Implementation: [`cf_contract_next` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L115).
 
 The next fact of `part`, in the order of the contract, from a fact that starts as
 CF_CONTRACT_FACT_INIT; false after the last. (2.18)
@@ -2506,7 +2506,7 @@ CF_API const char* cf_contract_told(const cf_contract* ct, const char* name, siz
 CF_API const char* cf_contract_table_of(const cf_contract* ct, const char* key);
 ```
 
-Implementation: [`cf_contract_told` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L188), [`cf_contract_table_of` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L195).
+Implementation: [`cf_contract_told` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L189), [`cf_contract_table_of` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L196).
 
 What the table or the command name[0..n) is for, or NULL; and the nearest table
 over `key` that has such a text, or NULL. (2.18)
@@ -2517,7 +2517,7 @@ CF_API const cf_def* cf_contract_command(const cf_contract* ct, const char* scop
 CF_API const char* cf_contract_typed(const cf_contract* ct, const char* scope, const char* key);
 ```
 
-Implementation: [`cf_contract_command` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L202), [`cf_contract_typed` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L207).
+Implementation: [`cf_contract_command` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L203), [`cf_contract_typed` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L208).
 
 A program with commands: after the words of `scope`, "" or "remote.add.", the
 definition whose `allowed` are the commands that may follow, or NULL; and how `key`
@@ -2529,7 +2529,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_contract_is_length(const cf_contract* ct, const char*        key);
 ```
 
-Implementation: [`cf_contract_is_length` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L216).
+Implementation: [`cf_contract_is_length` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L217).
 
 Whether `key` is the length of a list of tables, "peers.count" or
 "peers.0.ports.count", which a file says by its tables and not by name. (2.18)
@@ -2946,7 +2946,7 @@ set whole. The definitions are only referred to.
 CF_API void cf_source_env_defs(struct cf_source* s, const cf_defset* ds);
 ```
 
-Implementation: [`cf_source_env_defs` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L141).
+Implementation: [`cf_source_env_defs` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L142).
 
 Give the environment source the key list, so it accepts the natural
 single-underscore spelling as well as the escaped one. Without a
@@ -4208,7 +4208,7 @@ the failure stay recorded in it, so the caller drops what it records into.
 CF_API const char* cf_env_value(char* const* environment, const char* name, size_t* n);
 ```
 
-Implementation: [`cf_env_value` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L100).
+Implementation: [`cf_env_value` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L101).
 
 One variable's value, borrowed from the environment, and its length in
 `n` (which may be NULL); NULL when it is not set - an empty value is
@@ -8190,7 +8190,7 @@ CF_API void cfi_window_open(cfi_window* w, cf_feed* feed, char* buf, size_t cap,
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_open` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L130).
+Implementation: [`cfi_window_open` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L131).
 
 ```c
 CF_API void cfi_window_utf8(cfi_window* w);
@@ -8198,7 +8198,7 @@ CF_API void cfi_window_utf8(cfi_window* w);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_utf8` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L148).
+Implementation: [`cfi_window_utf8` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L149).
 
 From here on, a byte the feed gives that is not UTF-8 fails the window
 with cf_encoding_check's message and place; a sequence cut between two
@@ -8211,7 +8211,7 @@ CF_API size_t cfi_window_peek(cfi_window* w, const char** p, size_t want);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_peek` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L186).
+Implementation: [`cfi_window_peek` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L187).
 
 At least `want` bytes at *p when the feed has them and the buffer holds
 them, else as many as it has: fewer means the end of the input, a
@@ -8224,7 +8224,7 @@ CF_API size_t cfi_window_mark(const cfi_window* w);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_take` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L222), [`cfi_window_mark` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L237).
+Implementation: [`cfi_window_take` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L223), [`cfi_window_mark` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L238).
 
 Past n bytes of the last peek's.
 
@@ -8234,7 +8234,7 @@ CF_NODISCARD CF_API cf_bool cfi_window_rewind(cfi_window* w, size_t mark);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_rewind` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L241).
+Implementation: [`cfi_window_rewind` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L242).
 
 Back to a mark; CF_FALSE, and nothing moved, when its bytes are gone.
 
@@ -8244,7 +8244,7 @@ CF_NODISCARD CF_API cf_bool cfi_window_failed(const cfi_window* w);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_failed` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L257).
+Implementation: [`cfi_window_failed` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L258).
 
 Whether a read failed or a byte was refused; `err` says which.
 
@@ -8254,7 +8254,7 @@ CF_API void cfi_window_place(const cfi_window* w, cf_u32* line, cf_u32* col);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_place` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L261).
+Implementation: [`cfi_window_place` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L262).
 
 The line and column, from 1, of the next byte.
 
@@ -8264,7 +8264,7 @@ CF_NODISCARD CF_API cf_bool cfi_window_too_long(cfi_window* w);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_window_too_long` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L266).
+Implementation: [`cfi_window_too_long` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L267).
 
 The refusal of a value or a look-back longer than the window, at the
 next byte (its first), with CF_REASON_BUDGET. Returns CF_FALSE.
@@ -8627,7 +8627,7 @@ key, are skipped rather than guessed at.
 CF_NODISCARD CF_API cf_bool cf_source_env(cf_source* s, const char* name, int rank, const char* prefix, char* const* environment);
 ```
 
-Implementation: [`cf_source_env` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L126).
+Implementation: [`cf_source_env` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L127).
 
 Guarantee: strong. A NULL `s` fails with `s` as it was; the prefix and the
 environment are borrowed.
@@ -8645,7 +8645,7 @@ Guarantee: nothrow. NULL where no environment is reachable.
 CF_API size_t cf_env_key(const char* prefix, const char* var, size_t varlen, char* out, size_t cap);
 ```
 
-Implementation: [`cf_env_key` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L148).
+Implementation: [`cf_env_key` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L149).
 
 Exposed for testing: derive a canonical key from a variable name.
 Returns the length written, or 0 when the name does not belong to
