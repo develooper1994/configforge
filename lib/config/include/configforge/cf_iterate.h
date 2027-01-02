@@ -92,6 +92,39 @@ CF_API size_t cf_array_count(const struct cf_config* c, const char* key);
    Guarantee: nothrow. Measure-or-write, as cf_fmt: the text is cut where `cap` ends. */
 CF_API size_t cf_array_key(char* buf, size_t cap, const char* key, size_t index);
 
+/* Whether `key` is the length of an array, "hosts.count": what is below "hosts" is
+   the elements 0 to n-1 and a count of n, and nothing else, which is what every writer
+   asks before it writes one. A table with a member called `count` is none. Always false
+   in a build without CF_WITH_EMIT. (2.18)
+   Guarantee: strong. Reads the configuration and changes nothing. */
+CF_NODISCARD CF_API cf_bool cf_is_array_length(const struct cf_config* c,
+                                               const char*             key);
+
+/* ------------------------------------------------------------------ *
+ * A key and where its value is from
+ * ------------------------------------------------------------------ */
+
+typedef struct cf_key_info {
+    const char*     key;
+    size_t          keylen;
+    const cf_value* value;      /* NULL where every source's was refused      */
+    const char*     source;     /* the name of the one that gave it, or NULL  */
+    const char*     at;         /* "app.toml:3:8", or NULL                    */
+    int             rank;       /* of that source; CF_RANK_DEFAULT's for a default */
+    cf_bool         is_default; /* no source gave it                          */
+    cf_bool         refused;    /* there is no value, and a source gave one   */
+    cf_bool         secret;     /* CF_SENSITIVE, or a misspelt name of such a key */
+    void*           reserved[2];
+} cf_key_info;
+
+/* What the configuration knows of its key number `i`, from 0 to cf_count(c) - 1 in key
+   order: what a program that writes a configuration in a form of its own needs. The
+   texts live as long as the configuration. A secret's value is here, for a program to
+   keep to itself. (2.18)
+   Guarantee: strong. False, and `k` as it was, past the last and for NULL. */
+CF_NODISCARD CF_API cf_bool cf_key_info_at(const struct cf_config* c, size_t i,
+                                           cf_key_info* k);
+
 #ifdef __cplusplus
 }
 #endif

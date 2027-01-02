@@ -7,7 +7,7 @@
 #include "whole.h"
 
 #include "../node_path.h"
-#include "configforge/cf_text.h"
+#include "configforge/cf_encoding.h"
 
 #include <float.h>
 #include <stdio.h>
@@ -92,7 +92,7 @@ static int w_failed(const w_ctx* c) {
 
 /* Text that a document can hold. */
 static cf_bool w_utf8(const char* p, size_t n) {
-    return (n == 0u || cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
+    return cf_encoding_check(NULL, p, n, NULL);
 }
 
 /* A path of names into the arena: 0, or 2. */

@@ -51,13 +51,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 968.6 KB | Every part that builds on a host with sqlite3, zlib, zstd, liblzma and lz4. |
-| `default` | 930.5 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 488.9 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 689.4 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
-| `embedded-json` | 408.3 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
-| `embedded-cbor` | 372.6 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 961.1 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `full` | 974.6 KB | Every part that builds on a host with sqlite3, zlib, zstd, liblzma and lz4. |
+| `default` | 936.4 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 494.7 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 695.3 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `embedded-json` | 413.6 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
+| `embedded-cbor` | 377.8 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
+| `server` | 967.0 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -101,6 +101,11 @@ What each profile sets:
 | `CF_WITH_YAML` | on | on | on | on | off | off | on |
 | `CF_WITH_SQLITE` | on | off | off | off | off | off | off |
 | `CF_WITH_PREFERENCES` | off | off | off | off | off | off | off |
+| `CF_WITH_ENV` | on | on | on | on | on | on | on |
+| `CF_WITH_CLI` | on | on | on | on | on | on | on |
+| `CF_WITH_SECRETS` | on | on | on | on | on | on | on |
+| `CF_WITH_REGISTRY` | on | on | on | on | on | on | on |
+| `CF_WITH_SEARCH` | on | on | on | on | on | on | on |
 | `CF_WITH_DIR` | on | on | off | off | off | off | on |
 | `CF_WITH_DOTENV` | on | on | off | off | off | off | on |
 | `CF_WITH_EMIT` | on | on | off | off | off | off | on |
@@ -139,31 +144,33 @@ What each profile sets:
 <!-- matrix:end features -->
 
 <!-- matrix:begin options -->
-Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
-`CF_BUILD_JSON_MODE_PILOT` `CF_BUILD_TESTING` `CF_BUILD_TOOLS`
-`CF_C89_ONLY` `CF_CLANG_TIDY` `CF_COVERAGE` `CF_COVERAGE_MCDC`
-`CF_CPPCHECK` `CF_ENABLE_GATES` `CF_FIXED_LIMITS` `CF_FORCE_PORTABLE`
-`CF_FUZZ` `CF_FUZZ_ENGINE` `CF_FUZZ_SANITIZE` `CF_GC_SECTIONS` `CF_GO`
-`CF_HARDEN` `CF_LANES_BACKENDS` `CF_LTO` `CF_NO_STDIO` `CF_NO_STDLIB`
-`CF_PLATFORM` `CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE`
+Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_DOCTOR`
+`CF_BUILD_EXAMPLES` `CF_BUILD_JSON_MODE_PILOT` `CF_BUILD_TESTING`
+`CF_BUILD_TOOLS` `CF_C89_ONLY` `CF_CLANG_TIDY` `CF_COVERAGE`
+`CF_COVERAGE_MCDC` `CF_CPPCHECK` `CF_ENABLE_GATES` `CF_FIXED_LIMITS`
+`CF_FORCE_PORTABLE` `CF_FORMATS` `CF_FUZZ` `CF_FUZZ_ENGINE`
+`CF_FUZZ_SANITIZE` `CF_GC_SECTIONS` `CF_GO` `CF_HARDEN`
+`CF_LANES_BACKENDS` `CF_LTO` `CF_NO_STDIO` `CF_NO_STDLIB` `CF_PLATFORM`
+`CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE`
 `CF_SANITIZE_MEMORY` `CF_SANITIZE_STRICT` `CF_SANITIZE_THREAD`
-`CF_SINGLE_THREADED` `CF_STREAM_WINDOW` `CF_WAKE_KQUEUE` `CF_WERROR`
-`CF_WITH_AVRO` `CF_WITH_BENCODE` `CF_WITH_BINARY_FORMATS` `CF_WITH_BSON`
-`CF_WITH_CAPNP` `CF_WITH_CBOR` `CF_WITH_COMPOSE` `CF_WITH_COMPRESS`
-`CF_WITH_CSV` `CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOCEDIT`
-`CF_WITH_DOM` `CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_FLATBUFFERS`
+`CF_SINGLE_THREADED` `CF_SOURCES` `CF_STREAM_WINDOW` `CF_TOOLS`
+`CF_WAKE_KQUEUE` `CF_WERROR` `CF_WITH_AVRO` `CF_WITH_BENCODE`
+`CF_WITH_BINARY_FORMATS` `CF_WITH_BSON` `CF_WITH_CAPNP` `CF_WITH_CBOR`
+`CF_WITH_CLI` `CF_WITH_COMPOSE` `CF_WITH_COMPRESS` `CF_WITH_CSV`
+`CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOCEDIT` `CF_WITH_DOM`
+`CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_ENV` `CF_WITH_FLATBUFFERS`
 `CF_WITH_HCL` `CF_WITH_HOCON` `CF_WITH_HTML` `CF_WITH_IMAGE`
 `CF_WITH_IMAGE_SHARE` `CF_WITH_INCLUDE` `CF_WITH_INFLATE` `CF_WITH_INI`
 `CF_WITH_INSITU` `CF_WITH_ION` `CF_WITH_JSON` `CF_WITH_JSONL`
 `CF_WITH_KDL` `CF_WITH_LAZY` `CF_WITH_LIVE` `CF_WITH_LZ4` `CF_WITH_LZMA`
 `CF_WITH_MEMBERS` `CF_WITH_MSGPACK` `CF_WITH_PATTERN` `CF_WITH_PLIST`
 `CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_PROTOBUF`
-`CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SCHEMA` `CF_WITH_SMILE`
-`CF_WITH_SQLITE` `CF_WITH_STREAM` `CF_WITH_TEXT_FORMATS`
-`CF_WITH_THRIFT` `CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_UBJSON`
-`CF_WITH_WRITEBACK` `CF_WITH_XML` `CF_WITH_YAML` `CF_WITH_ZLIB`
-`CF_WITH_ZSTD` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
-`CF_YAML_LIBRARY`.
+`CF_WITH_REAL` `CF_WITH_REGISTRY` `CF_WITH_REPORT` `CF_WITH_SCHEMA`
+`CF_WITH_SEARCH` `CF_WITH_SECRETS` `CF_WITH_SMILE` `CF_WITH_SQLITE`
+`CF_WITH_STREAM` `CF_WITH_TEXT_FORMATS` `CF_WITH_THRIFT` `CF_WITH_TLV`
+`CF_WITH_TOML` `CF_WITH_UBJSON` `CF_WITH_WRITEBACK` `CF_WITH_XML`
+`CF_WITH_YAML` `CF_WITH_ZLIB` `CF_WITH_ZSTD` `CF_YAML_BACKEND`
+`CF_YAML_INCLUDE_DIR` `CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->
 
@@ -178,11 +185,11 @@ drop-in directory a build cannot read never looks like an empty one
 <!-- matrix:begin parts -->
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
-| `CF_WITH_EMIT` | cf_emit and every encoder | 152.9 KB | 97.4 KB |
-| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 109.3 KB | 72.4 KB |
-| `CF_WITH_YAML` | the YAML codec | 44.9 KB | 29.2 KB |
+| `CF_WITH_EMIT` | cf_emit and every encoder | 152.9 KB | 97.5 KB |
+| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 109.4 KB | 72.4 KB |
+| `CF_WITH_YAML` | the YAML codec | 45.4 KB | 29.5 KB |
 | `CF_WITH_DOCEDIT` | a document changed in its own bytes, cf_docedit | 43.5 KB | 26.2 KB |
-| `CF_WITH_TOML` | the TOML codec | 38.9 KB | 25.3 KB |
+| `CF_WITH_TOML` | the TOML codec | 39.0 KB | 25.3 KB |
 | `CF_WITH_PROTOBUF` | the Protocol Buffers codec made from a descriptor set | 29.2 KB | 19.1 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 27.0 KB | 18.4 KB |
 | `CF_WITH_SCHEMA` | a JSON Schema read as the contract, cf_defset_schema | 26.2 KB | 18.3 KB |
@@ -195,7 +202,7 @@ drop-in directory a build cannot read never looks like an empty one
 | `CF_WITH_AVRO` | the Avro container codec | 18.0 KB | 12.4 KB |
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 16.9 KB | 11.4 KB |
 | `CF_WITH_CBOR` | the CBOR codec | 16.6 KB | 10.9 KB |
-| `CF_WITH_STREAM` | documents read a window at a time; without it a stream is read whole | 15.6 KB | 10.1 KB |
+| `CF_WITH_STREAM` | documents read a window at a time; without it a stream is read whole | 15.7 KB | 10.1 KB |
 | `CF_WITH_KDL` | the KDL codec | 13.8 KB | 9.3 KB |
 | `CF_WITH_ION` | the ION codec | 13.4 KB | 9.2 KB |
 | `CF_WITH_MEMBERS` | a contract for the tables of a list, and for tables a user names | 12.6 KB | 7.7 KB |
@@ -209,13 +216,18 @@ drop-in directory a build cannot read never looks like an empty one
 | `CF_WITH_HCL` | the HCL codec | 7.1 KB | 4.7 KB |
 | `CF_WITH_UBJSON` | the UBJSON codec | 7.0 KB | 5.1 KB |
 | `CF_WITH_HOCON` | the HOCON codec | 6.7 KB | 4.5 KB |
+| `CF_WITH_CLI` | the command line as a source, and response files | 6.5 KB | 3.7 KB |
 | `CF_WITH_IMAGE` | the binary snapshot image | 6.5 KB | 4.1 KB |
+| `CF_WITH_SEARCH` | a program's files in its platform's places, and up a project | 5.8 KB | 3.7 KB |
 | `CF_WITH_BENCODE` | the BENCODE codec | 5.7 KB | 3.7 KB |
 | `CF_WITH_DIR` | the drop-in directory source | 4.0 KB | 2.4 KB |
 | `CF_WITH_DOTENV` | the .env source | 2.0 KB | 1.1 KB |
 | `CF_WITH_JSONL` | the JSON Lines codec | 1.7 KB | 1.1 KB |
+| `CF_WITH_REGISTRY` | the Windows Registry source | 1.6 KB | 1.0 KB |
+| `CF_WITH_SECRETS` | a directory of secrets and systemd's credentials | 1.6 KB | 1.0 KB |
+| `CF_WITH_ENV` | the environment as a source | 1.3 KB | 0.6 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 931 KB to 692 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 936 KB to 698 KB.
 <!-- matrix:end parts -->
 
 For applications which read existing files and export snapshots but never
@@ -265,7 +277,7 @@ feature it belongs to - so the choice is between named options, not a
 guess. To ask "what if" without rebuilding:
 
 ```sh
-cmake -DOBJDIR=build/CMakeFiles/configforge.dir -DBUDGET=1024 -P scripts/check/stack.cmake
+cmake -DOBJDIR=build/CMakeFiles -DBUDGET=1024 -P scripts/check/stack.cmake
 ```
 
 At the default limits the largest frame is the exact float formatter's
@@ -330,6 +342,21 @@ creates the source distribution and builds its wheel. For Rust,
 verified standalone crate containing its native sources. Both paths
 need CMake and a C compiler when building, and publish nothing.
 
+### The programs by themselves
+
+The programs under `tools/` use the public interface alone, so they also build over a
+library that is installed already (D-345):
+
+```sh
+cmake -S . -B build -DCF_TOOLS=none -DCF_BUILD_DOCTOR=ON -DCMAKE_INSTALL_PREFIX=sdk
+cmake --build build --target install
+cmake -S tools -B build-tools -DCMAKE_PREFIX_PATH=$PWD/sdk
+cmake --build build-tools
+```
+
+What the library was built with decides what they can do; `-DCF_TOOLS=codec,diff` picks
+some of them.
+
 ### From a build that is not CMake
 
 The install carries a relocatable `configforge.pc`:
@@ -351,6 +378,21 @@ sources, and the amalgamation gate compiles and runs it on every commit,
 so the fallback is tested rather than merely present. There used to be a
 hand-written `Makefile` for this; it needed updating in step with
 `CMakeLists.txt` eight times and was never run by anyone. See `D-31`.
+
+## A quick build
+
+The library alone, without the tests, the programs and the examples, is a few seconds' work:
+
+```sh
+cmake -B build -G Ninja -DCF_BUILD_TESTING=OFF -DCF_TOOLS=none -DCF_BUILD_EXAMPLES=OFF
+cmake --build build
+```
+
+- **Ninja** uses every processor by itself; with Make say `--parallel`.
+- **One library** is `cmake --build build --target configforge`, or `configforge_serialize` for the formats alone.
+- **Fewer formats and sources** (`CF_FORMATS`, `CF_SOURCES`) are fewer files to compile.
+- **After an edit**, `-DBUILD_SHARED_LIBS=ON -DCMAKE_LINK_DEPENDS_NO_SHARED=ON` saves linking every test again.
+- **ccache** is asked for as in any project: `-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache`.
 
 ## Targets
 

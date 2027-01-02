@@ -261,7 +261,12 @@ typedef struct cfi_text {
 
 /* The whole document, past its byte order mark. */
 CF_INLINE void cfi_text_open(cfi_text* t, const cf_blob* in) {
-    (void)memset(t, 0, sizeof *t);
+    t->w        = NULL;
+    t->off      = 0u;
+    t->cut_line = 0u;
+    t->cut_col  = 0u;
+    t->held     = CF_FALSE;
+    (void)memset(&t->item, 0, sizeof t->item);
     t->base = in->p;
     t->p    = in->p;
     if ((in->n >= 3u) && ((unsigned char)in->p[0] == 0xEFu)) {
@@ -327,5 +332,14 @@ CF_INLINE int cfi_text_skip(cfi_text* t, const cf_text_syntax* sy) {
 
 /* Past the next `n` bytes, none kept: how many there were. */
 size_t cfi_window_skip(cfi_window* w, cf_u64 n);
+
+/* The whole numbers from the cursor of a whole document on that stand one behind the
+   other in a list, "1, 2, 3" or "1,2,3" or each on its line, given to the sink as the
+   reader at hand would: the same in JSON and in TOML. How many were given is returned.
+   The cursor is left, on its line, at the first number that was not: the last of the
+   list, one that is long or has anything else to it, or the one that the sink refused,
+   which *refused says. */
+size_t cfi_text_numbers(cfi_text* t, const char* file, const cf_doc_sink* out,
+                        cf_bool* refused);
 
 #endif

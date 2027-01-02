@@ -93,9 +93,20 @@ when the page and the codecs differ. "Read as" is `cf_format_reads`' answer
 | bplist | .bplist | binary, self-describing, typed, arrays | events, tree | yes |
 <!-- formats:end -->
 
+`CF_FORMATS` says which formats a build has, in one list of names and families
+(D-342); what it does not name is off, and what a named one reads with comes
+along:
+
+```sh
+cmake -B build -DCF_FORMATS=text,cbor    # every text format, and CBOR
+cmake -B build -DCF_FORMATS=json,yaml    # these two
+```
+
+The families are `text` (JSON among them), `binary`, `all` and `none`. Left
+empty, each format's own option decides, and two switches beside them:
 `CF_WITH_TEXT_FORMATS=OFF` and `CF_WITH_BINARY_FORMATS=OFF` leave out all
 formats of one of the two kinds at once, whatever each one's own option says;
-the TLV layouts go with the binary ones. JSON and JSON5 are in neither,
+the TLV layouts go with the binary ones. JSON and JSON5 are in neither switch,
 because reports are read with them: `CF_WITH_JSON` decides alone (D-150).
 
 ## Filter the format catalogue

@@ -241,7 +241,11 @@ static cf_bool parse(report* r, const cf_blob* blob, cf_error* err) {
             r->src[i].format_how = text_at(&r->doc, "sources.%zu.format_how", i);
             r->src[i].rank       = 0;
             if (rank != NULL) {
-                cf_text_to_i64(rank, strlen(rank), &r->src[i].rank, NULL);
+                cf_value v;
+
+                if (cf_value_from_text(CF_TYPE_INT, rank, strlen(rank), &v)) {
+                    r->src[i].rank = v.u.i;
+                }
             }
         }
         r->nsrc = count;
@@ -421,7 +425,7 @@ static cf_bool parse(report* r, const cf_blob* blob, cf_error* err) {
 /* A tool that exits immediately could skip this, and every tool that
    skips it teaches LeakSanitizer to be ignored. One arena, one call. */
 
-cf_bool doctor_load(report* r, cf_doctor* D, const char* path, cf_error* err) {
+static cf_bool doctor_load(report* r, cf_doctor* D, const char* path, cf_error* err) {
     cf_blob blob;
 
     memset(r, 0, sizeof *r);
@@ -437,8 +441,8 @@ cf_bool doctor_load(report* r, cf_doctor* D, const char* path, cf_error* err) {
     return parse(r, &blob, err);
 }
 
-cf_bool doctor_load_text(report* r, cf_doctor* D, const char* text, size_t n,
-                         const char* name, cf_error* err) {
+static cf_bool doctor_load_text(report* r, cf_doctor* D, const char* text, size_t n,
+                                const char* name, cf_error* err) {
     cf_blob blob;
 
     memset(r, 0, sizeof *r);
@@ -455,14 +459,14 @@ cf_bool doctor_load_text(report* r, cf_doctor* D, const char* text, size_t n,
     return parse(r, &blob, err);
 }
 
-void doctor_release(report* r) {
+static void doctor_release(report* r) {
     if (r->arena != NULL) {
         cf_arena_free(r->arena);
         r->arena = NULL;
     }
 }
 
-const rkey* doctor_find_key(const report* r, const char* key, size_t n) {
+static const rkey* doctor_find_key(const report* r, const char* key, size_t n) {
     size_t i;
     if (r->byname != NULL) {
         size_t lo = 0, hi = r->nkeys;
@@ -493,7 +497,7 @@ const rkey* doctor_find_key(const report* r, const char* key, size_t n) {
    full report carries it, and cf_doctor_lint writes a full one, but a
    finding goes to a terminal, a CI log, a pull-request comment and the
    error a live-reload gate logs. */
-const char* doctor_shown(const rkey* k, const cand* c) {
+static const char* doctor_shown(const rkey* k, const cand* c) {
     return (c->value != NULL && !k->hidden) ? c->value : "<redacted>";
 }
 
@@ -507,7 +511,7 @@ const char* doctor_shown(const rkey* k, const cand* c) {
    library's log line used to say. A policy reason is kept: the library
    writes it from the key's and the sources' names alone, and it is what
    CFD016 is about. */
-const char* doctor_reason(const rkey* k, const cand* c) {
+static const char* doctor_reason(const rkey* k, const cand* c) {
     if (c->reason == NULL) {
         return "invalid";
     }
@@ -524,7 +528,7 @@ const char* doctor_reason(const rkey* k, const cand* c) {
     return c->reason;
 }
 
-const rsrc* doctor_find_source(const report* r, const char* name) {
+static const rsrc* doctor_find_source(const report* r, const char* name) {
     size_t i;
     if (name == NULL) {
         return NULL;
@@ -555,7 +559,7 @@ static cf_bool place_decimal(const char* start, const char* end, long* number) {
    no position in it, such as an environment variable, which can occur
    only once. Read from the right, so "C:\app.ini:14:3" keeps its
    drive letter. */
-cf_bool doctor_place_of(const char* at, size_t* len, long* pos, long* column) {
+cf_bool cf_doctor_place(const char* at, size_t* len, long* line, long* column) {
     size_t n, i, colon = 0, last = 0, seen = 0;
 
     if (column != NULL) {
@@ -568,7 +572,7 @@ cf_bool doctor_place_of(const char* at, size_t* len, long* pos, long* column) {
     n = strlen(at);
     if (n > 6 && memcmp(at, "argv[", 5) == 0 && at[n - 1] == ']') {
         *len = 4;
-        return place_decimal(at + 5, at + n - 1, pos);
+        return place_decimal(at + 5, at + n - 1, line);
     }
     /* Up to two numeric fields at the end, line and then column. The
        line is the leftmost of them. */
@@ -592,7 +596,7 @@ cf_bool doctor_place_of(const char* at, size_t* len, long* pos, long* column) {
         return CF_FALSE;
     }
     *len = colon;
-    if (!place_decimal(at + colon + 1, at + ((seen == 2) ? last : n), pos)) {
+    if (!place_decimal(at + colon + 1, at + ((seen == 2) ? last : n), line)) {
         return CF_FALSE;
     }
     if (seen == 2 && column != NULL) {
@@ -694,7 +698,7 @@ static cf_bool baseline_accepts(cf_doctor* D, const char* id, const char* key) {
 
 static const severity_line g_sev_builtin[] = {{"CFD008", "warning", "production"}};
 
-cf_bool doctor_level_known(const char* l) {
+static cf_bool doctor_level_known(const char* l) {
     return (strcmp(l, "error") == 0 || strcmp(l, "warning") == 0 ||
             strcmp(l, "info") == 0 || strcmp(l, "off") == 0)
                ? CF_TRUE
@@ -787,17 +791,19 @@ static const char* severity_of(const cf_doctor* D, const char* id, const char* d
     return dflt;
 }
 
-int doctor_level_rank(const char* l) {
-    if (strcmp(l, "error") == 0) {
-        return 3;
+int cf_doctor_level_rank(const char* level) {
+    static const char* const words[] = {"never", "info", "warning", "error"};
+    int                      i;
+
+    if (level == NULL) {
+        return -1;
     }
-    if (strcmp(l, "warning") == 0) {
-        return 2;
+    for (i = 3; i >= 0; --i) {
+        if (strcmp(level, words[i]) == 0) {
+            return i;
+        }
     }
-    if (strcmp(l, "info") == 0) {
-        return 1;
-    }
-    return 0; /* "never", as a threshold: nothing reaches it */
+    return (strcmp(level, "off") == 0) ? 0 : -1;
 }
 
 /* ------------------------------------------------------------------ *
@@ -1096,7 +1102,7 @@ static const struct {
     {"BLAME", "The report a key's present state dates from"},
     {"DRIFT", "A key the reports of a set do not all agree on"}};
 
-void doctor_key_name(const rkey* k, char* buf, size_t cap) {
+static void doctor_key_name(const rkey* k, char* buf, size_t cap) {
     size_t n = (k->keylen + 1 < cap) ? k->keylen : cap - 1;
     memcpy(buf, k->key, n);
     buf[n] = '\0';
@@ -1332,7 +1338,7 @@ static void rule_unreachable(const report* r) {
 
             if (c->synthesized || c->outcome == NULL ||
                 strcmp(c->outcome, "shadowed") != 0 ||
-                !doctor_place_of(c->at, &clen, &cpos, NULL)) {
+                !cf_doctor_place(c->at, &clen, &cpos, NULL)) {
                 continue;
             }
             for (m = 0; m < k->nc; ++m) {
@@ -1341,7 +1347,7 @@ static void rule_unreachable(const report* r) {
                 long        dpos;
                 if (m == j || d->synthesized || d->source == NULL ||
                     c->source == NULL || strcmp(d->source, c->source) != 0 ||
-                    !doctor_place_of(d->at, &dlen, &dpos, NULL) || dlen != clen ||
+                    !cf_doctor_place(d->at, &dlen, &dpos, NULL) || dlen != clen ||
                     memcmp(d->at, c->at, clen) != 0 || dpos <= cpos) {
                     continue;
                 }
@@ -2124,7 +2130,7 @@ static const lint_entry g_lint_rules[] = {
     {rule_misread, NULL},       {rule_secret_in_checked_file, NULL},
     {rule_contract_alone, NULL}};
 
-const char* doctor_predicted_rule(size_t index) {
+const char* cf_doctor_predicted_rule(size_t index) {
     size_t i;
     for (i = 0; i < sizeof g_lint_rules / sizeof g_lint_rules[0]; ++i) {
         if (g_lint_rules[i].observed_only != NULL) {
@@ -2163,7 +2169,7 @@ static const diff_rule g_diff_rules[] = {rule_origin_drift, rule_shadow_divergen
                                          rule_default_drift, rule_value_diff,
                                          rule_fingerprint_kinds};
 
-void doctor_lint_reports(const report* r) {
+static void doctor_lint_reports(const report* r) {
     size_t i;
     /* A profile decides some severities; a diff spans two, so only lint
        has one to apply. */
@@ -2180,7 +2186,7 @@ void doctor_lint_reports(const report* r) {
     r->D->profile = NULL;
 }
 
-void doctor_diff_reports(const report* a, const report* b) {
+static void doctor_diff_reports(const report* a, const report* b) {
     size_t i;
     /* Parity asks what one side has and the other lacks, so it runs both
        ways round. */
@@ -3088,6 +3094,128 @@ cf_bool cf_doctor_blame_files(cf_doctor* d, const char* const* paths, size_t n,
     return ok;
 }
 
+/* ------------------------------------------------------------------ *
+ * Reading a report
+ * ------------------------------------------------------------------ */
+
+struct cf_doctor_report {
+    report r;
+};
+
+cf_doctor_report* cf_doctor_report_open(cf_doctor* d, const char* path, cf_error* err) {
+    cf_doctor_report* r;
+
+    if (d == NULL || path == NULL) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no report to read");
+        return NULL;
+    }
+    r = (cf_doctor_report*)malloc(sizeof *r);
+    if (r == NULL) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
+        return NULL;
+    }
+    if (!doctor_load(&r->r, d, path, err)) {
+        cf_doctor_report_close(r);
+        return NULL;
+    }
+    return r;
+}
+
+void cf_doctor_report_close(cf_doctor_report* r) {
+    if (r != NULL) {
+        doctor_release(&r->r);
+        free(r);
+    }
+}
+
+cf_bool cf_doctor_report_lint(const cf_doctor_report* r) {
+    if (r == NULL) {
+        return CF_FALSE;
+    }
+    doctor_lint_reports(&r->r);
+    return CF_TRUE;
+}
+
+cf_bool cf_doctor_report_diff(const cf_doctor_report* a, const cf_doctor_report* b) {
+    if (a == NULL || b == NULL) {
+        return CF_FALSE;
+    }
+    doctor_diff_reports(&a->r, &b->r);
+    return CF_TRUE;
+}
+
+cf_bool cf_doctor_report_about(const cf_doctor_report* r, cf_doctor_about* out) {
+    if (r == NULL || out == NULL) {
+        return CF_FALSE;
+    }
+    out->path        = r->r.path;
+    out->mode        = r->r.mode;
+    out->profile     = r->r.profile;
+    out->fingerprint = r->r.fingerprint;
+    out->keys        = r->r.nkeys;
+    out->predicted   = r->r.predicted;
+    return CF_TRUE;
+}
+
+cf_bool cf_doctor_report_key(const cf_doctor_report* r, size_t i, cf_doctor_key* out) {
+    const rkey* k;
+
+    if (r == NULL || out == NULL || i >= r->r.nkeys) {
+        return CF_FALSE;
+    }
+    k              = &r->r.keys[i];
+    out->key       = k->key;
+    out->n         = k->keylen;
+    out->type      = k->type;
+    out->sensitive = k->sensitive;
+    out->values    = k->nc;
+    out->index     = i;
+    return CF_TRUE;
+}
+
+cf_bool cf_doctor_report_find(const cf_doctor_report* r, const char* key, size_t n,
+                              cf_doctor_key* out) {
+    const rkey* k = (r != NULL && key != NULL) ? doctor_find_key(&r->r, key, n) : NULL;
+
+    return (k != NULL) ? cf_doctor_report_key(r, (size_t)(k - r->r.keys), out)
+                       : CF_FALSE;
+}
+
+cf_bool cf_doctor_report_value(const cf_doctor_report* r, const cf_doctor_key* k,
+                               size_t j, cf_doctor_value* out) {
+    const rkey* rk;
+    const cand* c;
+    const rsrc* s;
+
+    if (r == NULL || k == NULL || out == NULL || k->index >= r->r.nkeys ||
+        j >= r->r.keys[k->index].nc) {
+        return CF_FALSE;
+    }
+    rk               = &r->r.keys[k->index];
+    c                = &rk->c[j];
+    s                = doctor_find_source(&r->r, c->source);
+    out->source      = c->source;
+    out->text        = doctor_shown(rk, c);
+    out->at          = c->at;
+    out->outcome     = c->outcome;
+    out->reason      = (c->reason != NULL) ? doctor_reason(rk, c) : NULL;
+    out->reason_kind = c->reason_kind;
+    out->format      = (s != NULL) ? s->format : NULL;
+    out->format_how  = (s != NULL) ? s->format_how : NULL;
+    out->is_default  = c->is_default;
+    return CF_TRUE;
+}
+
+void cf_doctor_drift_min_reports(cf_doctor* d, size_t n) {
+    if (d != NULL) {
+        d->unread_min = n;
+    }
+}
+
+const char* cf_doctor_note(const cf_doctor* d) {
+    return (d != NULL && d->note[0] != '\0') ? d->note : NULL;
+}
+
 size_t cf_doctor_count(const cf_doctor* d) {
     return (d != NULL) ? d->nfound : 0;
 }
@@ -3191,9 +3319,9 @@ cf_bool cf_doctor_drift_files(cf_doctor* d, const char* const* paths, size_t n,
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                             "a set needs at least two reports");
     }
-    if (n > DRIFT_MAX_REPORTS) {
+    if (n > CF_DOCTOR_REPORTS_MAX) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "at most %u reports, not %u",
-                            (unsigned)DRIFT_MAX_REPORTS, (unsigned)n);
+                            (unsigned)CF_DOCTOR_REPORTS_MAX, (unsigned)n);
     }
     rs = reports_load(d, paths, n, err);
     if (rs == NULL) {

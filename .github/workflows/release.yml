@@ -35,6 +35,7 @@ on:
       - scripts/release/linux_musl.sh
       - scripts/release/verify_stage.cmake
       - scripts/release/evidence.py
+      - doctor/**
       - tools/**
       - tests/doctor/**
       - tests/front/**

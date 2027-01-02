@@ -3,6 +3,47 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.18.0 — 2027-01-02
+
+### Added
+
+- `CF_FORMATS` chooses the formats of a build in one list of names and families: `-DCF_FORMATS=text,cbor`. What it does not name is off, an unknown name or a contradiction is a configure error, and the formats that are in are printed (D-342)
+- `CF_WITH_ENV=OFF` leaves the environment out of a build: `cf_app_builder` begins without it, and `cf_builder_env` is refused by the option's name (D-343)
+- `CF_WITH_SECRETS=OFF` and `CF_WITH_REGISTRY=OFF` leave out the secrets directory with systemd's credentials, and the Windows Registry (D-343)
+- `CF_WITH_SEARCH=OFF` leaves out `cf_builder_app_files` and `cf_builder_search_up`: a program names its files itself (D-343)
+- `CF_WITH_CLI=OFF` leaves out the command line and response files: `cf_app_builder` begins without them (D-343)
+- `CF_SOURCES` chooses the sources of a build in one list: `-DCF_SOURCES=env,cli`, `all` or `none`. Files and documents are in every build (D-343)
+- `CF_TOOLS` chooses the command-line programs of a build: `-DCF_TOOLS=codec,query`, `all` or `none`. The library needs none of them (D-344)
+- `cf_contract.h`: a contract with no configuration loaded, for an editor, a linter or a comparison. `cf_contract_schema_file` reads a JSON Schema, `cf_contract_find` gives a key's definition, and `cf_def_refusal` says whether the definition permits a value (D-345)
+- `cf_text_to_u64` is public: the digits at the start of a text as a number up to 2^64 - 1, for an index, a count or a size (D-345)
+- For a program that drives an encoder itself: `cf_encoder_room` and `cf_encoder_deepen` give it more levels than the build's, and `CF_ENCODE_BARE_TEXT` has JSON5, TOML and YAML write a text without quotes. `cf_dom_textual` says whether a document had one so, and `cf_encoding_mark` reads a byte-order mark. `cf_text_hash` with `cf_text_seed` hashes names that a document's author chose, and `CF_TEXTUAL_NUMBER` marks a number kept as its text (D-345)
+- `cf_file_replace_if` replaces a file only if it still holds what the program read from it, so a change that another program made in between is not lost (D-345)
+- `cf_platform_fopen`, `cf_platform_dir_list` and `cf_platform_now_ms` are public: a file opened by a UTF-8 path on every system, the files of a directory, and a clock that never goes back (D-345)
+- JSON and TOML: lists of whole numbers are read 1.2 to 1.6 times as fast, by one loop for both (Y-88)
+- YAML: small documents are read 1.7 to 1.9 times as fast, and quoted values 1.3 to 1.4 times (Y-88)
+- Every reader: a little less work and a smaller stack frame on the way in, which a small document notices (Y-88)
+- Small JSON and INI documents are read up to 1.1 times as fast in a GCC build: a reader sets what it needs and clears no more (Y-89)
+- JSON: whole numbers past the largest `int64`, as unsigned ones may be, are read 2.2 to 2.7 times as fast (Y-89)
+- JSON: objects inside objects are read without a call a level: a document 31 levels deep 1.17 to 1.26 times as fast (Y-89)
+- C++: a program that uses `cf::load` has 15 to 27 % less code for its structs and compiles faster (D-346)
+- The library builds in about two thirds of the time and configures in half: what both libraries have is compiled once, and the warning flags are asked about together (D-346)
+- The programs build by themselves over an installed library: `cmake -S tools -DCMAKE_PREFIX_PATH=<install>`. In a build with a compression `configforge codec` links the configuration library, whose compression it uses, and no longer compiles its own copy (D-345)
+- `cf_key_info_at` says of each key its value, the source and the place it is from and whether it is a secret; `cf_is_array_length` which keys are an array's; `cf_builder_predict` makes a configuration to be looked at before the program runs; `cf_sha256` is public. What `cf_defs` gives is a `cf_contract`, which every `cf_contract_*` reads (D-345)
+- `cf_contract_define`, `cf_contract_describe` and `cf_contract_write` make a contract in a program and write it as a JSON Schema, with Markdown for the editors that show it (D-345)
+- `cf_contract_next` and its companions say what a contract holds besides its definitions: the variables, arguments, commands, tables and relations, so that a program can write its own help, completion or code from a schema as `configforge gen` does. `cf_def_range_text` and `cf_text_format_name` are public (D-345)
+- `cf_doctor_report_open` reads a provenance report for a program: its keys, who gave each a value and where, and why one was refused; a secret's value is never among them. `cf_doctor_place`, `cf_doctor_level_rank`, `cf_doctor_drift_min_reports`, `cf_doctor_note` and `cf_doctor_predicted_rule` are the rest of what `configforge doctor` used and others could not (D-345)
+- `CF_BUILD_DOCTOR` (AUTO, ON, OFF) builds the library of Doctor's rules by itself, without a program. Its sources are in `doctor/` (D-345)
+- `cf_provenance.h`: the provenance report of a configuration that something else resolved. An adapter records the sources, their values and where each stands, and Doctor reads the result as any other report. `cf_platform_fd_read`, `cf_platform_fd_write` and `cf_platform_fd_nonblock` are public too (D-345)
+
+### Changed
+
+- A project that takes ConfigForge in with `add_subdirectory` or `FetchContent` gets the library alone: the command-line programs, the tests and the examples are off there unless it asks for them, as with `-DCF_TOOLS=all` (D-344)
+
+### Fixed
+
+- `add_subdirectory` and `FetchContent` of the whole repository configure again. They stopped with missing files, since the build looked for its own under the other project (D-344)
+- XML: an encoding name with a zero byte in it is refused; what came after the zero was not looked at
+
 ## 2.17.0 — 2027-01-01
 
 ### Added

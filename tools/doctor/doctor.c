@@ -23,16 +23,18 @@
  *     --fail-on <level>   error (default; drift: warning), warning, info or never
  *     --format <name>     text (default), sarif or markdown
  *
- * The rules are the library's (engine.c, cf_doctor.h); this file reads
+ * The rules are the library's (doctor/, cf_doctor.h); this file reads
  * the command line and prints.
  */
 
 #include "../args.h"
 #include "../stdout_done.h"
 #include "adapters.h"
-#include "engine.h"
 #include "../control.h"
 #include "../say.h"
+
+#include <configforge/cf_doctor.h>
+#include <configforge/configforge.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -129,7 +131,7 @@ static void predicted_note(const char* id, char* note, size_t cap) {
 static void print_predicted_notes(void) {
     size_t      i;
     const char* id;
-    for (i = 0; (id = doctor_predicted_rule(i)) != NULL; ++i) {
+    for (i = 0; (id = cf_doctor_predicted_rule(i)) != NULL; ++i) {
         char note[128];
         predicted_note(id, note, sizeof note);
         puts(note);
@@ -137,8 +139,7 @@ static void print_predicted_notes(void) {
     putchar('\n');
 }
 
-static void print_sarif(const cf_doctor* D, const char* report_path,
-                        cf_bool predicted) {
+static void print_sarif(cf_doctor* D, const char* report_path, cf_bool predicted) {
     size_t i;
 
     printf("{\n  \"$schema\": \"https://json.schemastore.org/sarif-2.1.0.json\",\n");
@@ -158,7 +159,7 @@ static void print_sarif(const cf_doctor* D, const char* report_path,
         const char* id;
         printf("    \"invocations\": [{ \"executionSuccessful\": true, "
                "\"toolExecutionNotifications\": [");
-        for (i = 0; (id = doctor_predicted_rule(i)) != NULL; ++i) {
+        for (i = 0; (id = cf_doctor_predicted_rule(i)) != NULL; ++i) {
             char note[128];
             predicted_note(id, note, sizeof note);
             printf("%s{ \"level\": \"note\", \"message\": { \"text\": ",
@@ -169,29 +170,28 @@ static void print_sarif(const cf_doctor* D, const char* report_path,
         printf("] }],\n");
     }
     printf("    \"results\": [");
-    for (i = 0; i < D->nfound; ++i) {
-        const dfinding* f = &D->found[i];
-        size_t          plen;
-        long            line, column;
-        char            uri[256];
-        const char*     artifact = report_path;
-        char            digest[23];
-        cf_u64          hash;
+    for (i = 0; i < cf_doctor_count(D); ++i) {
+        const cf_finding* f = cf_doctor_finding(D, i);
+        size_t            plen;
+        long              line, column;
+        char              uri[256];
+        const char*       artifact = report_path;
+        cf_u64            hash;
 
         printf("%s\n      { \"ruleId\": \"%s\", \"level\": \"%s\", \"message\": { "
                "\"text\": ",
-               (i > 0) ? "," : "", f->id, sarif_level(f->level));
+               (i > 0) ? "," : "", f->rule, sarif_level(f->level));
         putchar('"');
         sarif_text(f->key);
         fputs(": ", stdout);
-        sarif_text(f->msg);
+        sarif_text(f->message);
         putchar('"');
         printf(" }, \"locations\": [{ \"physicalLocation\": { \"artifactLocation\": { "
                "\"uri\": ");
         /* A file and a line when the value came from one; otherwise the
            report itself, which is still the artifact the finding is
            about. argv[3] is a place, but not one a forge can show. */
-        if (doctor_place_of(f->at, &plen, &line, &column) && line > 0 &&
+        if (cf_doctor_place(f->at, &plen, &line, &column) && line > 0 &&
             !(plen == 4 && memcmp(f->at, "argv", 4) == 0) && plen + 1 < sizeof uri) {
             size_t k;
             for (k = 0; k < plen; ++k) {
@@ -212,11 +212,10 @@ static void print_sarif(const cf_doctor* D, const char* report_path,
         }
         /* Identity depends on the rule, key and artifact, not a position
            inside it or any part of the finding's message. */
-        hash = cf_fingerprint_step(cf_fingerprint_seed(), f->id, strlen(f->id), f->key,
-                                   artifact, strlen(artifact));
-        (void)cf_ks_digest_text(hash, digest, sizeof digest);
-        printf(", \"partialFingerprints\": { \"configforge/v1\": \"%s\" } }",
-               digest + 6);
+        hash = cf_fingerprint_step(cf_fingerprint_seed(), f->rule, strlen(f->rule),
+                                   f->key, artifact, strlen(artifact));
+        printf(", \"partialFingerprints\": { \"configforge/v1\": \"%08lx%08lx\" } }",
+               (unsigned long)(hash >> 32), (unsigned long)(hash & 0xFFFFFFFFu));
     }
     printf("\n    ]\n  }]\n}\n");
 }
@@ -261,10 +260,26 @@ static void md_cell(const char* t) {
     }
 }
 
+/* What follows the number of the findings in each format. */
+static void print_counts(const cf_doctor* D) {
+    const size_t accepted  = cf_doctor_count_at(D, "accepted");
+    const size_t unchanged = cf_doctor_unchanged_count(D);
+
+    printf(": %u error, %u warning, %u info", (unsigned)cf_doctor_count_at(D, "error"),
+           (unsigned)cf_doctor_count_at(D, "warning"),
+           (unsigned)cf_doctor_count_at(D, "info"));
+    if (accepted > 0u) {
+        printf("; %u accepted by the baseline", (unsigned)accepted);
+    }
+    if (unchanged > 0u) {
+        printf("; %u on what the change did not touch", (unsigned)unchanged);
+    }
+}
+
 /* For a pull request or a job summary: a heading naming the command and
    its reports, a table, and the count. Values are not in a finding's
    message, so they are not in the table either. */
-static void print_markdown(const cf_doctor* D, const char* command, char** reports,
+static void print_markdown(cf_doctor* D, const char* command, char** reports,
                            int nreports, int stale, const char* fp_a,
                            const char* fp_b) {
     int k;
@@ -294,44 +309,40 @@ static void print_markdown(const cf_doctor* D, const char* command, char** repor
         md_cell(fp_a);
         printf("\n\n");
     }
-    if (D->nfound == 0) {
+    if (cf_doctor_count(D) == 0) {
         printf("No new findings.\n");
     } else {
         size_t i;
         printf("| Rule | Level | Key | Where | Finding |\n");
         printf("| ---- | ----- | --- | ----- | ------- |\n");
-        for (i = 0; i < D->nfound; ++i) {
-            const dfinding* f = &D->found[i];
-            printf("| %s | %s | ", f->id, f->level);
+        for (i = 0; i < cf_doctor_count(D); ++i) {
+            const cf_finding* f = cf_doctor_finding(D, i);
+            printf("| %s | %s | ", f->rule, f->level);
             md_cell(f->key);
             fputs(" | ", stdout);
             md_cell(f->at);
             fputs(" | ", stdout);
-            md_cell(f->msg);
+            md_cell(f->message);
             printf(" |\n");
         }
     }
-    printf("\n**%d new finding(s)**: %d error, %d warning, %d info", D->findings,
-           D->errors, D->warnings, D->infos);
-    if (D->baselined > 0) {
-        printf("; %d accepted by the baseline", D->baselined);
-    }
-    if (D->unchanged > 0) {
-        printf("; %d on what the change did not touch", D->unchanged);
-    }
+    printf("\n**%u new finding(s)**", (unsigned)cf_doctor_count(D));
+    print_counts(D);
     if (stale > 0) {
         printf("; %d baseline entry(s) no longer match", stale);
     }
     printf("\n");
 }
 
-static void print_text(const cf_doctor* D) {
+static void print_text(cf_doctor* D) {
     size_t i;
-    for (i = 0; i < D->nfound; ++i) {
-        printf("%-7s %-7s ", D->found[i].id, D->found[i].level);
-        text_field(D->found[i].key, 28);
+    for (i = 0; i < cf_doctor_count(D); ++i) {
+        const cf_finding* f = cf_doctor_finding(D, i);
+
+        printf("%-7s %-7s ", f->rule, f->level);
+        text_field(f->key, 28);
         putchar(' ');
-        text_field(D->found[i].msg, 0);
+        text_field(f->message, 0);
         putchar('\n');
     }
 }
@@ -340,24 +351,24 @@ static void print_text(const cf_doctor* D) {
  * Commands
  * ------------------------------------------------------------------ */
 
-/* One candidate as dump and explain list it: source, value - never a
+/* One value as dump and explain list it: source, value - never a
    secret's, which a full report holds - outcome, and place. */
-static void cand_line(const rkey* k, const cand* c) {
+static void value_line(const cf_doctor_value* v) {
     fputs("  ", stdout);
-    text_field(c->source, 12);
+    text_field(v->source, 12);
     putchar(' ');
-    text_field(doctor_shown(k, c), 22);
+    text_field(v->text, 22);
     putchar(' ');
-    text_field((c->outcome != NULL) ? c->outcome : "selected", 0);
-    if (c->at != NULL) {
+    text_field((v->outcome != NULL) ? v->outcome : "selected", 0);
+    if (v->at != NULL) {
         fputs("   ", stdout);
-        text_field(c->at, 0);
+        text_field(v->at, 0);
     }
 }
 
 /* A key's type after its name, as dump and explain show it. The type is
    a report's word, so it goes through text_field like the rest. */
-static void type_field(const rkey* k) {
+static void type_field(const cf_doctor_key* k) {
     if (k->type != NULL) {
         fputs("  (", stdout);
         text_field(k->type, 0);
@@ -365,67 +376,69 @@ static void type_field(const rkey* k) {
     }
 }
 
-static void cmd_dump(const report* r) {
-    size_t i, j;
+static void cmd_dump(const cf_doctor_report* r) {
+    cf_doctor_about about;
+    cf_doctor_key   k;
+    cf_doctor_value v;
+    size_t          i, j;
 
+    (void)cf_doctor_report_about(r, &about);
     /* Every field here but the count is text from the report, or a path
        a workflow may have taken from one. */
-    text_field(r->path, 0);
+    text_field(about.path, 0);
     fputs("  mode=", stdout);
-    text_field((r->mode != NULL) ? r->mode : "?", 0);
+    text_field((about.mode != NULL) ? about.mode : "?", 0);
     fputs(" profile=", stdout);
-    text_field((r->profile != NULL) ? r->profile : "-", 0);
-    printf("  %u keys", (unsigned)r->nkeys);
-    if (r->fingerprint != NULL) {
+    text_field((about.profile != NULL) ? about.profile : "-", 0);
+    printf("  %u keys", (unsigned)about.keys);
+    if (about.fingerprint != NULL) {
         fputs("  ", stdout);
-        text_field(r->fingerprint, 0);
+        text_field(about.fingerprint, 0);
     }
     fputs("\n\n", stdout);
 
-    for (i = 0; i < r->nkeys; ++i) {
-        const rkey* k = &r->keys[i];
-        char        name[CF_KEY_MAX];
-        doctor_key_name(k, name, sizeof name);
+    for (i = 0; cf_doctor_report_key(r, i, &k); ++i) {
+        char name[CF_KEY_MAX];
 
+        (void)cf_fmt(name, sizeof name, "%S", k.key, k.n);
         text_field(name, 0);
-        type_field(k);
-        if (k->sensitive) {
+        type_field(&k);
+        if (k.sensitive) {
             printf("  [sensitive]");
         }
         printf("\n");
-        for (j = 0; j < k->nc; ++j) {
-            cand_line(k, &k->c[j]);
+        for (j = 0; cf_doctor_report_value(r, &k, j, &v); ++j) {
+            value_line(&v);
             printf("\n");
         }
     }
 }
 
-static int cmd_explain(const report* r, const char* key) {
-    const rkey* k = doctor_find_key(r, key, strlen(key));
-    size_t      j;
+static int cmd_explain(const cf_doctor_report* r, const char* path, const char* key) {
+    cf_doctor_key   k;
+    cf_doctor_value v;
+    size_t          j;
 
-    if (k == NULL) {
-        fprintf(stderr, "doctor: '%s' is not in %s\n", key, r->path);
+    if (!cf_doctor_report_find(r, key, strlen(key), &k)) {
+        fprintf(stderr, "doctor: '%s' is not in %s\n", key, path);
         return 2;
     }
     text_field(key, 0);
-    type_field(k);
+    type_field(&k);
     printf("\n");
-    for (j = 0; j < k->nc; ++j) {
-        const rsrc* s = doctor_find_source(r, k->c[j].source);
-
-        cand_line(k, &k->c[j]);
+    for (j = 0; cf_doctor_report_value(r, &k, j, &v); ++j) {
+        value_line(&v);
         /* The format a document was read as, and how it was chosen. */
-        if (s != NULL && s->format != NULL) {
+        if (v.format != NULL) {
             fputs("   [", stdout);
-            text_field(s->format, 0);
+            text_field(v.format, 0);
             fputs(": ", stdout);
-            text_field((s->format_how != NULL) ? s->format_how : "?", 0);
+            text_field((v.format_how != NULL) ? v.format_how : "?", 0);
             putchar(']');
         }
-        if (k->c[j].reason != NULL) {
+        if (v.reason != NULL) {
             fputs("   ", stdout);
-            text_field(doctor_reason(k, &k->c[j]), 0);
+            text_field(v.reason, 0);
         }
         printf("\n");
     }
@@ -498,15 +511,16 @@ static int usage(void) {
     return 2;
 }
 
-/* A report, or the reason it is not one. */
-static cf_bool load(report* r, cf_doctor* D, const char* path) {
-    cf_error err = CF_ERROR_INIT;
-    if (!doctor_load(r, D, path, &err)) {
+/* A report, or NULL once the reason it is not one was said. */
+static cf_doctor_report* load(cf_doctor* D, const char* path) {
+    cf_error          err = CF_ERROR_INIT;
+    cf_doctor_report* r   = cf_doctor_report_open(D, path, &err);
+
+    if (r == NULL) {
         fputs("doctor: ", stderr);
         tool_line(stderr, err.message);
-        return CF_FALSE;
     }
-    return CF_TRUE;
+    return r;
 }
 
 static int run(cf_doctor* D, int argc, char** argv);
@@ -517,7 +531,7 @@ static int run(cf_doctor* D, int argc, char** argv);
    block holding both the pointers and the lines. Beyond the report limit,
    reuse a scratch slot and keep counting for the library's diagnostic. */
 static char** read_list(const char* file, char* const* reports, size_t* count) {
-    const size_t slots = DRIFT_MAX_REPORTS + 1;
+    const size_t slots = CF_DOCTOR_REPORTS_MAX + 1;
     FILE*        input =
         (strcmp(file, "-") == 0) ? stdin : (FILE*)cf_platform_fopen(file, "rb");
     char**      paths;
@@ -543,7 +557,7 @@ static char** read_list(const char* file, char* const* reports, size_t* count) {
         fprintf(stderr, "doctor: no room for report paths\n");
         return NULL;
     }
-    for (n = 0; n < *count && n < DRIFT_MAX_REPORTS; ++n) {
+    for (n = 0; n < *count && n < CF_DOCTOR_REPORTS_MAX; ++n) {
         paths[n] = reports[n];
     }
     line = (char*)(paths + slots);
@@ -562,7 +576,7 @@ static char** read_list(const char* file, char* const* reports, size_t* count) {
             break;
         }
         if (n > 0 && line[0] != '#') {
-            if (*count < DRIFT_MAX_REPORTS) {
+            if (*count < CF_DOCTOR_REPORTS_MAX) {
                 line[n]       = '\0';
                 paths[*count] = line;
                 line += DRIFT_PATH_CAP;
@@ -637,37 +651,34 @@ int tool_main(int argc, char** argv) {
 }
 
 static int run(cf_doctor* D, int argc, char** argv) {
-    report a, b;
+    cf_doctor_report* a = NULL;
+    cf_doctor_report* b = NULL;
+    cf_doctor_about   about_a, about_b;
+    const cf_bool     dump    = (strcmp(argv[1], "dump") == 0) ? CF_TRUE : CF_FALSE;
+    const cf_bool     explain = (strcmp(argv[1], "explain") == 0) ? CF_TRUE : CF_FALSE;
 
-    memset(&a, 0, sizeof a);
-    memset(&b, 0, sizeof b);
+    memset(&about_a, 0, sizeof about_a);
+    memset(&about_b, 0, sizeof about_b);
 
-    if (strcmp(argv[1], "dump") == 0) {
-        if (argc > 4 || (argc == 4 && strcmp(argv[3], "--redact-all") != 0)) {
+    if (dump || explain) {
+        const int last = dump ? 3 : 4; /* where --redact-all stands */
+        int       rc   = 0;
+
+        if (argc < last || argc > last + 1 ||
+            (argc == last + 1 && strcmp(argv[last], "--redact-all") != 0)) {
             return usage();
         }
-        D->redact_all = (argc == 4) ? CF_TRUE : CF_FALSE;
-        if (!load(&a, D, argv[2])) {
-            doctor_release(&a);
+        cf_doctor_redact_all(D, (argc == last + 1) ? CF_TRUE : CF_FALSE);
+        a = load(D, argv[2]);
+        if (a == NULL) {
             return 2;
         }
-        cmd_dump(&a);
-        doctor_release(&a);
-        return 0;
-    }
-    if (strcmp(argv[1], "explain") == 0) {
-        int rc;
-        if (argc < 4 || argc > 5 ||
-            (argc == 5 && strcmp(argv[4], "--redact-all") != 0)) {
-            return usage();
+        if (dump) {
+            cmd_dump(a);
+        } else {
+            rc = cmd_explain(a, argv[2], argv[3]);
         }
-        D->redact_all = (argc == 5) ? CF_TRUE : CF_FALSE;
-        if (!load(&a, D, argv[2])) {
-            doctor_release(&a);
-            return 2;
-        }
-        rc = cmd_explain(&a, argv[3]);
-        doctor_release(&a);
+        cf_doctor_report_close(a);
         return rc;
     }
     if (strcmp(argv[1], "lint") == 0 || strcmp(argv[1], "diff") == 0 ||
@@ -736,7 +747,7 @@ static int run(cf_doctor* D, int argc, char** argv) {
                 continue;
             }
             if (strcmp(argv[i], "--redact-all") == 0) {
-                D->redact_all = CF_TRUE; /* so is this one */
+                cf_doctor_redact_all(D, CF_TRUE); /* so is this one */
                 continue;
             }
             if (is_drift && strcmp(argv[i], "--by-source") == 0) {
@@ -766,7 +777,7 @@ static int run(cf_doctor* D, int argc, char** argv) {
                 }
             } else if (strcmp(argv[i], "--fail-on") == 0) {
                 fail_on = argv[++i];
-                if (strcmp(fail_on, "never") != 0 && !doctor_level_known(fail_on)) {
+                if (cf_doctor_level_rank(fail_on) < 0) {
                     return usage();
                 }
             } else if (strcmp(argv[i], "--format") == 0) {
@@ -782,14 +793,14 @@ static int run(cf_doctor* D, int argc, char** argv) {
                 if (m < 2) {
                     return usage();
                 }
-                D->unread_min = (size_t)m;
+                cf_doctor_drift_min_reports(D, (size_t)m);
             } else if (is_drift && strcmp(argv[i], "--files-from") == 0) {
                 list = argv[++i];
             } else {
                 return usage();
             }
         }
-        threshold = doctor_level_rank(fail_on);
+        threshold = cf_doctor_level_rank(fail_on);
         /* The two go together: one without the other says nothing. */
         if ((base != NULL) != only_changed) {
             return usage();
@@ -826,62 +837,59 @@ static int run(cf_doctor* D, int argc, char** argv) {
                 free((void*)listed);
                 return 2;
             }
-            if (is_drift && D->note[0] != '\0') {
-                fprintf(stderr, "doctor: note: %s\n", D->note);
+            if (is_drift && cf_doctor_note(D) != NULL) {
+                fprintf(stderr, "doctor: note: %s\n", cf_doctor_note(D));
             }
         } else {
-            if (!load(&a, D, argv[2]) || (is_diff && !load(&b, D, argv[3]))) {
-                doctor_release(&a);
-                doctor_release(&b);
+            a = load(D, argv[2]);
+            b = (is_diff && a != NULL) ? load(D, argv[3]) : NULL;
+            if (a == NULL || (is_diff && b == NULL)) {
+                cf_doctor_report_close(a);
                 return 2;
             }
+            (void)cf_doctor_report_about(a, &about_a);
             if (is_diff) {
-                doctor_diff_reports(&a, &b);
+                (void)cf_doctor_report_about(b, &about_b);
+                (void)cf_doctor_report_diff(a, b);
             } else {
-                doctor_lint_reports(&a);
+                (void)cf_doctor_report_lint(a);
             }
         }
 
-        if (strcmp(format, "sarif") != 0 && !is_row && !is_diff && a.predicted) {
+        if (strcmp(format, "sarif") != 0 && !is_row && !is_diff && about_a.predicted) {
             print_predicted_notes();
         }
         if (strcmp(format, "sarif") == 0) {
             /* A sequence's artifact is its latest report, a set's its
                first. */
             print_sarif(D, paths[(is_history || is_blame) ? n - 1 : 0],
-                        (!is_row && !is_diff) ? a.predicted : CF_FALSE);
+                        (!is_row && !is_diff) ? about_a.predicted : CF_FALSE);
         } else if (strcmp(format, "markdown") == 0) {
-            int stale = D->base.loaded ? (int)cf_doctor_stale_count(D) : 0;
-            print_markdown(D, argv[1], paths, (int)n, stale, a.fingerprint,
-                           is_diff ? b.fingerprint : NULL);
+            int stale = (int)cf_doctor_stale_count(D);
+            print_markdown(D, argv[1], paths, (int)n, stale, about_a.fingerprint,
+                           is_diff ? about_b.fingerprint : NULL);
         } else {
-            int stale = 0;
+            int stale;
             print_text(D);
-            if (D->base.loaded) {
-                stale = baseline_stale(D);
-            }
-            printf("\n%d new finding(s): %d error, %d warning, %d info", D->findings,
-                   D->errors, D->warnings, D->infos);
-            if (D->baselined > 0) {
-                printf("; %d accepted by the baseline", D->baselined);
-            }
-            if (D->unchanged > 0) {
-                printf("; %d on what the change did not touch", D->unchanged);
-            }
+            stale = baseline_stale(D);
+            printf("\n%u new finding(s)", (unsigned)cf_doctor_count(D));
+            print_counts(D);
             if (stale > 0) {
                 printf("; %d baseline entry(s) no longer match", stale);
             }
             printf("\n");
         }
         free((void*)listed);
-        doctor_release(&a);
-        doctor_release(&b);
+        cf_doctor_report_close(a);
+        cf_doctor_report_close(b);
 
         /* A stale entry does not fail the build. It says the file has
            drifted, and failing on it would make people stop keeping the
            file rather than start pruning it. */
-        for (i = 0; (size_t)i < D->nfound; ++i) {
-            if (threshold > 0 && doctor_level_rank(D->found[i].level) >= threshold) {
+        for (i = 0; (size_t)i < cf_doctor_count(D); ++i) {
+            if (threshold > 0 &&
+                cf_doctor_level_rank(cf_doctor_finding(D, (size_t)i)->level) >=
+                    threshold) {
                 ++over;
             }
         }

@@ -160,6 +160,17 @@ CF_NODISCARD CF_API cf_bool cf_file_replace(const char* path, const void* data,
                                             size_t size, const cf_file_options* o,
                                             cf_error* err);
 
+/* cf_file_replace, if `path` still holds the `expect_size` bytes of `expect`, which
+   the program read from it: what another program wrote since stays, and the call is
+   refused, CF_E_SOURCE "'%s' changed while it was written", with *changed CF_TRUE for
+   a program that reads the file again and tries once more. NULL and 0 for a file that
+   was not there. `changed` may be NULL; it is CF_FALSE after any other failure. (2.18)
+   Guarantee: strong. On failure the target is as it was and no temporary is left. */
+CF_NODISCARD CF_API cf_bool cf_file_replace_if(const char* path, const void* data,
+                                               size_t size, const void* expect,
+                                               size_t expect_size, cf_bool* changed,
+                                               const cf_file_options* o, cf_error* err);
+
 /* The ABI scanner requires the annotated name on one line. */
 /* clang-format off */
 /* Like cf_file_replace, except that POSIX defers the final directory sync.

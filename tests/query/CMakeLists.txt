@@ -16,7 +16,6 @@ add_executable(query_path_test path_test.c
 target_link_libraries(query_path_test PRIVATE configforge)
 target_include_directories(query_path_test
                            PRIVATE ${CMAKE_SOURCE_DIR}/tools/query)
-target_compile_definitions(query_path_test PRIVATE CF_INTERNAL_API=1)
 set_target_properties(
   query_path_test
   PROPERTIES C_STANDARD 90
@@ -109,7 +108,6 @@ add_executable(query_replay replay.c ${CMAKE_SOURCE_DIR}/tools/query/source.c
                             ${CMAKE_SOURCE_DIR}/tools/node_path.c)
 target_link_libraries(query_replay PRIVATE configforge configforge_query_sqlite)
 target_include_directories(query_replay PRIVATE ${CMAKE_SOURCE_DIR}/tools/query)
-target_compile_definitions(query_replay PRIVATE CF_INTERNAL_API=1)
 set_target_properties(
   query_replay
   PROPERTIES C_STANDARD 90

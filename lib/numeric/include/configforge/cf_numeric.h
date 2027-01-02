@@ -1,12 +1,13 @@
 /*
  * cf_numeric.h - locale-independent numeric conversion, and units.
  *
- * INTERNAL (D-51), but for the units at the end: the conversions are
- * exported for ConfigForge Doctor and the tests, and outside the 1.x
+ * INTERNAL (D-51), but for cf_text_to_u64, the dates and the units: the
+ * other conversions are exported for the tests, and outside the 1.x
  * promise - a minor release may change them. Their functions are declared
- * only under CF_INTERNAL_API (D-51, D-88). A program uses the
- * configforge.h functions instead. The units ("30s", "512MiB"; D-113,
- * D-222) are public, in their first minor release (D-89).
+ * only under CF_INTERNAL_API (D-51, D-88). A program reads a number with
+ * cf_value_from_text, and one whose type it does not know with
+ * cf_value_infer. The units ("30s", "512MiB"; D-113, D-222) are public, in
+ * their first minor release (D-89).
  *
  * strtod, atoi and printf("%f") all follow the active locale's decimal
  * separator, so a configuration file written on one machine would not
@@ -38,9 +39,15 @@ extern "C" {
 #if CF_INTERNAL_API
 CF_NODISCARD CF_API cf_bool cf_text_to_i64(const char* s, size_t len, cf_i64* out,
                                            size_t* end);
+#endif /* CF_INTERNAL_API */
+
+/* The decimal digits at the start of s[0..len) as a number, up to 2^64 - 1, which
+   no cf_value holds: an index, a count, a size. No sign, no space and no locale.
+   With `end` NULL the whole text has to be digits; otherwise *end is how many there
+   were. CF_FALSE for none of them, or a number past the largest. (2.18)
+   Guarantee: strong. `out` and `end` are written only on success. */
 CF_NODISCARD CF_API cf_bool cf_text_to_u64(const char* s, size_t len, cf_u64* out,
                                            size_t* end);
-#endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *
  * Floating point

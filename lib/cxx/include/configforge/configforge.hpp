@@ -3036,18 +3036,22 @@ struct level_of
                   ? NAMED
                   : VALUE> {};
 
-/* What CF_FIELDS says of one member. */
-template <typename M> struct spec {
-    typedef typename shape<M>::item T;
-    typedef single<T>               one;
-
+/* What CF_FIELDS says of one member, whatever its type: one class for all of them, so
+   that what reads it is compiled once and not for each type. */
+#if defined(__GNUC__) || defined(__clang__)
+#define CF_CPP_ONCE __attribute__((noinline))
+#elif defined(_MSC_VER)
+#define CF_CPP_ONCE __declspec(noinline)
+#else
+#define CF_CPP_ONCE
+#endif
+struct said {
     std::vector<stored>      dflt;
     std::vector<std::string> among;
     std::vector<const char*> env;     /* cf::env */
     std::vector<const char*> options; /* cf::alias */
     std::string              why;     /* it cannot be a definition */
     bounds                   range;
-    const M*                 mine;  /* the member of a struct made by itself */
     const char*              named; /* cf::key */
     const char*              about; /* cf::doc */
     unsigned                 bits;
@@ -3057,10 +3061,24 @@ template <typename M> struct spec {
     cf_text_format           written; /* cf::format */
     cf_i64                   stride;  /* cf::step */
 
-    template <typename... A>
-    explicit spec(const M& m, const A&... a)
-        : mine(&m), named(nullptr), about(nullptr), bits(0), given(0), has(false),
-          word(false), written(CF_FORMAT_NONE), stride(0) {
+    /* One copy of each in a program, where a compiler would put them into every member
+       of every struct. */
+    CF_CPP_ONCE said()
+        : named(nullptr), about(nullptr), bits(0), given(0), has(false), word(false),
+          written(CF_FORMAT_NONE), stride(0) {
+    }
+    CF_CPP_ONCE ~said() {
+    }
+    said(const said&)            = delete;
+    said& operator=(const said&) = delete;
+};
+template <typename M> struct spec : said {
+    typedef typename shape<M>::item T;
+    typedef single<T>               one;
+
+    const M* mine; /* the member of a struct made by itself */
+
+    template <typename... A> explicit spec(const M& m, const A&... a) : mine(&m) {
         one::limit(range);
         const int each[] = {0, (say(a), 0)...};
         (void)each;
@@ -3221,28 +3239,27 @@ inline const char* any_name() {
     return ".<name>";
 }
 
-template <typename M>
-void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s) {
-    typedef typename spec<M>::one one;
-    std::vector<const char*>      allowed = one::allowed();
-    std::vector<cf_value>         values;
-    cf_def                        d;
+inline void define_said(cf_builder* b, Error& err, const std::string& key, said& s,
+                        int kind, cf_type type, const cf_unit* unit,
+                        std::vector<const char*> allowed) {
+    std::vector<cf_value> values;
+    cf_def                d;
 
-    const std::string whole = (shape<M>::kind == MAP) ? key + any_name() : key;
+    const std::string whole = (kind == MAP) ? key + any_name() : key;
 
     if (!s.why.empty()) {
         refuse_definition(b, err, key, s.why);
         return;
     }
-    cf_def_init(&d, one::type, whole.c_str());
+    cf_def_init(&d, type, whole.c_str());
     d.flags       = s.bits;
     d.description = s.about;
-    d.unit        = one::unit();
+    d.unit        = unit;
     d.format      = s.written;
     d.step        = s.stride;
-    if (shape<M>::kind == OPTIONAL) {
+    if (kind == OPTIONAL) {
         d.flags |= CF_NULLABLE;
-    } else if (!s.has && shape<M>::kind != MAP) {
+    } else if (!s.has && kind != MAP) {
         d.flags |= CF_REQUIRED;
     } else {
         /* it may be absent */
@@ -3264,15 +3281,15 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
         d.allowed = allowed.data();
     }
     for (stored& v : s.dflt) {
-        values.push_back(*v.settled(one::type));
+        values.push_back(*v.settled(type));
     }
-    if (shape<M>::kind == LIST) {
+    if (kind == LIST) {
         d.list_mode          = CF_LIST_REPLACE;
         d.list_separator     = ',';
         d.has_default        = s.has ? CF_TRUE : CF_FALSE;
         d.list_defaults      = values.empty() ? nullptr : values.data();
         d.list_default_count = values.size();
-    } else if (s.has && shape<M>::kind != MAP) {
+    } else if (s.has && kind != MAP) {
         d.has_default   = CF_TRUE;
         d.default_value = values[0];
     }
@@ -3287,6 +3304,11 @@ void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s
             cf_builder_argument(b, whole.c_str());
         }
     }
+}
+template <typename M>
+void define_member(cf_builder* b, Error& err, const std::string& key, spec<M>& s) {
+    typedef typename spec<M>::one one;
+    define_said(b, err, key, s, shape<M>::kind, one::type, one::unit(), one::allowed());
 }
 
 /* What CF_FIELDS says of a list of tables: how many there may be, and whether
@@ -3369,6 +3391,12 @@ inline std::string member_name(const char* text) {
     const std::string t(text);
     return t.substr(0, t.find_first_of(", \t\n"));
 }
+/* A member's key: its own name under the struct's, or the whole one that cf::key says.
+ */
+CF_CPP_ONCE inline std::string member_key(const std::string& prefix, const char* named,
+                                          const char* text) {
+    return (named != nullptr) ? std::string(named) : prefix + member_name(text);
+}
 
 /* A section says no more than its key and what it is for. */
 struct section_spec {
@@ -3403,6 +3431,19 @@ struct chain {
 template <typename T> const void* type_id() {
     static const char here = 0;
     return &here;
+}
+
+/* member_key, where a whole key is refused for a struct that a list or a map has. */
+CF_CPP_ONCE inline std::string defined_key(cf_builder* b, Error& err,
+                                           const std::string& prefix, const char* named,
+                                           const char* text) {
+    if (named != nullptr && (prefix.find(".*.") != std::string::npos ||
+                             prefix.find('<') != std::string::npos)) {
+        refuse_definition(b, err, prefix + member_name(text),
+                          "cf::key is a whole key, and a table in a list or a map "
+                          "has none");
+    }
+    return member_key(prefix, named, text);
 }
 
 template <typename S> class definer {
@@ -3487,17 +3528,7 @@ template <typename S> class definer {
     }
 
     std::string key_of(const char* named, const char* text) {
-        const std::string mine = prefix_ + member_name(text);
-        if (named == nullptr) {
-            return mine;
-        }
-        if (prefix_.find(".*.") != std::string::npos ||
-            prefix_.find('<') != std::string::npos) {
-            refuse_definition(b_, err_, mine,
-                              "cf::key is a whole key, and a table in a list or a map "
-                              "has none");
-        }
-        return named;
+        return defined_key(b_, err_, prefix_, named, text);
     }
 
     cf_builder* b_;
@@ -3700,9 +3731,7 @@ template <typename S> class reader {
     template <typename M, typename... A>
     bool get(const char* text, const M& mine, M& out, kind_is<SECTION>, const A&... a) {
         const char* k = section_spec(a...).named;
-        reader<M>   in(c_, err_, mine, out,
-                       ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
-                           ".");
+        reader<M>   in(c_, err_, mine, out, member_key(prefix_, k, text) + ".");
         each_field<M>(in);
         return in.ok();
     }
@@ -3710,10 +3739,9 @@ template <typename S> class reader {
     bool get(const char* text, const M& mine, M& out, kind_is<TABLES>, const A&... a) {
         typedef typename shape<M>::item T;
         const tables_spec<M>            s(mine, a...);
-        const std::string               key =
-            (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
-        const T one = T();
-        cf_i64  n   = 0;
+        const std::string               key = member_key(prefix_, s.named, text);
+        const T                         one = T();
+        cf_i64                          n   = 0;
 
         out.clear();
         if (cf_try_int(c_, (key + ".count").c_str(), &n) != CF_OK) {
@@ -3734,9 +3762,8 @@ template <typename S> class reader {
     bool get(const char* text, const M& mine, M& out, kind_is<NAMED>, const A&... a) {
         typedef typename shape<M>::item T;
         const tables_spec<M>            s(mine, a...);
-        const std::string               key =
-            (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
-        const T one = T();
+        const std::string               key = member_key(prefix_, s.named, text);
+        const T                         one = T();
 
         out.clear();
         return each_named(c_, key, [&](const std::string& name) {
@@ -3748,10 +3775,8 @@ template <typename S> class reader {
     template <typename M, typename... A>
     bool get(const char* text, const M& mine, M& out, kind_is<VALUE>, const A&... a) {
         spec<M> s(mine, a...);
-        return read_member(c_, err_,
-                           (s.named != nullptr) ? std::string(s.named)
-                                                : prefix_ + member_name(text),
-                           s, out, kind_is<shape<M>::kind>());
+        return read_member(c_, err_, member_key(prefix_, s.named, text), s, out,
+                           kind_is<shape<M>::kind>());
     }
 
     const cf_config* c_;
@@ -3908,9 +3933,7 @@ template <typename S> class writer {
     bool put(const char* text, const M& mine, const M& in, kind_is<SECTION>,
              const A&... a) {
         const char* k = section_spec(a...).named;
-        writer<M>   w(c_, e_, err_, mine, in,
-                      ((k != nullptr) ? std::string(k) : prefix_ + member_name(text)) +
-                          ".");
+        writer<M>   w(c_, e_, err_, mine, in, member_key(prefix_, k, text) + ".");
         each_field<M>(w);
         return w.ok();
     }
@@ -3918,10 +3941,9 @@ template <typename S> class writer {
     bool put(const char* text, const M& mine, const M& in, kind_is<TABLES>,
              const A&... a) {
         const tables_spec<M> s(mine, a...);
-        const std::string    key =
-            (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
-        size_t n = 0;
-        bits_    = s.bits;
+        const std::string    key = member_key(prefix_, s.named, text);
+        size_t               n   = 0;
+        bits_                    = s.bits;
         for (auto i = in.begin(); i != in.end(); ++i, ++n) {
             if (!table(key + "." + std::to_string(n) + ".", *i)) {
                 return false;
@@ -3933,9 +3955,8 @@ template <typename S> class writer {
     bool put(const char* text, const M& mine, const M& in, kind_is<NAMED>,
              const A&... a) {
         const tables_spec<M> s(mine, a...);
-        const std::string    key =
-            (s.named != nullptr) ? std::string(s.named) : prefix_ + member_name(text);
-        bool ok = said(key, cf_edit_unset(e_, key.c_str()));
+        const std::string    key = member_key(prefix_, s.named, text);
+        bool                 ok  = said(key, cf_edit_unset(e_, key.c_str()));
         for (auto i = in.begin(); ok && i != in.end(); ++i) {
             ok = named(key, i->first) && table(key + "." + i->first + ".", i->second);
         }
@@ -3946,9 +3967,7 @@ template <typename S> class writer {
              const A&... a) {
         const spec<M> s(mine, a...);
         bits_ = s.bits;
-        return value((s.named != nullptr) ? std::string(s.named)
-                                          : prefix_ + member_name(text),
-                     in, kind_is<shape<M>::kind>());
+        return value(member_key(prefix_, s.named, text), in, kind_is<shape<M>::kind>());
     }
 
     const cf_config* c_;
@@ -4041,18 +4060,27 @@ template <typename S> class Contract {
     std::string   prefix_;
 };
 
+namespace detail {
+/* What try_load does that no struct has a part in: nothing, and `err`, where the
+   contract or a source is refused. */
+CF_CPP_ONCE inline Config created(Builder& b, const Error& said_wrong, Error& err) {
+    Config c = b.create();
+    if (!said_wrong.ok() || !c) {
+        err = said_wrong.ok() ? c.error() : said_wrong;
+        return Config();
+    }
+    return c;
+}
+} /* namespace detail */
+
 /* The struct from the builder's sources; the builder is empty afterwards. A key
    the struct does not have is the builder's to refuse or not (unknown()). `out` is
    as it was when this is false, and `err` says why. */
 template <typename S> bool try_load(S& out, Error& err, Builder& b) {
     const Contract<S> contract;
     b.define(contract);
-    const Config c = b.create();
-    if (!contract.error().ok() || !c) {
-        err = contract.error().ok() ? c.error() : contract.error();
-        return false;
-    }
-    return contract.read(c, out, err);
+    const Config c = detail::created(b, contract.error(), err);
+    return static_cast<bool>(c) && contract.read(c, out, err);
 }
 /* From the command line (--server.port=9000), the environment
    (MYAPP_SERVER__PORT) and the defaults; a key the struct does not have is

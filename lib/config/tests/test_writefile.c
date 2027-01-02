@@ -514,47 +514,59 @@ static void mine(void* user) {
     (void)spill((const char*)user, "mine");
 }
 
+/* cf_file_replace_if as one answer: 1 made, -1 changed, 0 any other failure. */
+static int replace_if(const char* path, const void* data, size_t size,
+                      const void* expect, size_t expect_size, cf_error* err) {
+    cf_bool       changed = (cf_bool)7;
+    const cf_bool made =
+        cf_file_replace_if(path, data, size, expect, expect_size, &changed, NULL, err);
+
+    check(changed == CF_FALSE || (changed == CF_TRUE && !made),
+          "only a refusal says that the file changed");
+    return made ? 1 : (changed ? -1 : 0);
+}
+
 static void test_if(void) {
     cf_error err = CF_ERROR_INIT;
     unsigned step, steps = cf_platform_write_steps();
 
     /* (l) the file still holds what was read */
     (void)spill("cf_wi.txt", "old");
-    check(cf_platform_write_file_if("cf_wi.txt", "new", 3, "old", 3, NULL, &err) == 1,
+    check(replace_if("cf_wi.txt", "new", 3, "old", 3, &err) == 1,
           "if: the expected bytes, the write is done");
     check(holds("cf_wi.txt", "new"), "if: and it reads the new content");
 
     /* (m) it holds something else: refused, and left as it is */
     (void)spill("cf_wi.txt", "other");
-    check(cf_platform_write_file_if("cf_wi.txt", "new", 3, "old", 3, NULL, &err) == -1,
+    check(replace_if("cf_wi.txt", "new", 3, "old", 3, &err) == -1,
           "if: other bytes return -1");
     check(err.code == CF_E_SOURCE, "if: the refusal is CF_E_SOURCE");
     has(err.message, "changed while it was written", "if: the refusal is named");
     check(holds("cf_wi.txt", "other"), "if: the other writer's file is left");
     check(!exists(".cf_wi.txt.cf-tmp-0"), "if: no temporary is left");
     (void)spill("cf_wi.txt", "oldx");
-    check(cf_platform_write_file_if("cf_wi.txt", "new", 3, "old", 3, NULL, &err) == -1,
+    check(replace_if("cf_wi.txt", "new", 3, "old", 3, &err) == -1,
           "if: a longer file is a change");
     (void)spill("cf_wi.txt", "ol");
-    check(cf_platform_write_file_if("cf_wi.txt", "new", 3, "old", 3, NULL, &err) == -1,
+    check(replace_if("cf_wi.txt", "new", 3, "old", 3, &err) == -1,
           "if: a shorter file is a change");
 
     /* (n) expect NULL: the file must be absent */
     (void)spill("cf_wi.txt", "old");
-    check(cf_platform_write_file_if("cf_wi.txt", "new", 3, NULL, 0, NULL, &err) == -1,
+    check(replace_if("cf_wi.txt", "new", 3, NULL, 0, &err) == -1,
           "if: NULL expect and a file there returns -1");
     check(holds("cf_wi.txt", "old"), "if: NULL expect: the file is left");
     (void)remove("cf_wi.txt");
-    check(cf_platform_write_file_if("cf_wi.txt", "new", 3, NULL, 0, NULL, &err) == 1,
+    check(replace_if("cf_wi.txt", "new", 3, NULL, 0, &err) == 1,
           "if: NULL expect and no file: the write is done");
     check(holds("cf_wi.txt", "new"), "if: NULL expect: the new content");
 
     /* (o) an empty expect is a file that must exist and be empty */
     (void)spill("cf_wi.txt", "");
-    check(cf_platform_write_file_if("cf_wi.txt", "new", 3, "", 0, NULL, &err) == 1,
+    check(replace_if("cf_wi.txt", "new", 3, "", 0, &err) == 1,
           "if: empty expect, an empty file: the write is done");
     (void)remove("cf_wi.txt");
-    check(cf_platform_write_file_if("cf_wi.txt", "new", 3, "", 0, NULL, &err) == -1,
+    check(replace_if("cf_wi.txt", "new", 3, "", 0, &err) == -1,
           "if: empty expect, no file returns -1");
     check(!exists("cf_wi.txt"), "if: empty expect, no file: still none");
 

@@ -44,6 +44,11 @@ set(CF_PROFILE_OPTIONS
     CF_WITH_YAML:BOOL
     CF_WITH_SQLITE:BOOL
     CF_WITH_PREFERENCES:BOOL
+    CF_WITH_ENV:BOOL
+    CF_WITH_CLI:BOOL
+    CF_WITH_SECRETS:BOOL
+    CF_WITH_REGISTRY:BOOL
+    CF_WITH_SEARCH:BOOL
     CF_WITH_DIR:BOOL
     CF_WITH_DOTENV:BOOL
     CF_WITH_EMIT:BOOL
@@ -154,6 +159,11 @@ set(CF_SIZE_PARTS
     CF_WITH_PLIST
     CF_WITH_TLV
     CF_WITH_YAML
+    CF_WITH_ENV
+    CF_WITH_CLI
+    CF_WITH_SECRETS
+    CF_WITH_REGISTRY
+    CF_WITH_SEARCH
     CF_WITH_DIR
     CF_WITH_DOTENV
     CF_WITH_EMIT
@@ -274,7 +284,7 @@ function(cf_profile_load)
       "${requested}"
       ABSOLUTE
       BASE_DIR
-      "${CMAKE_SOURCE_DIR}")
+      "${CF_REPO_ROOT}")
     get_filename_component(stem "${file}" NAME)
     string(REGEX REPLACE "\\.cmake$" "" stem "${stem}")
     if(NOT stem MATCHES "^[A-Za-z0-9._+-]+$")
@@ -346,7 +356,7 @@ endfunction()
 
 # Report the selected profile, option overrides and estimated code size.
 function(cf_profile_report)
-  file(RELATIVE_PATH path "${CMAKE_SOURCE_DIR}" "${_cf_profile_file}")
+  file(RELATIVE_PATH path "${CF_REPO_ROOT}" "${_cf_profile_file}")
   if(path MATCHES "^\\.\\.(/|$)" OR IS_ABSOLUTE "${path}")
     set(path "${_cf_profile_file}")
   endif()

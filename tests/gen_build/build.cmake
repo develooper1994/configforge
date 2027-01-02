@@ -171,13 +171,15 @@ has(report "${report}" "site.toml:2")
 has(report "${report}" "\"predicted\": true")
 has(report "${report}" "\"generated\": null")
 has(report "${report}" "\"name\": \"buildapp\"")
-execute_process(
-  COMMAND "${DOCTOR}" lint "${WORK}/a.report"
-  RESULT_VARIABLE rc
-  OUTPUT_VARIABLE o
-  ERROR_VARIABLE e)
-if(rc EQUAL 2)
-  message(FATAL_ERROR "doctor does not read the report:\n${o}${e}")
+if(DOCTOR) # a build may have gen alone (CF_TOOLS)
+  execute_process(
+    COMMAND "${DOCTOR}" lint "${WORK}/a.report"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE o
+    ERROR_VARIABLE e)
+  if(rc EQUAL 2)
+    message(FATAL_ERROR "doctor does not read the report:\n${o}${e}")
+  endif()
 endif()
 
 # What the contract refuses is 1 and writes nothing; what cannot be used is 2.

@@ -23,6 +23,8 @@
 
 #include <string.h>
 
+#if CF_WITH_SEARCH
+
 #define APPF_DIRS_MAX 3
 
 typedef enum appf_kind { APPF_FILE, APPF_DROPIN, APPF_PROFILE } appf_kind;
@@ -38,6 +40,8 @@ typedef struct appf_ctx {
     size_t          cap;
     size_t          n;
 } appf_ctx;
+
+#endif /* CF_WITH_SEARCH */
 
 static int appf_lower(int ch) {
     return ((ch >= 'A') && (ch <= 'Z')) ? (ch + 32) : ch;
@@ -78,6 +82,8 @@ static const char* appf_env(cf_app_platform platform, char* const* env,
                                       : cf_env_value(env, name, n);
     return ((v != NULL) && (*n > 0u)) ? v : NULL;
 }
+
+#if CF_WITH_SEARCH
 
 static cf_bool appf_absolute(cf_app_platform platform, const char* t, size_t n) {
     if (platform != CF_APP_WINDOWS) {
@@ -312,6 +318,24 @@ size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* envir
     }
     return ok ? c.n : (size_t)-1;
 }
+
+#else /* !CF_WITH_SEARCH */
+
+size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* environment,
+                      const char* name, const char* format, const char* profile,
+                      cf_app_place* out, size_t cap) {
+    (void)ar;
+    (void)platform;
+    (void)environment;
+    (void)name;
+    (void)format;
+    (void)profile;
+    (void)out;
+    (void)cap;
+    return (size_t)-1;
+}
+
+#endif /* CF_WITH_SEARCH */
 
 /* ------------------------------------------------------------------ *
  * The profile (D-120): a name found in the command line or the

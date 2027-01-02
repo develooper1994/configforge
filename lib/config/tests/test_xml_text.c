@@ -310,6 +310,8 @@ static void test_encodings(void) {
     static const char none[]   = "<?xml version='1.0' encoding='x-no-such'?><c/>";
     static const char wrong[]  = "<?xml version='1.0' encoding='UTF-16'?><c/>";
     static const char text[]   = "<?xml version='1.0' encoding='UTF-16'?><c a='1'/>";
+    static const char zero[] = "<?xml version='1.0' encoding='UTF-8\0\0}'?><c a='1'/>";
+    static const char odd[]  = "<?xml version='1.0' encoding='UTF-8 '?><c a='1'/>";
     char              wide[2u * sizeof text + 2u];
     int               kind;
 
@@ -319,6 +321,9 @@ static void test_encodings(void) {
     bad(high, sizeof high - 1u, CF_REASON_ENCODING, 1, 48);
     bad(none, sizeof none - 1u, CF_REASON_ENCODING, 1, 43);
     bad(wrong, sizeof wrong - 1u, CF_REASON_ENCODING, 1, 40);
+    /* a name goes on to its quote, past a zero byte too */
+    bad(zero, sizeof zero - 1u, CF_REASON_ENCODING, 1, 20);
+    bad(odd, sizeof odd - 1u, CF_REASON_ENCODING, 1, 20);
     /* UTF-16 in either order, with a mark and without. */
     for (kind = 0; kind < 4; ++kind) {
         const size_t mark = ((kind & 1) != 0) ? 2u : 0u;

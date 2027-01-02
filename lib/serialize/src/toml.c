@@ -2065,8 +2065,13 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             }
             /* From the second on: a list of one is read as any value. */
             if ((run != CF_FALSE) && toml_numeric(*s->t.p)) {
-                const cf_u32 before = count;
+                const cf_u32 before  = count;
+                cf_bool      refused = CF_FALSE;
 
+                count += (cf_u32)cfi_text_numbers(&s->t, s->file, s->out, &refused);
+                if (refused != CF_FALSE) {
+                    return toml_fail(s, s->t.p, CF_REASON_KEY, "not a valid key");
+                }
                 if (!toml_numbers(s, &count, &at_value)) {
                     return CF_FALSE;
                 }

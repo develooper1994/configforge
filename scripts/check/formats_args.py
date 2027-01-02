@@ -54,7 +54,7 @@ DECLARED = re.compile(
 
 
 def sources(root):
-    for top in ("lib", "tools"):
+    for top in ("lib", "doctor", "tools"):
         for base, dirs, names in os.walk(os.path.join(root, top)):
             dirs.sort()
             for name in sorted(names):
@@ -210,7 +210,7 @@ def types(root, build, files, where):
         return ["no source of lib/ or tools/ is in compile_commands.json"], 0
     scratch = tempfile.mkdtemp(prefix="formats-", dir=build)
     try:
-        for top in ("lib", "tools"):
+        for top in ("lib", "doctor", "tools"):
             shutil.copytree(
                 os.path.join(root, top),
                 os.path.join(scratch, top),
@@ -230,7 +230,7 @@ def types(root, build, files, where):
                     skip = word == "-o"
                 elif not word.startswith(("-W", "-pedantic", "-O", "-M", "-f")):
                     for name in names:
-                        for top in ("lib", "tools"):
+                        for top in ("lib", "doctor", "tools"):
                             word = word.replace(f"{name}/{top}/", f"{scratch}/{top}/")
                     line.append(word)
             if f"{scratch}/{path}" not in line:

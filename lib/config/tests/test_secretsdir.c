@@ -14,7 +14,7 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
 
 static void test_reads(void) {
     cf_error    err = CF_ERROR_INIT;
@@ -95,15 +95,16 @@ static void test_disabled(void) {
 
     cf_builder_secrets(b, "secrets", CF_RANK_ENV, "cf_secrets", NULL, CF_FILE_OPTIONAL);
     c = cf_builder_create(b, &err);
-    check(c == NULL, "a secrets directory is refused without CF_WITH_DIR");
-    has(err.message, "CF_WITH_DIR", "and the error names the option");
+    check(c == NULL, "a secrets directory is refused in a build without it");
+    has(err.message, CF_WITH_SECRETS ? "CF_WITH_DIR" : "CF_WITH_SECRETS",
+        "and the error names the option");
     cf_config_free(c);
 }
 
-#endif /* CF_WITH_DIR */
+#endif /* CF_WITH_DIR && CF_WITH_SECRETS */
 
 int main(void) {
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
     if (cf_platform_has_dir_list()) {
         test_reads();
         test_refuses();

@@ -47,7 +47,7 @@ endforeach()
 
 execute_process(
   COMMAND ${SEMGREP} scan --config .semgrep --error --quiet ${common} lib
-          tools/doctor/include
+          doctor/include
   WORKING_DIRECTORY "${SRC}"
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
@@ -62,6 +62,8 @@ file(
   files
   "${SRC}/lib/*.c"
   "${SRC}/lib/*.h"
+  "${SRC}/doctor/*.c"
+  "${SRC}/doctor/*.h"
   "${SRC}/tools/*.c"
   "${SRC}/tools/*.h")
 set(bad 0)

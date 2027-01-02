@@ -348,7 +348,7 @@ static void test_encoding() {
     std::remove("cf_wrapper_enc.ini");
 }
 
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
 /* NULL unsets it. Windows' _putenv_s removes a variable set to "". */
 static void creds_set(const char* value) {
 #if defined(_WIN32)
@@ -361,7 +361,7 @@ static void creds_set(const char* value) {
     }
 #endif
 }
-#endif /* CF_WITH_DIR */
+#endif /* CF_WITH_DIR && CF_WITH_SECRETS */
 
 #define CF_T_TEXT2(x) #x
 #define CF_T_TEXT(x) CF_T_TEXT2(x)
@@ -371,7 +371,7 @@ static void creds_set(const char* value) {
    side in one directory, so each has a file, and a key, of its own, and
    none removes it: another may be reading the directory. */
 static void test_directories() {
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
     if (!cf_platform_has_dir_list() || !cf_platform_has_environ()) {
         std::puts("skipped: no directory listing or environment");
         return;

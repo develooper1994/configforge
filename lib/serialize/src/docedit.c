@@ -405,7 +405,7 @@ static cf_bool view_add(doc_view* v, const cf_dom_node* node, size_t up) {
     }
     if (e->kind == CF_DOM_SCALAR) {
         (void)cf_dom_value(node, &e->value);
-        e->textual = cfi_dom_textual(node);
+        e->textual = cf_dom_textual(node);
     }
     ++v->n;
     return CF_TRUE;

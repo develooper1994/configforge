@@ -123,7 +123,7 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
                 return sealed(*kind, reason, rcap);
             }
             (void)cf_fmt(reason, rcap, "not in the format %s",
-                         cfi_text_format_name(d->format));
+                         cf_text_format_name(d->format));
             return reason;
         }
         if (d->allowed != NULL) {

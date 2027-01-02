@@ -1763,7 +1763,7 @@ static cf_bool emit_is_array(const cf_keyspace* ks, size_t lo, size_t hi, size_t
 
 static cf_bool emit_textual(const emit_ctx* f, const cf_candidate* c) {
     if ((c->flags & CF_CAND_NUMBER_TEXT) != 0) {
-        return CFI_TEXTUAL_NUMBER;
+        return CF_TEXTUAL_NUMBER;
     }
     return (f != NULL && f->writeback && (c->flags & CF_CAND_TEXTUAL) != 0) ? CF_TRUE
                                                                             : CF_FALSE;

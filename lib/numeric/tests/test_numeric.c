@@ -86,6 +86,21 @@ static void test_u64(void) {
     check(cf_text_to_u64("18446744073709551615", 20, &v, NULL) && v == CF_U64_MAX,
           "parse u64 max");
     check(!cf_text_to_u64("18446744073709551616", 20, &v, NULL), "reject u64 max+1");
+    {
+        size_t end = 99;
+
+        v = 7;
+        check(!cf_text_to_u64("12a", 3, &v, NULL) && v == 7, "all of it is digits");
+        check(cf_text_to_u64("12]", 3, &v, &end) && v == 12 && end == 2,
+              "or as many as there are");
+        end = 99;
+        check(
+            !cf_text_to_u64("-1", 2, &v, &end) && !cf_text_to_u64("+1", 2, &v, &end) &&
+                !cf_text_to_u64(" 1", 2, &v, &end) &&
+                !cf_text_to_u64("", 0, &v, &end) && !cf_text_to_u64(NULL, 1, &v, &end),
+            "no sign, no space, not nothing");
+        check(v == 12 && end == 99, "and a refusal writes nothing");
+    }
 }
 
 static void test_small_buffer(void) {

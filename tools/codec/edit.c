@@ -2,14 +2,11 @@
  * edit.c - `configforge codec get`, `set`, `unset` (F-3i) and `uncomment`
  * (F-3j): one value of a document read, changed or removed, or its comments cut,
  * every other byte as it was (D-129, D-226). C89.
- *
- * This file sees the library's internal tier, for the engine of
- * cf_docedit_engine.h: see CMakeLists.txt.
  */
 
 #include "codec.h"
 
-#include "configforge/cf_docedit_engine.h"
+#include "configforge/cf_docedit.h"
 #include "configforge/cf_dom.h"
 #include "configforge/cf_numeric.h"
 
@@ -204,7 +201,7 @@ static const char* ed_type(const char* s, const cf_codec* c, const cf_dom_node* 
         return "text";
     }
     if (now != NULL && cf_dom_value(now, &v) && v.type == CF_TYPE_TEXT &&
-        !(yaml && cfi_dom_textual(now) &&
+        !(yaml && cf_dom_textual(now) &&
           strcmp(codec_reads_as(v.u.t.p), "text") != 0)) {
         return "text";
     }
@@ -242,11 +239,11 @@ static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blo
                      const cf_dom* dom, const char* method, cf_arena* ar) {
     static const char* const cmds[] = {"codec get", "codec set", "codec unset",
                                        "codec uncomment"};
-    const cf_doc_editor*     ed     = cfi_doc_editor_for(c);
     const char*              to     = (a->out != NULL) ? a->out : a->at[0];
     const char*              bytes;
     static cf_error          err = CF_ERROR_INIT; /* the frames stay under 2 KB */
     cf_doc_change            ch;
+    cf_docedit_options       how;
     char*                    out;
     size_t                   n;
     int                      rc = 0;
@@ -260,9 +257,11 @@ static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blo
             return rc;
         }
     }
-    if (!((op == ED_UNCOMMENT)
-              ? cfi_docedit_bare(c, ed, in, NULL, 0u, NULL, &out, &n, &err)
-              : cfi_docedit(c, ed, in, &ch, 1u, NULL, &out, &n, &err))) {
+    cf_docedit_options_init(&how);
+    how.codec    = c;
+    how.comments = (op == ED_UNCOMMENT) ? CF_COMMENTS_DROP : CF_COMMENTS_KEEP;
+    if (!cf_docedit_bytes(NULL, in->p, in->n, &ch, (op == ED_UNCOMMENT) ? 0u : 1u, &out,
+                          &n, &how, &err)) {
         fprintf(stderr, "%s: ", cmds[op]);
         tool_line(stderr, err.message);
         /* The document reads, so a source's error is the check's. */
@@ -285,7 +284,7 @@ static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blo
     if (rc == 0) {
         rc = codec_write_bytes((strcmp(to, "-") == 0) ? NULL : to, bytes, n);
     }
-    cf_default_allocator()->release(cf_default_allocator()->ctx, out);
+    cf_docedit_free(out);
     return rc;
 }
 

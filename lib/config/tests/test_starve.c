@@ -256,6 +256,8 @@ static stage run_all_in(char* buf, size_t cap, cf_u64* digest, size_t* used,
     cf_builder_file(b, "app.ini", CF_RANK_USER_FILE, "cf_starve.ini", NULL, 0);
 #if CF_WITH_DIR
     cf_builder_dir(b, "conf.d", 25, "cf_starve.d", NULL, CF_OPTIONAL);
+#endif
+#if CF_WITH_DIR && CF_WITH_SECRETS
     cf_builder_secrets(b, "secrets", 5, "cf_starve_secrets", NULL, CF_OPTIONAL);
 #endif
     cf_builder_memory(b, "mem", CF_RANK_SYS_FILE, s_mem, 2);
@@ -294,7 +296,7 @@ static stage run_all_in(char* buf, size_t cap, cf_u64* digest, size_t* used,
     check(strcmp(cf_get_text(c, "log.level", ""), "debug") == 0, "the .env read");
     check(cf_get_int(c, "cache.size", 0) == 32, "a refused value fell back");
     check(strcmp(cf_get_text(c, "app.name", ""), "legacy") == 0, "a renamed key fed");
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
     if (cf_platform_has_dir_list()) {
         check(strcmp(cf_get_text(c, "db.password", ""), "hunter2") == 0,
               "the secrets read");

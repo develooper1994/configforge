@@ -3,7 +3,7 @@
    path ["a"][i]. Each member of an indexed table is an entry, and each
    indexed array is one entry. Only one indexed level is supported. */
 #include "../args.h"
-#include "configforge/cf_define.h"
+#include "configforge/cf_contract.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
 #include "../say.h"
@@ -527,11 +527,11 @@ static void path_segments(const node* n, const seg** out) {
 
 /* The contract's definition for an entry whose path is all names without a
    dot (nothing inside an array of tables or of arrays), or NULL. */
-static const cf_def* entry_def(const cf_defset* ds, const entry* e) {
+static const cf_def* entry_def(const cf_contract* ct, const entry* e) {
     char       key[CF_KEY_MAX];
     const seg* path[DIFF_SEGMENTS];
     size_t     len = 0, i;
-    if (ds == NULL) {
+    if (ct == NULL) {
         return NULL;
     }
     key[0] = '\0'; /* the root has no segment, and no definition */
@@ -548,7 +548,7 @@ static const cf_def* entry_def(const cf_defset* ds, const entry* e) {
         memcpy(key + len, g->p, g->n);
         len += g->n;
     }
-    return cf_defset_find(ds, key, len);
+    return cf_contract_find(ct, key, len);
 }
 
 /* A text in the definition's unit becomes the int in its base; a text that
@@ -677,11 +677,11 @@ static unsigned flags_for_def(const cf_def* d, const entry* e, cf_bool judge) {
     return flags;
 }
 
-static unsigned entry_flags(const cf_defset* ds, const entry* e, cf_bool judge) {
-    return flags_for_def(entry_def(ds, e), e, judge);
+static unsigned entry_flags(const cf_contract* ct, const entry* e, cf_bool judge) {
+    return flags_for_def(entry_def(ct, e), e, judge);
 }
 
-static int compare(const cf_defset* ds, const side* left, const side* right) {
+static int compare(const cf_contract* ct, const side* left, const side* right) {
     size_t i = 0, j = 0;
     int    rc = 0;
     while (i < left->count || j < right->count) {
@@ -693,12 +693,12 @@ static int compare(const cf_defset* ds, const side* left, const side* right) {
             kind = "removed";
         } else if (order > 0) {
             kind = "added";
-        } else if (!entry_equal(entry_def(ds, a), a, b)) {
+        } else if (!entry_equal(entry_def(ct, a), a, b)) {
             kind = "changed";
         }
         if (kind != NULL) {
             if (!write_change(kind, order > 0 ? b : a,
-                              entry_flags(ds, order >= 0 ? b : a,
+                              entry_flags(ct, order >= 0 ? b : a,
                                           order >= 0 ? CF_TRUE : CF_FALSE))) {
                 return 2;
             }
@@ -788,9 +788,9 @@ static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfir
     return putchar('\n') == EOF ? CF_FALSE : CF_TRUE;
 }
 
-/* N-way merge over the sorted entries: a cursor a file. `ds`, when not
+/* N-way merge over the sorted entries: a cursor a file. `ct`, when not
    NULL, is the contract each file's value is judged by (C-12). */
-static int drift(const cf_defset* ds, const char* format, char** files, size_t n) {
+static int drift(const cf_contract* ct, const char* format, char** files, size_t n) {
     side*         sides   = (side*)calloc(n, sizeof *sides);
     size_t*       cur     = (size_t*)calloc(n, sizeof *cur);
     size_t*       gid     = (size_t*)calloc(n, sizeof *gid);
@@ -798,12 +798,12 @@ static int drift(const cf_defset* ds, const char* format, char** files, size_t n
     size_t*       gsize   = (size_t*)calloc(n, sizeof *gsize);
     const entry** grep    = (const entry**)calloc(n, sizeof *grep);
     cf_bool*      gabsent = (cf_bool*)calloc(n, sizeof *gabsent);
-    cf_bool*      refused = ds != NULL ? (cf_bool*)calloc(n, sizeof *refused) : NULL;
+    cf_bool*      refused = ct != NULL ? (cf_bool*)calloc(n, sizeof *refused) : NULL;
     size_t        k;
     int           rc = 2;
     if (sides == NULL || cur == NULL || gid == NULL || gfirst == NULL ||
         gsize == NULL || grep == NULL || gabsent == NULL ||
-        (ds != NULL && refused == NULL)) {
+        (ct != NULL && refused == NULL)) {
         (void)fputs("diff: out of memory\n", stderr);
         goto done;
     }
@@ -831,7 +831,7 @@ static int drift(const cf_defset* ds, const char* format, char** files, size_t n
             break;
         }
         /* All entries in this group have the same path, independent of kind. */
-        def = entry_def(ds, least);
+        def = entry_def(ct, least);
         for (k = 0; k < n; ++k) {
             const entry* e = cur[k] < sides[k].count ? sides[k].ordered[cur[k]] : NULL;
             size_t       g;
@@ -906,12 +906,24 @@ done:
     return rc;
 }
 
+/* The contract in a file, or NULL with the reason on stderr. */
+static cf_contract* read_contract(const char* path) {
+    cf_error     err = CF_ERROR_INIT;
+    cf_contract* ct  = cf_contract_new(NULL);
+    if (ct == NULL || !cf_contract_schema_file(ct, path, &err)) {
+        (void)fputs("diff: schema refused: ", stderr);
+        tool_line(stderr, ct == NULL ? "cannot start" : err.message);
+        cf_contract_free(ct);
+        return NULL;
+    }
+    return ct;
+}
+
 static int run_all(int argc, char** argv) {
-    const char* format = NULL;
-    const char* schema = NULL;
-    cf_arena*   arena  = NULL;
-    cf_defset   ds;
-    int         i = 2, rc;
+    const char*  format = NULL;
+    const char*  schema = NULL;
+    cf_contract* ct     = NULL;
+    int          i      = 2, rc;
     while (i < argc && argv[i][0] == '-') {
         const char** slot;
         if (strcmp(argv[i], "--") == 0) {
@@ -934,28 +946,22 @@ static int run_all(int argc, char** argv) {
     }
     /* Read as for two files, and before any of the files (C-12). */
     if (schema != NULL) {
-        cf_error err = CF_ERROR_INIT;
-        arena        = cf_arena_new(NULL, 0);
-        if (arena == NULL || !cf_defset_init(&ds, arena, 0) ||
-            !cf_defset_schema_file(&ds, schema, &err)) {
-            (void)fputs("diff: schema refused: ", stderr);
-            tool_line(stderr, arena == NULL ? "cannot start" : err.message);
-            cf_arena_free(arena);
+        ct = read_contract(schema);
+        if (ct == NULL) {
             return 2;
         }
     }
-    rc = drift(schema != NULL ? &ds : NULL, format, argv + i, (size_t)(argc - i));
-    cf_arena_free(arena);
+    rc = drift(ct, format, argv + i, (size_t)(argc - i));
+    cf_contract_free(ct);
     return rc;
 }
 
 int tool_main(int argc, char** argv) {
-    const char* formats[2] = {NULL, NULL};
-    const char* schema     = NULL;
-    side        left, right;
-    cf_arena*   schema_arena = NULL;
-    cf_defset   ds;
-    int         i = 1, ended = 0, rc = 2;
+    const char*  formats[2] = {NULL, NULL};
+    const char*  schema     = NULL;
+    side         left, right;
+    cf_contract* ct = NULL;
+    int          i = 1, ended = 0, rc = 2;
     if (argc == 2 && strcmp(argv[1], "--help") == 0) {
         usage(stdout);
         if (fflush(stdout) == EOF || ferror(stdout)) {
@@ -1004,13 +1010,8 @@ int tool_main(int argc, char** argv) {
     memset(&left, 0, sizeof left);
     memset(&right, 0, sizeof right);
     if (schema != NULL) {
-        cf_error err = CF_ERROR_INIT;
-        schema_arena = cf_arena_new(NULL, 0);
-        if (schema_arena == NULL || !cf_defset_init(&ds, schema_arena, 0) ||
-            !cf_defset_schema_file(&ds, schema, &err)) {
-            (void)fputs("diff: schema refused: ", stderr);
-            tool_line(stderr, schema_arena == NULL ? "cannot start" : err.message);
-            cf_arena_free(schema_arena);
+        ct = read_contract(schema);
+        if (ct == NULL) {
             return 2;
         }
     }
@@ -1019,13 +1020,13 @@ int tool_main(int argc, char** argv) {
     } else if (!read_side(&right, argv[i + 1], formats[1])) {
         refused_input("right input", &right);
     } else {
-        rc = compare(schema != NULL ? &ds : NULL, &left, &right);
+        rc = compare(ct, &left, &right);
         if (rc == 2) {
             (void)fputs("diff: cannot write output\n", stderr);
         }
     }
     cf_arena_free(right.arena);
     cf_arena_free(left.arena);
-    cf_arena_free(schema_arena);
+    cf_contract_free(ct);
     return rc;
 }

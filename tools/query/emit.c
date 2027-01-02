@@ -7,7 +7,7 @@
 
 #include "source.h"
 
-#include <configforge/cf_text.h>
+#include <configforge/cf_encoding.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -366,7 +366,7 @@ char* q_emit(const q_plan* p, char* err, size_t cap) {
     cf_sink_init(&s, text, s.len + 1u);
     export_text(&s, p);
     cf_sink_terminate(&s);
-    if (cf_text_utf8_valid(text, s.len) != s.len) {
+    if (!cf_encoding_check(NULL, text, s.len, NULL)) {
         (void)cf_fmt(err, cap,
                      "a name or a locator is not UTF-8: the manifest cannot hold it");
         free(text);

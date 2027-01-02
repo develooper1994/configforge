@@ -8,7 +8,6 @@
 #include "update.h"
 
 #include "configforge/cf_docedit.h"
-#include "configforge/cf_numeric.h"
 #include "configforge/cf_platform_file.h"
 
 #include <stdlib.h>
@@ -193,7 +192,7 @@ static int value_of(cf_value* out, const q_update* u, const q_set* set,
             ? CF_TRUE
             : CF_FALSE;
     const char* text = (set->as != NULL) ? set->as->text : set->word;
-    cf_i64      i;
+    cf_value    number;
 
     if (set->as != NULL && set->as->kind == QX_NUMBER && set->as->negated) {
         char* minus = (char*)cf_arena_alloc(u->ar, strlen(text) + 2u);
@@ -216,7 +215,9 @@ static int value_of(cf_value* out, const q_update* u, const q_set* set,
         cf_value_text(out, text, strlen(text));
     } else if (set->as == NULL) {
         cf_value_bool(out, (text[0] == 't') ? CF_TRUE : CF_FALSE);
-    } else if (cf_text_to_i64(text, strlen(text), &i, NULL)) {
+    } else if (cf_value_from_text(CF_TYPE_INT, text, strlen(text), &number)) {
+        const cf_i64 i = number.u.i;
+
         /* What `query` shows of a boolean is 0 or 1, and of a real any number. */
         cf_value_int(out, i);
         if (is == Q_BOOL && (i == 0 || i == 1)) {
@@ -228,14 +229,9 @@ static int value_of(cf_value* out, const q_update* u, const q_set* set,
         }
 #endif
     } else {
-#if CF_WITH_REAL
-        double r;
-
-        if (cf_text_to_f64(text, strlen(text), &r, NULL)) {
-            cf_value_real(out, r);
+        if (cf_value_from_text(CF_TYPE_REAL, text, strlen(text), out)) {
             return 0;
         }
-#endif
         (void)cf_fmt(err, cap, "%s: '%s' is no number this build holds", was->path,
                      text);
         return 2;
@@ -260,7 +256,7 @@ static cf_bool same(const cf_value* a, const cf_value* b) {
     }
 #if CF_WITH_REAL
     if (a->type == CF_TYPE_REAL) {
-        return (cf_f64_bits(a->u.r) == cf_f64_bits(b->u.r)) ? CF_TRUE : CF_FALSE;
+        return (memcmp(&a->u.r, &b->u.r, sizeof a->u.r) == 0) ? CF_TRUE : CF_FALSE;
     }
 #endif
     return (a->type == CF_TYPE_NULL) ? CF_TRUE : CF_FALSE;
@@ -529,8 +525,8 @@ int q_update_make(q_update* u, const q_plan* plan, const q_result* r,
             rc = 2;
         } else if (reads_back(u, &d.v, &e, out, n, lim, err, cap) != 0) {
             rc = 2;
-        } else if (write && cf_platform_write_file_if(u->e->locator, out, n, u->in.p,
-                                                      u->in.n, NULL, &why) != 1) {
+        } else if (write && !cf_file_replace_if(u->e->locator, out, n, u->in.p, u->in.n,
+                                                NULL, NULL, &why)) {
             (void)cf_fmt(err, cap, "%s: %s", u->e->locator, why.message);
             rc = 2;
         } else {

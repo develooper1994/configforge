@@ -501,11 +501,22 @@ static cf_bool guard_sink(cfi_depth_guard* g, const cf_doc_sink* out, const char
     return CF_TRUE;
 }
 
-cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out,
-                        cf_error* err) {
+/* For a sink that asks for levels of its own, apart: the guard is not small, and most
+   ask for none. */
+static CF_NOINLINE cf_bool decode_guarded(const cf_codec* c, const cf_blob* in,
+                                          const cf_doc_sink* out, cf_error* err) {
     cfi_depth_guard    g;
     const cf_doc_sink* to;
 
+    if (!guard_sink(&g, out, (in != NULL) ? in->name : NULL, err, &to)) {
+        return CF_FALSE;
+    }
+    return cfi_depth_guard_said(&g, cfi_codec_decode_raw(c, in, to, err),
+                                (in != NULL) ? in->name : NULL, err);
+}
+
+cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out,
+                        cf_error* err) {
     /* Every text codec reads UTF-8 and nothing else (D-108): XML declares
        its own encoding, and a binary format checks its text strings as it
        reads them. */
@@ -520,11 +531,7 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
         (out->max_depth == 0u)) {
         return cfi_codec_decode_raw(c, in, out, err);
     }
-    if (!guard_sink(&g, out, (in != NULL) ? in->name : NULL, err, &to)) {
-        return CF_FALSE;
-    }
-    return cfi_depth_guard_said(&g, cfi_codec_decode_raw(c, in, to, err),
-                                (in != NULL) ? in->name : NULL, err);
+    return decode_guarded(c, in, out, err);
 }
 
 cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name,
@@ -990,12 +997,12 @@ static const deeper* deeper_of(const cf_codec* c) {
 }
 #endif /* CF_WITH_EMIT */
 
-cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
+cf_bool cf_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
 #if CF_WITH_EMIT
     const deeper* const d = deeper_of(c);
 
     /* An encoder that cannot be deepened keeps the levels it was built with. */
-    if ((d != NULL) && (depth <= (size_t)CF_DEPTH_CEILING) &&
+    if ((n != NULL) && (d != NULL) && (depth <= (size_t)CF_DEPTH_CEILING) &&
         ((depth <= (size_t)CF_MAX_DEPTH) || (d->deepen != NULL))) {
         *n =
             ((depth > (size_t)CF_MAX_DEPTH) && (d->room != NULL)) ? d->room(depth) : 0u;
@@ -1005,17 +1012,19 @@ cf_bool cfi_encoder_room(const cf_codec* c, size_t depth, size_t* n) {
     (void)c;
     (void)depth;
 #endif
-    *n = 0u;
+    if (n != NULL) {
+        *n = 0u;
+    }
     return CF_FALSE;
 }
 
-cf_bool cfi_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n,
-                           size_t depth) {
+cf_bool cf_encoder_deepen(const cf_codec* c, void* state, void* room, size_t n,
+                          size_t depth) {
 #if CF_WITH_EMIT
     const deeper* const d    = deeper_of(c);
     size_t              need = 0u;
 
-    if (!cfi_encoder_room(c, depth, &need) || (n < need) || (state == NULL) ||
+    if (!cf_encoder_room(c, depth, &need) || (n < need) || (state == NULL) ||
         ((need != 0u) && (room == NULL))) {
         return CF_FALSE;
     }

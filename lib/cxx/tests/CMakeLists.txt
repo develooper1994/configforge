@@ -258,15 +258,27 @@ function(cf_load_test name source std)
   target_compile_definitions(${name} PRIVATE CF_TEST_NAME="${name}")
   add_test(NAME unit.${name} COMMAND ${name})
 endfunction()
+# The largest compile of the tree, and four of it: C++17 is optimised as the build
+# says, and the others, which are here for what their standard reads otherwise, are not
+# (D-346).
+set(CF_LOAD_PLAIN "")
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang" AND NOT MSVC)
+  set(CF_LOAD_PLAIN -O0)
+endif()
 foreach(std 11 17 20)
   if("cxx_std_${std}" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
-    cf_load_test(test_wrapper_load_cxx${std} test_wrapper_load.cpp ${std})
+    set(flags ${CF_LOAD_PLAIN})
+    if(std EQUAL 17)
+      set(flags "")
+    endif()
+    cf_load_test(test_wrapper_load_cxx${std} test_wrapper_load.cpp ${std}
+                 ${flags})
   endif()
 endforeach()
 if(TARGET test_wrapper_load_cxx11)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
     cf_load_test(test_wrapper_load_no_exceptions test_wrapper_load.cpp 11
-                 -fno-exceptions -fno-rtti)
+                 -fno-exceptions -fno-rtti ${CF_LOAD_PLAIN})
   endif()
   cf_must_not_compile(
     unit.refused.load.cxx11

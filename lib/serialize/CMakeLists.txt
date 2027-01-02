@@ -117,6 +117,7 @@ cf_component(
   base
   text
   platform:cf_platform_file.h
+  platform:cf_file.h
   SOURCES
   ${cf_serialize_sources}
   SERIALIZE_SOURCES

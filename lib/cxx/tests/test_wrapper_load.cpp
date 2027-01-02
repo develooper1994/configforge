@@ -764,7 +764,7 @@ static cf::Config window_open(const cf::Contract<Window>& w) {
 
 /* The current directory is in no project of the marker, so only it is looked in. */
 static void test_searched() {
-#if !CF_PLATFORM_NONE /* it has no directory to begin in */
+#if CF_WITH_SEARCH && !CF_PLATFORM_NONE /* it has no directory to begin in */
     static const char* const files[] = {"no.json", CF_TEST_NAME ".json", 0};
     static const char* const roots[] = {"no-such-marker", 0};
     cf::Builder              b;

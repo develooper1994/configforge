@@ -10,40 +10,42 @@ find_program(CMAKE_LINT_EXE NAMES cmake-lint)
 file(
   GLOB_RECURSE
   CF_C_SOURCES
-  "${CMAKE_SOURCE_DIR}/lib/*.c"
-  "${CMAKE_SOURCE_DIR}/lib/*.h"
-  "${CMAKE_SOURCE_DIR}/tools/doctor/include/configforge/*.h"
-  "${CMAKE_SOURCE_DIR}/lib/*.hpp"
-  "${CMAKE_SOURCE_DIR}/tests/*.c"
-  "${CMAKE_SOURCE_DIR}/tests/*.cpp"
-  "${CMAKE_SOURCE_DIR}/tools/*.c"
-  "${CMAKE_SOURCE_DIR}/examples/*.c"
-  "${CMAKE_SOURCE_DIR}/bench/*.c"
-  "${CMAKE_SOURCE_DIR}/bench/compare/*.cpp"
-  "${CMAKE_SOURCE_DIR}/bench/compare/*.h"
-  "${CMAKE_SOURCE_DIR}/bench/compare/adapters/*.cpp"
-  "${CMAKE_SOURCE_DIR}/bench/compare/size/*.cpp"
-  "${CMAKE_SOURCE_DIR}/examples/*.cpp")
+  "${CF_REPO_ROOT}/lib/*.c"
+  "${CF_REPO_ROOT}/lib/*.h"
+  "${CF_REPO_ROOT}/doctor/include/configforge/*.h"
+  "${CF_REPO_ROOT}/lib/*.hpp"
+  "${CF_REPO_ROOT}/tests/*.c"
+  "${CF_REPO_ROOT}/tests/*.cpp"
+  "${CF_REPO_ROOT}/doctor/*.c"
+  "${CF_REPO_ROOT}/tools/*.c"
+  "${CF_REPO_ROOT}/examples/*.c"
+  "${CF_REPO_ROOT}/bench/*.c"
+  "${CF_REPO_ROOT}/bench/compare/*.cpp"
+  "${CF_REPO_ROOT}/bench/compare/*.h"
+  "${CF_REPO_ROOT}/bench/compare/adapters/*.cpp"
+  "${CF_REPO_ROOT}/bench/compare/size/*.cpp"
+  "${CF_REPO_ROOT}/examples/*.cpp")
 
 # The build files are source code too, and they had drifted into three
 # styles before anything checked them.
 file(
   GLOB_RECURSE
   CF_CMAKE_SOURCES
-  "${CMAKE_SOURCE_DIR}/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/cmake/*.cmake"
-  "${CMAKE_SOURCE_DIR}/cmake/gates/*.cmake"
-  "${CMAKE_SOURCE_DIR}/scripts/*.cmake"
-  "${CMAKE_SOURCE_DIR}/lib/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/lib/*/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/lib/*.cmake"
-  "${CMAKE_SOURCE_DIR}/tests/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/tests/*/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/tools/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/tools/*/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/examples/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/examples/*/CMakeLists.txt"
-  "${CMAKE_SOURCE_DIR}/bench/CMakeLists.txt")
+  "${CF_REPO_ROOT}/CMakeLists.txt"
+  "${CF_REPO_ROOT}/cmake/*.cmake"
+  "${CF_REPO_ROOT}/cmake/gates/*.cmake"
+  "${CF_REPO_ROOT}/scripts/*.cmake"
+  "${CF_REPO_ROOT}/lib/CMakeLists.txt"
+  "${CF_REPO_ROOT}/lib/*/CMakeLists.txt"
+  "${CF_REPO_ROOT}/lib/*.cmake"
+  "${CF_REPO_ROOT}/tests/CMakeLists.txt"
+  "${CF_REPO_ROOT}/tests/*/CMakeLists.txt"
+  "${CF_REPO_ROOT}/doctor/CMakeLists.txt"
+  "${CF_REPO_ROOT}/tools/CMakeLists.txt"
+  "${CF_REPO_ROOT}/tools/*/CMakeLists.txt"
+  "${CF_REPO_ROOT}/examples/CMakeLists.txt"
+  "${CF_REPO_ROOT}/examples/*/CMakeLists.txt"
+  "${CF_REPO_ROOT}/bench/CMakeLists.txt")
 
 set(CF_FORMAT_COMMANDS)
 if(CLANG_FORMAT_EXE)
@@ -115,15 +117,15 @@ find_program(SEMGREP_EXE NAMES semgrep)
 file(
   GLOB_RECURSE
   CF_SH_SOURCES
-  "${CMAKE_SOURCE_DIR}/.clusterfuzzlite/*.sh"
-  "${CMAKE_SOURCE_DIR}/actions/*.sh"
-  "${CMAKE_SOURCE_DIR}/bindings/*.sh"
-  "${CMAKE_SOURCE_DIR}/examples/*.sh"
-  "${CMAKE_SOURCE_DIR}/packaging/*.sh"
-  "${CMAKE_SOURCE_DIR}/scripts/*.sh"
-  "${CMAKE_SOURCE_DIR}/tests/*.sh"
-  "${CMAKE_SOURCE_DIR}/tools/*.sh")
-file(GLOB CF_WORKFLOWS "${CMAKE_SOURCE_DIR}/.github/workflows/*.yml")
+  "${CF_REPO_ROOT}/.clusterfuzzlite/*.sh"
+  "${CF_REPO_ROOT}/actions/*.sh"
+  "${CF_REPO_ROOT}/bindings/*.sh"
+  "${CF_REPO_ROOT}/examples/*.sh"
+  "${CF_REPO_ROOT}/packaging/*.sh"
+  "${CF_REPO_ROOT}/scripts/*.sh"
+  "${CF_REPO_ROOT}/tests/*.sh"
+  "${CF_REPO_ROOT}/tools/*.sh")
+file(GLOB CF_WORKFLOWS "${CF_REPO_ROOT}/.github/workflows/*.yml")
 
 if(SHELLCHECK_EXE)
   add_test(NAME gate.shellcheck COMMAND ${SHELLCHECK_EXE} ${CF_SH_SOURCES})
@@ -135,23 +137,23 @@ if(RUFF_EXE)
     NAME gate.ruff
     COMMAND ${RUFF_EXE} check --no-cache bindings conanfile.py examples scripts
             tests
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    WORKING_DIRECTORY ${CF_REPO_ROOT})
 else()
   message(STATUS "ruff not found: gate.ruff skipped")
 endif()
 if(ACTIONLINT_EXE)
   add_test(NAME gate.actionlint
            COMMAND ${ACTIONLINT_EXE} -config-file
-                   ${CMAKE_SOURCE_DIR}/.github/actionlint.yaml ${CF_WORKFLOWS})
+                   ${CF_REPO_ROOT}/.github/actionlint.yaml ${CF_WORKFLOWS})
 else()
   message(STATUS "actionlint not found: gate.actionlint skipped")
 endif()
 if(CODESPELL_EXE)
   add_test(
     NAME gate.codespell
-    COMMAND ${CODESPELL_EXE} --skip=lib/*/tests docs lib tools README.md
+    COMMAND ${CODESPELL_EXE} --skip=lib/*/tests docs lib doctor tools README.md
             CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    WORKING_DIRECTORY ${CF_REPO_ROOT})
 else()
   message(STATUS "codespell not found: gate.codespell skipped")
 endif()
@@ -162,7 +164,7 @@ if(LYCHEE_EXE)
     NAME gate.links
     COMMAND ${LYCHEE_EXE} --config .lychee.toml --offline --no-progress docs
             README.md CONTRIBUTING.md CHANGELOG.md scripts/README.md
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    WORKING_DIRECTORY ${CF_REPO_ROOT})
 else()
   message(STATUS "lychee not found: gate.links skipped")
 endif()
@@ -171,8 +173,8 @@ if(SEMGREP_EXE)
   # (scripts/check/semgrep.cmake).
   add_test(
     NAME gate.semgrep
-    COMMAND ${CMAKE_COMMAND} -DSEMGREP=${SEMGREP_EXE} -DSRC=${CMAKE_SOURCE_DIR}
-            -P ${CMAKE_SOURCE_DIR}/scripts/check/semgrep.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSEMGREP=${SEMGREP_EXE} -DSRC=${CF_REPO_ROOT} -P
+            ${CF_REPO_ROOT}/scripts/check/semgrep.cmake)
 else()
   message(STATUS "semgrep not found: gate.semgrep skipped")
 endif()

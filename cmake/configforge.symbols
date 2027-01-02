@@ -74,6 +74,7 @@ cf_builder_on_invalid
 cf_builder_open
 cf_builder_overrides
 cf_builder_pattern_budget
+cf_builder_predict
 cf_builder_preferences
 cf_builder_profiles
 cf_builder_real real
@@ -119,12 +120,31 @@ cf_config_codec
 cf_config_free
 cf_config_ref
 cf_config_sizing
+cf_contract_at
+cf_contract_command
+cf_contract_count
+cf_contract_define
+cf_contract_describe
+cf_contract_find
+cf_contract_free
+cf_contract_is_length
+cf_contract_new
+cf_contract_next
+cf_contract_schema
+cf_contract_schema_file
+cf_contract_seal
+cf_contract_table_of
+cf_contract_told
+cf_contract_typed
+cf_contract_write
 cf_count
 cf_datetime_format
 cf_datetime_from_unix
 cf_datetime_parse
 cf_datetime_to_unix
 cf_def_init_sized
+cf_def_range_text
+cf_def_refusal
 cf_default_allocator
 cf_defs
 cf_defs_apply
@@ -156,6 +176,7 @@ cf_dom_next
 cf_dom_read
 cf_dom_read_within
 cf_dom_root
+cf_dom_textual
 cf_dom_value
 cf_dom_write
 cf_dom_write_within
@@ -171,8 +192,11 @@ cf_edit_set_text
 cf_edit_unset
 cf_emit
 cf_emit_file
+cf_encoder_deepen
+cf_encoder_room
 cf_encoding_by_name
 cf_encoding_check
+cf_encoding_mark
 cf_encoding_name
 cf_encoding_recode
 cf_env_key
@@ -201,6 +225,7 @@ cf_fields_read_under
 cf_file_options_init
 cf_file_replace
 cf_file_replace_deferred
+cf_file_replace_if
 cf_file_source_options_init
 cf_file_source_options_init_sized
 cf_file_sync_directory
@@ -248,10 +273,12 @@ cf_image_write
 cf_image_write_with
 cf_inspect
 cf_inspect_file
+cf_is_array_length
 cf_iter_children
 cf_iter_keys
 cf_iter_next
 cf_key_cmp
+cf_key_info_at
 cf_key_segments
 cf_key_valid
 cf_keymap_from_key
@@ -325,6 +352,11 @@ cf_pack_finish compress
 cf_pack_open compress
 cf_pack_options_init compress
 cf_pack_write compress
+cf_platform_dir_list
+cf_platform_fd_nonblock
+cf_platform_fd_read
+cf_platform_fd_write
+cf_platform_fopen
 cf_platform_has_dir_list
 cf_platform_has_environ
 cf_platform_has_fd_io
@@ -335,9 +367,16 @@ cf_platform_has_trusted_dir
 cf_platform_has_wake
 cf_platform_has_wide_args
 cf_platform_name
+cf_platform_now_ms
 cf_policy_text
 cf_port_description
 cf_profile
+cf_provenance_add
+cf_provenance_free
+cf_provenance_new
+cf_provenance_report
+cf_provenance_secret
+cf_provenance_source
 cf_read_count
 cf_reason_description
 cf_reason_name
@@ -355,6 +394,7 @@ cf_serialize_version
 cf_serialize_version_number
 cf_serve_options_init
 cf_serve_report
+cf_sha256
 cf_sink_fmt
 cf_sink_init
 cf_sink_json_string
@@ -415,7 +455,11 @@ cf_source_store_error
 cf_source_store_state_size
 cf_sources
 cf_store_set
+cf_text_format_name
+cf_text_hash
 cf_text_is_utf8
+cf_text_seed
+cf_text_to_u64
 cf_tlv_codec_sized
 cf_tracks_misreads
 cf_tracks_reads

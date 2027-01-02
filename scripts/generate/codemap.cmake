@@ -192,7 +192,8 @@ endforeach()
 file(
   GLOB_RECURSE tools
   RELATIVE "${repo}"
-  "${repo}/tools/*.c" "${repo}/tools/*.h")
+  "${repo}/doctor/*.c" "${repo}/doctor/*.h" "${repo}/tools/*.c"
+  "${repo}/tools/*.h")
 list(
   FILTER
   tools

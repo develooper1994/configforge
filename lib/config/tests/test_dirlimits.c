@@ -28,7 +28,7 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
 
 /* One file a key, numbered from 1000 so that their order is their
    number: cf_fmt has no zero padding. */
@@ -279,10 +279,10 @@ static void test_not_a_file(void) {
 }
 #endif /* CF_TEST_FIFO */
 
-#endif /* CF_WITH_DIR */
+#endif /* CF_WITH_DIR && CF_WITH_SECRETS */
 
 int main(void) {
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
     if (cf_platform_has_dir_list()) {
         test_too_many_files();
         test_too_many_secrets();

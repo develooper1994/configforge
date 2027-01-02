@@ -201,7 +201,7 @@ static cf_bool kdl_argument(cf_sink* out, const cf_value* v, cf_bool textual) {
     cfi_sink_putc(out, ' ');
     switch (v->type) {
     case CF_TYPE_TEXT:
-        if (textual == CFI_TEXTUAL_NUMBER) {
+        if (textual == CF_TEXTUAL_NUMBER) {
             return cfi_sink_literal(out, v->u.t.p, v->u.t.n);
         }
         if (cf_text_utf8_valid(v->u.t.p, v->u.t.n) != v->u.t.n) {

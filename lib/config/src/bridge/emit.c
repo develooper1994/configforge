@@ -195,7 +195,7 @@ static cf_bool emit_deepen(const cf_keyspace* ks, const cf_codec* codec, void* s
     if (most <= (size_t)CF_MAX_DEPTH) {
         return CF_TRUE;
     }
-    if (!cfi_encoder_room(codec, most, &bytes)) {
+    if (!cf_encoder_room(codec, most, &bytes)) {
         return CF_TRUE; /* it keeps its own levels, and refuses what is past them */
     }
     if (bytes != 0u) {
@@ -205,7 +205,7 @@ static cf_bool emit_deepen(const cf_keyspace* ks, const cf_codec* codec, void* s
                                 "no memory for the '%s' encoder's levels", format);
         }
     }
-    return cfi_encoder_deepen(codec, state, block, bytes, most)
+    return cf_encoder_deepen(codec, state, block, bytes, most)
                ? CF_TRUE
                : cf_error_set(err, CF_E_CAPABILITY, NULL, format,
                               "the '%s' encoder cannot write %zu levels", format, most);
@@ -402,7 +402,7 @@ static size_t emit_run_in(const cf_keyspace* ks, const cf_codec* codec,
     if (f->raw &&
         (codec == cf_codec_by_name("yaml") || codec == cf_codec_by_name("toml") ||
          codec == cf_codec_by_name("json5"))) {
-        state.head.flags |= CFI_ENCODE_TEXT_WRITEBACK;
+        state.head.flags |= CF_ENCODE_BARE_TEXT;
     } else if (literals.doubles && !f->raw) {
         state.head.flags |= CF_ENCODE_ESCAPE_REFS;
     }

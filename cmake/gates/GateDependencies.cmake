@@ -17,6 +17,7 @@ file(
   "${SRC}/lib/*/CMakeLists.txt"
   "${SRC}/tests/CMakeLists.txt"
   "${SRC}/tests/*/CMakeLists.txt"
+  "${SRC}/doctor/CMakeLists.txt"
   "${SRC}/tools/CMakeLists.txt"
   "${SRC}/tools/*/CMakeLists.txt"
   "${SRC}/examples/CMakeLists.txt"

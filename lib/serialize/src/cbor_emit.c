@@ -159,7 +159,7 @@ static cf_bool cbor_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
                                cf_bool textual, const cf_loc* at) {
     cbor_enc* e = (cbor_enc*)ctx;
 
-    if (textual == CFI_TEXTUAL_NUMBER) {
+    if (textual == CF_TEXTUAL_NUMBER) {
         return CF_FALSE; /* no form here for a number past 64 bits */
     }
     (void)at;

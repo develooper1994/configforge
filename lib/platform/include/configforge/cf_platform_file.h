@@ -3,10 +3,9 @@
  * UTF-8 path: the one thing of the platform layer that the serialization
  * library uses.
  *
- * INTERNAL (D-51): exported for ConfigForge Doctor and the tests, and
- * outside the 1.x promise. Its function is declared only under
- * CF_INTERNAL_API (D-51, D-88). cf_platform.h includes this header, so
- * everything that saw the declaration there still does.
+ * cf_platform_fopen and cf_platform_now_ms are promised (D-345). The rest is
+ * INTERNAL (D-51): exported for the tests, outside the promise, and declared
+ * only under CF_INTERNAL_API (D-88). cf_platform.h includes this header.
  *
  * It is a header of its own so that the serialization library can open a
  * file without carrying the environment, the directory listing, the
@@ -91,8 +90,17 @@ typedef struct cf_stamp {
     cf_bool present;
 } cf_stamp;
 
-#if CF_INTERNAL_API
+/* As above. Close it with fclose. (2.18)
+   Guarantee: strong. NULL and nothing is left open on failure. */
 CF_API void* cf_platform_fopen(const char* path, const char* mode);
+
+/* Milliseconds of a clock that never goes back, from an arbitrary start: the
+   difference of two is how long something took, past a change of the time of day
+   and past the counter's own end. (unsigned long)-1 where there is no clock. (2.18)
+   Guarantee: nothrow. */
+CF_API unsigned long cf_platform_now_ms(void);
+
+#if CF_INTERNAL_API
 
 /* Whether this build has files to open: CF_TRUE on posix and win32, and on
  * none unless CF_NO_STDIO is defined. A reader asks before it opens, so that
@@ -139,20 +147,12 @@ CF_API int cf_platform_write_file_with(const char* path, const void* data, size_
  * The replace refused when the file changed (D-186)
  * ------------------------------------------------------------------ */
 
-/* 1 when `path` holds exactly `size` bytes of `data`. -1 when the file no
-   longer holds `expect` (`expect_size` bytes; NULL and 0: the file must not
-   exist at publication), with `err` set (CF_E_SOURCE, "'%s' changed while it was
-   written") and the file as the other writer left it. 0 with `err` set for any other
-   failure, as cf_file_replace. */
-CF_API int cf_platform_write_file_if(const char* path, const void* data, size_t size,
-                                     const void* expect, size_t expect_size,
-                                     const cf_file_options* o, cf_error* err);
-
-/* The same, calling `between(user)` once, after the temporary is complete
-   and before the comparison: for the test, which changes the file there. No
-   global state (D-101). NULL: no call. `owner_only`: a file that was not there
-   is made with mode 0600, the temporary's own from its open, whatever the umask
-   (F-9); one that is there keeps its mode. Windows: no effect. */
+/* The core of cf_file_replace_if (cf_file.h): 1 when it is made, -1 when the file
+   no longer holds `expect`, 0 for any other failure. It calls `between(user)` once,
+   after the temporary is complete and before the comparison: for the test, which
+   changes the file there. No global state (D-101). NULL: no call. `owner_only`: a file
+   that was not there is made with mode 0600, the temporary's own from its open,
+   whatever the umask (F-9); one that is there keeps its mode. Windows: no effect. */
 CF_API int cf_platform_write_file_if_hook(const char* path, const void* data,
                                           size_t size, const void* expect,
                                           size_t expect_size, const cf_file_options* o,
@@ -172,7 +172,7 @@ CF_API int cf_platform_write_file_if_with(const char* path, const void* data,
 /* 1 when `path` is a new file that holds the data; -1 when an entry of that
    name exists, which is left as it is; 0 for any other failure. The name is
    given without replacing (POSIX link, Windows a move without replace), and
-   where that cannot be had this fails. cf_platform_write_file_if with no
+   where that cannot be had this fails. cf_file_replace_if with no
    `expect` then renames, after its check. On POSIX a `fail_at` one past the
    last step is that case, for the test of both. */
 CF_API int cf_platform_write_file_new(const char* path, const void* data, size_t size,
@@ -188,12 +188,6 @@ CF_API int cfi_file_write_private(const char* path, const void* data, size_t siz
 
 /* How many steps can fail: POSIX 6, Windows 5, none 0. */
 CF_API unsigned cf_platform_write_steps(void);
-
-/* A monotonic millisecond counter from an arbitrary start, for
-   CF_SYNC_EVERY's sync_ms: clock_gettime(CLOCK_MONOTONIC) where that is
-   defined, GetTickCount64 on Windows; (unsigned long)-1 where there is no
-   clock. */
-CF_API unsigned long cf_platform_now_ms(void);
 
 /* For the test: how many syncs this writer has issued, and the close that
    says so (cf_file_writer_close, which also reports it in *syncs when that

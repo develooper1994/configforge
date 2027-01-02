@@ -503,21 +503,28 @@ CF_NODISCARD CF_API cf_bool cfi_codec_has_tree(const cf_codec* c);
    zeroes it, and the caller may then set CF_ENCODE_ESCAPE_REFS, which has
    every ${ in a text value written as $${, as cf_emit does for the text
    formats after writing (1.5, D-91), or CF_ENCODE_COMPACT, which asks a
-   codec with CF_CODEC_COMPACT for text with no layout (2.1, D-242). */
+   codec with CF_CODEC_COMPACT for text with no layout (2.1, D-242).
+   CF_ENCODE_BARE_TEXT has the encoders of JSON5, TOML and YAML write a text given
+   with `textual` set without quotes, as its document had it: a date of TOML's, an
+   infinity. It may be set and cleared between two values, and the caller answers
+   for the text, which no encoder reads again (2.18). */
 typedef struct cf_encoder_head {
     unsigned flags;
 } cf_encoder_head;
-enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
+enum {
+    CF_ENCODE_ESCAPE_REFS = 1u << 0,
+    CF_ENCODE_COMPACT     = 1u << 1,
+    CF_ENCODE_BARE_TEXT   = 1u << 2
+};
+/* What an encoder's scalar gets as `textual` for a text that is a number's
+   literal, one past the range kept as text (D-241): written bare. Any other
+   encoder sees text a textual source wrote. (2.18) */
+#define CF_TEXTUAL_NUMBER ((cf_bool)2)
+
 #if CF_INTERNAL_API
-#define CFI_ENCODE_TEXT_WRITEBACK (1u << 2)
 /* The configuration written was read with a raised key limit, so a TOML key
    longer than a default reader takes is written. */
 #define CFI_ENCODE_LONG_KEYS (1u << 3)
-
-/* What an encoder's scalar gets as `textual` for a text that is a number's
-   literal, one past the range kept as text (D-241): written bare. Any other
-   encoder sees text a textual source wrote. */
-#define CFI_TEXTUAL_NUMBER ((cf_bool)2)
 
 /* The literal of a number, as a reader of any format took it, written as
    the one spelling JSON, TOML and YAML share: no sign '+', no underscore,
@@ -536,18 +543,17 @@ void cfi_sink_indent(cf_sink* out, size_t levels);
 void cfi_sink_text_refs(cf_sink* out, const char* p, size_t n, size_t extra);
 #endif
 
-#if CF_INTERNAL_API
-/* An encoder's levels past the build's (D-331). cfi_encoder_room says in *n the
-   bytes of room `c` needs to write a document of `depth` levels, CF_FALSE when it
-   cannot: a codec of the program's own. cfi_encoder_deepen moves the state c's
-   encoder has just made into that room, aligned for any object, which lasts as
-   long as the state does. Writers that keep nothing by level (INI, CSV) keep
-   their own limits. */
-CF_NODISCARD CF_API cf_bool cfi_encoder_room(const cf_codec* c, size_t depth,
-                                             size_t* n);
-CF_NODISCARD CF_API cf_bool cfi_encoder_deepen(const cf_codec* c, void* state,
-                                               void* room, size_t n, size_t depth);
-#endif
+/* An encoder that `c->encoder` made writes CF_MAX_DEPTH levels. For more, up to
+   CF_DEPTH_CEILING (D-331), a program that calls it itself gives it room:
+   cf_encoder_room says in *n how many bytes a document of `depth` levels needs,
+   and cf_encoder_deepen gives them to the state the encoder has just made, before
+   the first event. `room` is aligned for any object and lasts as long as the
+   state. cf_dom_write_within does this for a tree. CF_FALSE for a codec of the
+   program's own, and for a writer that keeps its own limits (INI, CSV). (2.18)
+   Guarantee: strong. The state stays as it was on CF_FALSE. */
+CF_NODISCARD CF_API cf_bool cf_encoder_room(const cf_codec* c, size_t depth, size_t* n);
+CF_NODISCARD CF_API cf_bool cf_encoder_deepen(const cf_codec* c, void* state,
+                                              void* room, size_t n, size_t depth);
 
 /* Compiled-in codecs only. NULL when the format exists but this build
    left it out, which the caller must report rather than ignore: a

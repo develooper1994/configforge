@@ -7,8 +7,6 @@
 #include "provider.h"
 #include "update.h"
 
-#include "configforge/cf_numeric.h"
-
 #include <float.h>
 #include <string.h>
 
@@ -77,9 +75,9 @@ static int real_of(q_datum* d, const q_update* u, const q_column* c, double r,
 
 static int number_of(q_datum* d, const q_update* u, const q_column* c, const char* text,
                      cf_bool negated, char* err, size_t cap) {
-    char    signed_text[64];
-    cf_bool whole = (text[strspn(text, "0123456789")] == '\0') ? CF_TRUE : CF_FALSE;
-    cf_i64  i;
+    char     signed_text[64];
+    cf_bool  whole = (text[strspn(text, "0123456789")] == '\0') ? CF_TRUE : CF_FALSE;
+    cf_value v;
 
     if (strlen(text) + 2u > sizeof signed_text) {
         return no_fit(u, c, "a number of so many digits", err, cap);
@@ -88,7 +86,9 @@ static int number_of(q_datum* d, const q_update* u, const q_column* c, const cha
     if (c->takes == Q_T_TEXT || c->takes == Q_T_BLOB) {
         return no_fit(u, c, "a number", err, cap);
     }
-    if (whole && cf_text_to_i64(signed_text, strlen(signed_text), &i, NULL)) {
+    if (whole &&
+        cf_value_from_text(CF_TYPE_INT, signed_text, strlen(signed_text), &v)) {
+        const cf_i64 i = v.u.i;
         const cf_i64 half =
             (c->width != 0u && c->width < 8u) ? (cf_i64)1 << (8u * c->width - 1u) : 0;
 
@@ -113,9 +113,9 @@ static int number_of(q_datum* d, const q_update* u, const q_column* c, const cha
     }
 #if CF_WITH_REAL
     {
-        double r;
+        if (cf_value_from_text(CF_TYPE_REAL, signed_text, strlen(signed_text), &v)) {
+            const double r = v.u.r;
 
-        if (cf_text_to_f64(signed_text, strlen(signed_text), &r, NULL)) {
             if (c->takes == Q_T_NUMERIC && r > -9.2e18 && r < 9.2e18 &&
                 (double)(cf_i64)r == r) {
                 d->kind = Q_D_INT; /* which is what the column makes of it */

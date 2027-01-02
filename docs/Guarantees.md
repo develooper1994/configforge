@@ -234,6 +234,7 @@ allocation words (the default where its header says none).
 | `cf_builder_open` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_overrides` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_pattern_budget` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_builder_predict` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_preferences` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_profiles` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_real` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -279,12 +280,31 @@ allocation words (the default where its header says none).
 | `cf_config_free` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_config_ref` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_config_sizing` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_at` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_command` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_count` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_define` | `cf_contract.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_describe` | `cf_contract.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_find` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_free` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_is_length` | `cf_contract.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_new` | `cf_contract.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_next` | `cf_contract.h` | strong | distinct objects | unsafe | may |
+| `cf_contract_schema` | `cf_contract.h` | basic | distinct objects | unsafe | may |
+| `cf_contract_schema_file` | `cf_contract.h` | basic | distinct objects | unsafe | may |
+| `cf_contract_seal` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_table_of` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_told` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_typed` | `cf_contract.h` | nothrow | distinct objects | unsafe | may |
+| `cf_contract_write` | `cf_contract.h` | strong | distinct objects | unsafe | may |
 | `cf_count` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_datetime_format` | `cf_numeric.h` | nothrow | distinct objects | unsafe | may |
 | `cf_datetime_from_unix` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_datetime_parse` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_datetime_to_unix` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_def_init_sized` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
+| `cf_def_range_text` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
+| `cf_def_refusal` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_default_allocator` | `cf_alloc.h` | nothrow | distinct objects | unsafe | may |
 | `cf_defs` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_defs_apply` | `cf_define.h` | basic | distinct objects | unsafe | may |
@@ -316,6 +336,7 @@ allocation words (the default where its header says none).
 | `cf_dom_read` | `cf_dom.h` | strong | distinct objects | unsafe | may |
 | `cf_dom_read_within` | `cf_dom.h` | strong | distinct objects | unsafe | may |
 | `cf_dom_root` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_textual` | `cf_dom.h` | strong | distinct objects | unsafe | may |
 | `cf_dom_value` | `cf_dom.h` | strong | distinct objects | unsafe | may |
 | `cf_dom_write` | `cf_dom.h` | basic | distinct objects | unsafe | may |
 | `cf_dom_write_within` | `cf_dom.h` | basic | distinct objects | unsafe | may |
@@ -331,8 +352,11 @@ allocation words (the default where its header says none).
 | `cf_edit_unset` | `cf_edit.h` | basic | distinct objects | unsafe | may |
 | `cf_emit` | `cf_emit.h` | strong | distinct objects | unsafe | may |
 | `cf_emit_file` | `cf_emit.h` | strong | distinct objects | unsafe | may |
+| `cf_encoder_deepen` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
+| `cf_encoder_room` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_encoding_by_name` | `cf_encoding.h` | strong | distinct objects | unsafe | may |
 | `cf_encoding_check` | `cf_encoding.h` | strong | distinct objects | unsafe | may |
+| `cf_encoding_mark` | `cf_encoding.h` | strong | distinct objects | unsafe | may |
 | `cf_encoding_name` | `cf_encoding.h` | nothrow | distinct objects | unsafe | may |
 | `cf_encoding_recode` | `cf_encoding.h` | strong | distinct objects | unsafe | may |
 | `cf_env_key` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
@@ -361,6 +385,7 @@ allocation words (the default where its header says none).
 | `cf_file_options_init` | `cf_file.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_replace` | `cf_file.h` | strong | distinct objects | unsafe | may |
 | `cf_file_replace_deferred` | `cf_file.h` | strong | distinct objects | unsafe | may |
+| `cf_file_replace_if` | `cf_file.h` | strong | distinct objects | unsafe | may |
 | `cf_file_source_options_init` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_source_options_init_sized` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_sync_directory` | `cf_file.h` | strong | distinct objects | unsafe | may |
@@ -408,10 +433,12 @@ allocation words (the default where its header says none).
 | `cf_image_write_with` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
+| `cf_is_array_length` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_children` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_keys` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_next` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_key_cmp` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
+| `cf_key_info_at` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_key_segments` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
 | `cf_key_valid` | `cf_error.h` | strong | safe | safe | none |
 | `cf_keymap_from_key` | `cf_entry.h` | nothrow | distinct objects | unsafe | may |
@@ -485,6 +512,11 @@ allocation words (the default where its header says none).
 | `cf_pack_open` | `cf_compress.h` | strong | distinct objects | unsafe | may |
 | `cf_pack_options_init` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_pack_write` | `cf_compress.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_dir_list` | `cf_platform.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_fd_nonblock` | `cf_platform.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_fd_read` | `cf_platform.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_fd_write` | `cf_platform.h` | basic | distinct objects | unsafe | may |
+| `cf_platform_fopen` | `cf_platform_file.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_dir_list` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_environ` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_fd_io` | `cf_platform.h` | strong | distinct objects | unsafe | may |
@@ -495,9 +527,16 @@ allocation words (the default where its header says none).
 | `cf_platform_has_wake` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_wide_args` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_name` | `cf_platform.h` | nothrow | distinct objects | unsafe | may |
+| `cf_platform_now_ms` | `cf_platform_file.h` | nothrow | distinct objects | unsafe | may |
 | `cf_policy_text` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_port_description` | `cf_port.h` | nothrow | distinct objects | unsafe | may |
 | `cf_profile` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_provenance_add` | `cf_provenance.h` | strong | distinct objects | unsafe | may |
+| `cf_provenance_free` | `cf_provenance.h` | nothrow | distinct objects | unsafe | may |
+| `cf_provenance_new` | `cf_provenance.h` | strong | distinct objects | unsafe | may |
+| `cf_provenance_report` | `cf_provenance.h` | basic | distinct objects | unsafe | may |
+| `cf_provenance_secret` | `cf_provenance.h` | strong | distinct objects | unsafe | may |
+| `cf_provenance_source` | `cf_provenance.h` | strong | distinct objects | unsafe | may |
 | `cf_read_count` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_reason_description` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
 | `cf_reason_name` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
@@ -515,6 +554,7 @@ allocation words (the default where its header says none).
 | `cf_serialize_version_number` | `cf_serialize_version.h` | nothrow | distinct objects | unsafe | may |
 | `cf_serve_options_init` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_serve_report` | `configforge.h` | basic | safe | unsafe | may |
+| `cf_sha256` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
 | `cf_sink_fmt` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_sink_init` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_sink_json_string` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
@@ -575,7 +615,11 @@ allocation words (the default where its header says none).
 | `cf_source_store_state_size` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_sources` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_store_set` | `cf_source.h` | basic | distinct objects | unsafe | may |
+| `cf_text_format_name` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
+| `cf_text_hash` | `cf_text.h` | nothrow | distinct objects | unsafe | may |
 | `cf_text_is_utf8` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
+| `cf_text_seed` | `cf_text.h` | nothrow | distinct objects | unsafe | may |
+| `cf_text_to_u64` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_tlv_codec_sized` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_tracks_misreads` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_tracks_reads` | `configforge.h` | strong | distinct objects | unsafe | may |
@@ -630,7 +674,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 204, strong 156, basic 107, not yet 0
+nothrow 221, strong 175, basic 115, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

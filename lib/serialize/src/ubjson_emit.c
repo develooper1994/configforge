@@ -92,7 +92,7 @@ static cf_bool ub_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     ub_enc* e = (ub_enc*)ctx;
 
     (void)at;
-    if ((e->depth < 0) || (textual == CFI_TEXTUAL_NUMBER)) {
+    if ((e->depth < 0) || (textual == CF_TEXTUAL_NUMBER)) {
         return CF_FALSE; /* no form here for a number past 64 bits */
     }
     if (cfi_value_nonfinite(v)) {

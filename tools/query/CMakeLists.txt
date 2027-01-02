@@ -1,7 +1,7 @@
 # configforge-query (Y-43, Y-44, D-246): one read-only SQL statement over
 # documents read by ConfigForge's own readers and SQLite tables. Its SQLite
 # dependency is private. Reuse the SDK store's SQLite when both need it.
-if(CF_WITH_SQLITE)
+if(CF_WITH_SQLITE AND CF_SQLITE_LIBRARY)
   set(query_sqlite_include "${CF_SQLITE_INCLUDE_DIR}")
   set(query_sqlite_library "${CF_SQLITE_LIBRARY}")
 else()
@@ -51,9 +51,8 @@ add_executable(
   ../node_path.c
   ../args.c)
 target_compile_definitions(
-  configforge_query PRIVATE CF_INTERNAL_API=1
-                            $<$<BOOL:${CF_QUERY_HARD_HEAP}>:Q_HARD_HEAP=1>)
-target_link_libraries(configforge_query PRIVATE configforge
+  configforge_query PRIVATE $<$<BOOL:${CF_QUERY_HARD_HEAP}>:Q_HARD_HEAP=1>)
+target_link_libraries(configforge_query PRIVATE ConfigForge::configforge
                                                 configforge_query_sqlite)
 # Y-45: a PostgreSQL table, through libpq. The tool's own option: the library
 # and its profiles gain nothing from it.
@@ -104,8 +103,8 @@ if(WIN32 AND BUILD_SHARED_LIBS)
     TARGET configforge_query
     POST_BUILD
     COMMAND
-      ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:configforge_serialize>
-      $<TARGET_FILE:configforge> $<TARGET_FILE_DIR:configforge_query>
+      ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:ConfigForge::configforge_serialize>
+      $<TARGET_FILE:ConfigForge::configforge> $<TARGET_FILE_DIR:configforge_query>
     VERBATIM)
 endif()
 # An installed shared build finds the library by its run path.

@@ -48,12 +48,8 @@
 #include <string.h>
 
 #include "adapters.h"
-#include "../say.h"
 
 #define SYSD_SOURCES CF_MAX_SOURCES
-
-static const cf_source_vtable systemd_vt = {
-    sizeof(cf_source_vtable), "systemd", NULL, NULL, NULL, NULL, NULL};
 
 static int systemd_usage(void) {
     fputs("doctor import-systemd [--full] [--profile <name>]\n"
@@ -90,28 +86,23 @@ static size_t systemd_key(const char* sect, size_t sn, const char* name, size_t 
 }
 
 int doctor_import_systemd(int argc, char** argv) {
-    static char      line[8192];
-    static char      joined[16384];
-    static char      section[CF_KEY_MAX];
-    static char      key[CF_KEY_MAX];
-    static char      at[CF_PATH_MAX + 32];
-    static char      first_skipped[CF_KEY_MAX];
-    static char*     names[SYSD_SOURCES];
-    static cf_source src[SYSD_SOURCES];
-    const cf_source* view[SYSD_SOURCES];
-    cf_arena*        ar = cf_arena_new(NULL, 1 << 16);
-    cf_keyspace      ks;
-    cf_defset        ds;
-    cf_source_view   sv;
-    cf_report_info   info    = CF_REPORT_INFO_INIT;
-    cf_bool          full    = CF_FALSE;
-    const char*      profile = NULL;
-    int              lineno = 0, header = 0, k;
-    int              file   = -1;
-    cf_bool          blank  = CF_TRUE; /* the start counts as after one */
-    size_t           seclen = 0, jlen = 0, i, n;
-    unsigned long    skipped = 0;
-    char*            out;
+    static char    line[8192];
+    static char    joined[16384];
+    static char    section[CF_KEY_MAX];
+    static char    key[CF_KEY_MAX];
+    static char    at[CF_PATH_MAX + 32];
+    static char    first_skipped[CF_KEY_MAX];
+    static char*   names[SYSD_SOURCES];
+    cf_arena*      ar      = cf_arena_new(NULL, 1 << 16);
+    cf_provenance* pv      = cf_provenance_new(NULL);
+    cf_report_info info    = CF_REPORT_INFO_INIT;
+    cf_bool        full    = CF_FALSE;
+    const char*    profile = NULL;
+    int            lineno = 0, header = 0, k;
+    int            file   = -1;
+    cf_bool        blank  = CF_TRUE; /* the start counts as after one */
+    size_t         seclen = 0, jlen = 0;
+    unsigned long  skipped = 0;
 
     for (k = 0; k < argc; ++k) {
         if (strcmp(argv[k], "--full") == 0) {
@@ -120,12 +111,14 @@ int doctor_import_systemd(int argc, char** argv) {
             profile = argv[++k];
         } else {
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return systemd_usage();
         }
     }
-    if (ar == NULL || !cf_ks_init(&ks, ar, 256) || !cf_defset_init(&ds, ar, 256)) {
+    if (ar == NULL || pv == NULL || (!full && !cf_provenance_secret(pv, NULL, 0))) {
         fprintf(stderr, "doctor: cannot start\n");
         cf_arena_free(ar);
+        cf_provenance_free(pv);
         return 3;
     }
     first_skipped[0] = '\0';
@@ -142,6 +135,7 @@ int doctor_import_systemd(int argc, char** argv) {
             fprintf(stderr, "doctor: stdin:%d: longer than %u bytes\n", lineno,
                     (unsigned)sizeof line);
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
         while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
@@ -155,12 +149,14 @@ int doctor_import_systemd(int argc, char** argv) {
                 fprintf(stderr, "doctor: stdin:%d: more than %d files\n", lineno,
                         SYSD_SOURCES);
                 cf_arena_free(ar);
+                cf_provenance_free(pv);
                 return 2;
             }
             names[++file] = cf_arena_dup(ar, line + 2, len - 2);
             if (names[file] == NULL) {
                 fprintf(stderr, "doctor: out of memory\n");
                 cf_arena_free(ar);
+                cf_provenance_free(pv);
                 return 3;
             }
             header = lineno;
@@ -175,6 +171,7 @@ int doctor_import_systemd(int argc, char** argv) {
         if (jlen + len + 2 > sizeof joined) {
             fprintf(stderr, "doctor: stdin:%d: a continued line is too long\n", lineno);
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
         memcpy(joined + jlen, line, len);
@@ -202,6 +199,7 @@ int doctor_import_systemd(int argc, char** argv) {
                     "systemd-analyze cat-config output?\n",
                     lineno);
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
         if (*p == '[') {
@@ -210,6 +208,7 @@ int doctor_import_systemd(int argc, char** argv) {
                 fprintf(stderr, "doctor: stdin:%d: a section header with no ']'\n",
                         lineno);
                 cf_arena_free(ar);
+                cf_provenance_free(pv);
                 return 2;
             }
             seclen = (size_t)(close - p - 1);
@@ -222,6 +221,7 @@ int doctor_import_systemd(int argc, char** argv) {
             fprintf(stderr, "doctor: stdin:%d: expected Key=Value inside a [Section]\n",
                     lineno);
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
         kn = (size_t)(eq - p);
@@ -247,72 +247,42 @@ int doctor_import_systemd(int argc, char** argv) {
         }
         cf_fmt(at, sizeof at, "%s:%d", names[file], lineno - header);
         cf_value_text(&v, eq, vn);
-        if (!cf_ks_add(&ks, key, keylen, (SYSD_SOURCES - file) * 10, &v, at)) {
+        if (!cf_provenance_add(pv, (SYSD_SOURCES - file) * 10, key, keylen, &v,
+                               CF_FALSE, at)) {
             fprintf(stderr, "doctor: stdin:%d: cannot record it\n", lineno);
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 3;
         }
     }
     if (ferror(stdin)) {
         fprintf(stderr, "doctor: cannot read standard input\n");
         cf_arena_free(ar);
+        cf_provenance_free(pv);
         return 2;
     }
     if (file < 0) {
         fprintf(stderr,
                 "doctor: stdin names no file; is it systemd-analyze cat-config?\n");
         cf_arena_free(ar);
+        cf_provenance_free(pv);
         return 2;
-    }
-    if (!cf_ks_resolve(&ks)) {
-        fprintf(stderr, "doctor: out of memory resolving\n");
-        cf_arena_free(ar);
-        return 3;
-    }
-    if (!full) {
-        for (i = 0; i < cf_ks_count(&ks); ++i) {
-            const cf_entry* e    = cf_ks_at(&ks, i);
-            cf_error        err  = CF_ERROR_INIT;
-            const char*     kept = cf_arena_dup(ar, e->key, e->keylen);
-            if (kept == NULL || !cf_def_text(&ds, kept, NULL, CF_SENSITIVE, &err)) {
-                fputs("doctor: ", stderr);
-                tool_line(stderr, err.message);
-                cf_arena_free(ar);
-                return 3;
-            }
-        }
     }
 
     /* The files as printed, the later ranked above the earlier. */
-    for (i = 0; i <= (size_t)file; ++i) {
-        memset(&src[i], 0, sizeof src[i]);
-        src[i].vt   = &systemd_vt;
-        src[i].name = names[i];
-        src[i].rank = (SYSD_SOURCES - (int)i) * 10;
-        view[i]     = &src[i];
+    for (k = 0; k <= file; ++k) {
+        if (!cf_provenance_source(pv, names[k], "systemd", (SYSD_SOURCES - k) * 10)) {
+            fprintf(stderr, "doctor: out of memory\n");
+            cf_arena_free(ar);
+            cf_provenance_free(pv);
+            return 3;
+        }
     }
-    sv.items = view;
-    sv.count = (size_t)file + 1;
-
     info.mode        = full ? CF_REPORT_FULL : CF_REPORT_BLIND;
     info.profile     = profile;
     info.application = "systemd";
-
-    n   = cf_report_write(&ks, full ? NULL : &ds, &sv, &info, NULL, 0);
-    out = (char*)cf_arena_alloc(ar, n + 1);
-    if (out == NULL) {
-        fprintf(stderr, "doctor: out of memory writing\n");
-        cf_arena_free(ar);
-        return 3;
-    }
-    cf_report_write(&ks, full ? NULL : &ds, &sv, &info, out, n + 1);
-    fwrite(out, 1, n, stdout);
-    if (skipped > 0) {
-        fprintf(stderr,
-                "doctor: %lu key(s) left out because a report key cannot carry "
-                "them, e.g. %s\n",
-                skipped, first_skipped);
-    }
+    k                = doctor_write_report(pv, &info, skipped, first_skipped);
     cf_arena_free(ar);
-    return 0;
+    cf_provenance_free(pv);
+    return k;
 }

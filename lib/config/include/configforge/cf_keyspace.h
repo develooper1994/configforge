@@ -624,7 +624,7 @@ CF_API cf_u64 cf_siphash24(const unsigned char* key, const void* p, size_t n);
 #endif /* CF_INTERNAL_API */
 
 /* SHA-256 (FIPS 180-4), what a fingerprint that decides is made with
-   (D-184). INTERNAL: cf_sha256 and the context's three steps are exported
+   (D-184). INTERNAL: the context's three steps are exported
    for the tests' vectors, as cf_siphash24 is, so a shared build's tests
    link them; the steps are the fingerprint's (cf_fp_state). In lib/config,
    not lib/base, because the serialization library ships lib/base's headers
@@ -640,8 +640,12 @@ typedef struct cfi_sha256 {
 CF_API void cfi_sha256_init(cfi_sha256* s);
 CF_API void cfi_sha256_update(cfi_sha256* s, const void* data, size_t n);
 CF_API void cfi_sha256_final(cfi_sha256* s, unsigned char out[32]);
-CF_API void cf_sha256(const void* p, size_t n, unsigned char out[32]);
 #endif /* CF_INTERNAL_API */
+
+/* The SHA-256 of the `n` bytes at `p`, as its 32 bytes: what names the exact content of
+   a file or of a configuration that was written. (2.18)
+   Guarantee: nothrow. */
+CF_API void cf_sha256(const void* p, size_t n, unsigned char out[32]);
 
 /* The digest a report and the fingerprint stand for a secret's value:
    cf_ks_digest_text(cf_ks_value_digest(v)) when `key` is NULL, else

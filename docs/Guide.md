@@ -79,6 +79,10 @@ add_subdirectory(third_party/configforge)            # or FetchContent
 target_link_libraries(app PRIVATE ConfigForge::configforge)
 ```
 
+Your project gets the library alone. The command-line programs are
+applications that show what it can do; `-DCF_TOOLS=all` builds them too
+([Tools](Tools.md#which-of-them-a-build-has)).
+
 **CMake, installed**: `find_package(ConfigForge REQUIRED)` and the same
 target.
 
@@ -1414,11 +1418,14 @@ a log.
 | KDL | `CF_WITH_KDL` | version 2, read and written: a node is a key, and its argument, its arguments as an array, or its properties and children as a table are the value; what is none of these is refused by name (D-146) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
-Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
+`CF_FORMATS` chooses them in one list, `-DCF_FORMATS=text,cbor` or
+`-DCF_FORMATS=json,yaml`: names and the families `text`, `binary`, `all` and
+`none`, and what is not named is off (D-342). Without it, two more options take
+a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
 TOML, YAML, XML, HTML, CSV, JSON Lines, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
 MessagePack, BSON, UBJSON, Smile, Ion, Bencode, property lists, Avro, Protocol
 Buffers, Thrift, FlatBuffers, Cap'n Proto, TLV). JSON belongs to neither. An embedded build that reads only
-CBOR sets the first and `CF_WITH_JSON=OFF`.
+CBOR says `-DCF_FORMATS=cbor`.
 
 The format is the one you name, else the extension's, else - for a name
 that gives none - the one the content reads as, decided by reading it and
@@ -3773,7 +3780,11 @@ server.port = 9000  (int)
 
 For such a target:
 
-* turn off what it does not use - `CF_WITH_DIR`, `CF_WITH_DOTENV`,
+* choose the sources in one list, `-DCF_SOURCES=env,cli`: what it does not name
+  is off, and files and documents are always in (D-343). `all` and `none` stand
+  for all and none of the others;
+* turn off what it does not use - `CF_WITH_ENV`, `CF_WITH_CLI`, `CF_WITH_SECRETS`,
+  `CF_WITH_REGISTRY`, `CF_WITH_SEARCH`, `CF_WITH_DIR`, `CF_WITH_DOTENV`,
   `CF_WITH_EMIT`, `CF_WITH_REPORT`, even `CF_WITH_REAL` - and each part
   you leave out refuses by name if something still asks for it. Six
   options take out whole parts: `CF_WITH_DOCEDIT` (`cf_docedit`),

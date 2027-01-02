@@ -262,7 +262,7 @@ static cf_bool ion_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
     cf_bool        ok = CF_TRUE;
 
     (void)at;
-    if ((e->depth < 0) || (textual == CFI_TEXTUAL_NUMBER) || !ion_member(e, name, n)) {
+    if ((e->depth < 0) || (textual == CF_TEXTUAL_NUMBER) || !ion_member(e, name, n)) {
         return CF_FALSE; /* no form here for a number past 64 bits */
     }
     switch (v->type) {
