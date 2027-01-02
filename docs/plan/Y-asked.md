@@ -46,12 +46,17 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **files**: `lib/serialize/src/`, `lib/text/src/`, `lib/numeric/src/`.
 * **steps**:
   1. A table of 2.18.0 against the rivals, reading and writing, both compilers: the start that the release is measured from.
-  2. Small JSON documents, where simdjson does two thirds of our work.
-  3. Writing MessagePack's numbers and small values, where mpack is ahead.
-  4. Numbers of JSON with a long exponent or past `int64`, where simdjson is ahead.
-  5. Nested documents of MessagePack and XML (mpack, pugixml).
-  6. The binary formats that were never set beside a rival, one a round.
+  2. Writing JSON, where yyjson is ahead in most documents.
+  3. Small JSON documents, where simdjson does two thirds of our work.
+  4. Writing MessagePack's numbers and small values, where mpack is ahead.
+  5. Numbers of JSON with a long exponent or past `int64`, where simdjson is ahead.
+  6. Nested documents of MessagePack and XML (mpack, pugixml).
+  7. The binary formats that were never set beside a rival, one a round.
 * **accept**: the notes have a table for each round, or why nothing was taken, and one of 2.19.0 against 2.18.0 that meets the measure.
 * **stop if**: a change makes a reader accept or refuse something else than before.
 * **docs**: `CHANGELOG.md`, `docs/Performance.md`.
-* **notes**: empty.
+* **notes**:
+  * 2027-01-02, step 1, 2.18.0 (`26f38af2`), ours to the fastest rival, GCC and Clang, median of 3 with two measurements at once on a shared computer, so a first look: the numbers of a round are measured again alone. The reading runs of JSON, TOML with YAML, and XML with INI and BSON were cut by their time limit; the documents reached are right.
+  * Writing JSON to yyjson: `nest-deep` 0.43 and 0.40, `numbers-edge` 0.47 and 0.60, `numbers-int` 0.51 and 0.51, `reals17` 0.55 and 0.40, `keys-prefix` 0.62 and 0.48, `mixed` 0.73 and 0.75, `table-wide` 0.74 and 0.74, `whitespace` 0.85 and 0.47, `records` 0.92 and 1.02.
+  * Writing MessagePack to mpack: `numbers-edge` 0.65 and 0.41, `table-wide` 0.70 and 1.07, `mixed` 0.90 and 1.22, `array-huge` 1.02 and 0.82. Writing TOML, YAML, XML, INI and BSON: none behind.
+  * Reading JSON to simdjson's on-demand reader: `many-tiny` 0.47 and 0.48, `mixed` 0.58 and 0.56, `table-wide` 0.69 and to yyjson 0.86, `reals` 0.78 and to yyjson 0.68, `numbers-edge` 0.81 and 0.84. Reading MessagePack to mpack: `nest-deep` 0.93 and 0.95.
