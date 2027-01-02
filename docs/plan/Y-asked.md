@@ -26,7 +26,9 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
 * **accept**: the three times are lower and in the notes, before and after; the library has the same symbols and size.
 * **stop if**: a gain needs a compiler or a generator that the project does not ask for now.
 * **docs**: `CHANGELOG.md`, `docs/Build.md`.
-* **notes**: empty.
+* **notes**:
+  * 2027-01-02, in turn on one machine, from nothing: library 20.2 s to 13.1 s, its configure 3.7 s to 1.8 s; the tree 51.0 s to 44.9 s, its configure 6.5 s to 5.2 s; a second configure 0.4 s and 1.6 s, a build of nothing 0.05 s. 96 files were compiled twice into the same bytes; 34 warning flags were 34 test compiles (D-346).
+  * Left, of the tree's compile time: `lib/cxx/tests/test_wrapper_load.cpp`, compiled for four standards, was 51 of 226 processor seconds, and the C tests 59.
 
 <a id="y-88"></a>
 ## Y-88 - Rounds of shared code and speed

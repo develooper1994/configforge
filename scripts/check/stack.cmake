@@ -1,6 +1,6 @@
 # What the library's stack frames cost, and whether they fit the budget.
 #
-#   cmake -DOBJDIR=build/CMakeFiles/configforge.dir -P scripts/check/stack.cmake
+#   cmake -DOBJDIR=build/CMakeFiles -P scripts/check/stack.cmake
 #   cmake -DOBJDIR=... -DBUDGET=1024 -P scripts/check/stack.cmake   fit?
 #
 # The build runs this after the library links (CF_STACK_BUDGET), and it
@@ -16,7 +16,7 @@
 # fits in a kilobyte" is a list of options rather than a guess.
 #
 # Inputs:
-#   OBJDIR   where the .su files are (the library target's object dir)
+#   OBJDIR   where the .su files are (the libraries' object dirs, or one's)
 #   BUDGET   bytes per function; 0 reports and checks nothing (default 0)
 #   OUT      also write the full table here
 #   LIB      the built library, removed when the budget is broken so the

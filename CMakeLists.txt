@@ -103,8 +103,8 @@ configforge_apply_analysis(configforge)
 configforge_build_id(configforge)
 
 # The serialization library (D-27, D-90): the readers and writers and what
-# they need, a library of its own. libconfigforge compiles the same sources,
-# so it carries every function of it.
+# they need, a library of its own. libconfigforge carries every function of it:
+# the same objects, compiled once with flags that both have (D-346).
 include(ConfigForgeSerialize)
 add_library(configforge_serialize)
 add_library(ConfigForge::configforge_serialize ALIAS configforge_serialize)
@@ -117,6 +117,7 @@ configforge_apply_options(configforge_serialize)
 configforge_apply_analysis(configforge_serialize)
 target_compile_definitions(configforge_serialize PRIVATE CF_BUILDING_LIBRARY=1
                                                          CF_INTERNAL_API=1)
+target_sources(configforge PRIVATE $<TARGET_OBJECTS:configforge_serialize>)
 # Both libraries' own sources run through cppcheck in the analyze build,
 # without the style class (see configforge_setup_cppcheck).
 if(CF_CPPCHECK_LIBRARIES)

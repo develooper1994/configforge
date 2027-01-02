@@ -41,7 +41,14 @@ set_property(GLOBAL PROPERTY CF_COMPONENTS "")
 # CF_TARGETS and CF_FULL_TARGET for cf_component.
 function(cf_component_whole dir sources serialize_sources)
   set(targets configforge)
-  target_sources(configforge PRIVATE ${sources})
+  # Those of the serialization library are compiled once, into it, and
+  # libconfigforge takes its objects (D-346): CMakeLists.txt.
+  if(serialize_sources)
+    list(REMOVE_ITEM sources ${serialize_sources})
+  endif()
+  if(sources)
+    target_sources(configforge PRIVATE ${sources})
+  endif()
   if(serialize_sources)
     list(APPEND targets configforge_serialize)
     target_sources(configforge_serialize PRIVATE ${serialize_sources})

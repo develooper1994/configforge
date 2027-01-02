@@ -272,7 +272,7 @@ feature it belongs to - so the choice is between named options, not a
 guess. To ask "what if" without rebuilding:
 
 ```sh
-cmake -DOBJDIR=build/CMakeFiles/configforge.dir -DBUDGET=1024 -P scripts/check/stack.cmake
+cmake -DOBJDIR=build/CMakeFiles -DBUDGET=1024 -P scripts/check/stack.cmake
 ```
 
 At the default limits the largest frame is the exact float formatter's
