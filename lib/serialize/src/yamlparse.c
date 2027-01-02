@@ -1517,6 +1517,11 @@ static int yp_is_key(const yp* y) {
     if ((y->p < y->end) && (*y->p == ':') && yp_blankz(yp_c(y, 1))) {
         return 1; /* an empty key */
     }
+    q = yp_word(y->p, y->end);
+    if ((q > y->p) && ((q + 1) < y->end) && (q[0] == ':') && yp_blank(q[1]) &&
+        ((q - y->p) <= YP_KEY_MAX)) {
+        return 1; /* a word, as most are */
+    }
     q = yp_peek_node(y, y->p, &json);
     if ((q == NULL) || ((q - y->p) > YP_KEY_MAX)) {
         return 0;
@@ -1780,48 +1785,92 @@ static int yp_tabbed(const yp* y) {
     return 0;
 }
 
-/* The entries from the key at the cursor on that are one short word each side, as
-   "port: 80", where the line after it begins a word at the mapping's column m too: such
-   a line ends the value, and is no marker. The cursor is left at the first entry that
-   is anything else, on its line. A whole document only. */
-static CF_NOINLINE cf_bool yp_pairs(yp* y, int m) {
+/* Behind the quoted text at val, when it is closed on its line and the line ends there;
+   else NULL. */
+static const char* yp_one_line(const yp* y, const char* val) {
+    const char* const e = y->end;
+    const char*       q = val + 1;
+
+    q += ((q < e) && (*q != *val)) ? cf_text_plain(q, (size_t)(e - q), *val) : 0u;
+    if ((q >= e) || (*q != *val)) {
+        return NULL;
+    }
+    ++q;
+    return ((q >= e) || (*q == '\n')) ? q : NULL;
+}
+
+/* Whether a plain word of a mapping at column m is over with its line, as the line at
+   next shows: its text begins no further right. An empty line does not show it. */
+static cf_bool yp_word_over(const yp* y, const char* next, int m) {
+    int k = 0;
+
+    if (next >= y->end) {
+        return CF_TRUE;
+    }
+    while ((next < y->end) && (*next == ' ') && (k <= m)) {
+        ++next;
+        ++k;
+    }
+    return ((next < y->end) && (k <= m) && !yp_blankz((unsigned char)*next)) ? CF_TRUE
+                                                                             : CF_FALSE;
+}
+
+/* The entries from the key at the cursor on that are a short word and a value of one
+   line, as "port: 80" and "name: \"a b\"". The cursor is left behind the last of them,
+   which *ended says, where the line after it does not begin a word at the mapping's
+   column m; or at the first entry that is anything else, on its line. A whole document
+   only. */
+static CF_NOINLINE cf_bool yp_pairs(yp* y, int m, cf_bool* ended) {
     const size_t in = (size_t)m;
 
-    for (;;) {
+    *ended = CF_FALSE;
+    while (*ended == CF_FALSE) {
         const char* const key  = y->p;
         const char* const kend = yp_word(key, y->end);
         const size_t      klen = (size_t)(kend - key);
         const char*       val;
+        const char*       stop;
         const char*       next;
         size_t            vlen;
         size_t            k = 0u;
+        cf_bool           word;
+        cf_bool           more = CF_FALSE;
         yp_place          at;
         cf_yp_pair        pair;
 
         if ((klen == 0u) || (klen > (size_t)YP_KEY_MAX) || ((klen + 1u) >= y->cap) ||
-            ((y->end - kend) < 4) || (kend[0] != ':') || (kend[1] != ' ')) {
+            ((y->end - kend) < 3) || (kend[0] != ':') || (kend[1] != ' ')) {
             return CF_TRUE;
         }
         val  = kend + 2;
-        next = yp_word(val, y->end);
-        vlen = (size_t)(next - val);
-        if ((vlen == 0u) || ((vlen == 1u) && (*val == '-')) ||
-            ((vlen + 1u) >= y->cap) || (next >= y->end) || (*next != '\n')) {
-            return CF_TRUE;
+        stop = yp_word(val, y->end);
+        word = (stop != val) ? CF_TRUE : CF_FALSE;
+        if (word == CF_FALSE) {
+            stop = ((*val == '"') || (*val == '\'')) ? yp_one_line(y, val) : NULL;
+            if (stop == NULL) {
+                return CF_TRUE;
+            }
         }
-        ++next;
-        if ((size_t)(y->end - next) <= in) {
-            return CF_TRUE;
+        vlen = (size_t)(stop - val);
+        next = (stop < y->end) ? (stop + 1) : stop;
+        /* Whether the line after it is one more, as most are. */
+        if ((size_t)(y->end - next) > in) {
+            while ((k < in) && (next[k] == ' ')) {
+                ++k;
+            }
+            more = ((k == in) && yp_wordly(next[in]) && (next[in] != '-') &&
+                    (next[in] != '.'))
+                       ? CF_TRUE
+                       : CF_FALSE;
         }
-        while ((k < in) && (next[k] == ' ')) {
-            ++k;
-        }
-        if ((k != in) || !yp_wordly(next[in]) || (next[in] == '-') ||
-            (next[in] == '.')) {
+        if ((word != CF_FALSE) &&
+            (((stop < y->end) && (*stop != '\n')) || ((vlen + 1u) >= y->cap) ||
+             ((vlen == 1u) && (*val == '-')) ||
+             ((more == CF_FALSE) && !yp_word_over(y, next, m)))) {
             return CF_TRUE;
         }
         at = yp_here(y, key);
-        if (y->ev->pair != NULL) {
+        if ((y->ev->pair != NULL) && (word != CF_FALSE)) {
             pair.key  = key;
             pair.nkey = klen;
             pair.val  = y->buf;
@@ -1834,45 +1883,67 @@ static CF_NOINLINE cf_bool yp_pairs(yp* y, int m) {
             (void)memcpy(y->buf, val, vlen);
             y->buf[vlen] = '\0';
             y->style     = 0;
-            y->p         = next - 1;
+            y->p         = stop;
             if (!y->ev->pair(y->ev->ctx, &pair)) {
                 return CF_FALSE;
             }
+        } else {
+            (void)memcpy(y->buf, key, klen);
+            y->buf[klen] = '\0';
+            y->p         = kend;
+            if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, klen, CF_TRUE, &at)) {
+                return CF_FALSE;
+            }
+            y->p = val;
+            if (word != CF_FALSE) {
+                at = yp_here(y, val);
+                (void)memcpy(y->buf, val, vlen);
+                y->buf[vlen] = '\0';
+                y->p         = stop;
+                if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, vlen, CF_TRUE, &at)) {
+                    return CF_FALSE;
+                }
+            } else if (!yp_quoted(y, m, CF_FALSE, NULL)) {
+                return CF_FALSE;
+            } else {
+                /* read as any other, to the same end */
+            }
+        }
+        if (more != CF_FALSE) {
             y->p = next;
             yp_line(y);
             y->p = next + in;
-            continue;
+        } else {
+            *ended = CF_TRUE;
         }
-        (void)memcpy(y->buf, key, klen);
-        y->buf[klen] = '\0';
-        y->p         = kend;
-        if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, klen, CF_TRUE, &at)) {
-            return CF_FALSE;
-        }
-        at = yp_here(y, val);
-        (void)memcpy(y->buf, val, vlen);
-        y->buf[vlen] = '\0';
-        y->p         = next - 1;
-        if (!yp_emit(y, CF_YP_SCALAR, NULL, y->buf, vlen, CF_TRUE, &at)) {
-            return CF_FALSE;
-        }
-        y->p = next;
-        yp_line(y);
-        y->p = next + in;
     }
+    return CF_TRUE;
 }
 
 /* The entries of a block mapping at column m. */
 static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
-    int empty_value = 0; /* the last entry's value was empty */
+    int     empty_value = 0; /* the last entry's value was empty */
+    cf_bool quick = (cfi_streamed(y->w) != CF_FALSE) ? CF_FALSE : CF_TRUE; /* likely */
 
     if (!yp_col_fits(y, m) || !yp_deeper(y) || !yp_emit_here(y, CF_YP_MAP, pr)) {
         return CF_FALSE;
     }
     for (;;) {
-        const unsigned line = y->tr.line;
+        unsigned line;
+        cf_bool  ended = CF_FALSE;
 
-        if ((*y->p == '?') && yp_blankz(yp_c(y, 1))) {
+        if (quick != CF_FALSE) {
+            const char* const was = y->p;
+
+            if (!yp_pairs(y, m, &ended)) {
+                return CF_FALSE;
+            }
+            empty_value = (y->p == was) ? empty_value : 0;
+        }
+        line = y->tr.line;
+        if (ended != CF_FALSE) {
+            /* the line's end is at the cursor */
+        } else if ((*y->p == '?') && yp_blankz(yp_c(y, 1))) {
             empty_value = 0;
             ++y->p;
             if (!yp_block_node(y, m, YP_EXPLICIT)) {
@@ -1940,16 +2011,12 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                                         : "this line is indented more than its "
                                           "mapping's keys");
         }
-        /* From the second on, a mapping of one being read as any node, and where the
-           entry before was one line: empty lines between them are likely again. */
-        if (!cfi_streamed(y->w) && (y->tr.line == (line + 1u))) {
-            const char* const was = y->p;
-
-            if (!yp_pairs(y, m)) {
-                return CF_FALSE;
-            }
-            empty_value = (y->p == was) ? empty_value : 0;
-        }
+        /* Where the entry before was one line: empty lines between them are likely
+           again. */
+        quick = (!cfi_streamed(y->w) &&
+                 ((ended != CF_FALSE) || (y->tr.line == (line + 1u))))
+                    ? CF_TRUE
+                    : CF_FALSE;
     }
     --y->depth;
     return yp_end(y);

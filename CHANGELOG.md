@@ -19,6 +19,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - For a program that drives an encoder itself: `cf_encoder_room` and `cf_encoder_deepen` give it more levels than the build's, and `CF_ENCODE_BARE_TEXT` has JSON5, TOML and YAML write a text without quotes. `cf_dom_textual` says whether a document had one so, and `cf_encoding_mark` reads a byte-order mark. `cf_text_hash` with `cf_text_seed` hashes names that a document's author chose, and `CF_TEXTUAL_NUMBER` marks a number kept as its text (D-345)
 - `cf_file_replace_if` replaces a file only if it still holds what the program read from it, so a change that another program made in between is not lost (D-345)
 - `cf_platform_fopen`, `cf_platform_dir_list` and `cf_platform_now_ms` are public: a file opened by a UTF-8 path on every system, the files of a directory, and a clock that never goes back (D-345)
+- YAML: small documents are read 1.7 to 1.9 times as fast, and quoted values 1.3 to 1.4 times (Y-88)
 - Every reader: a little less work and a smaller stack frame on the way in, which a small document notices (Y-88)
 - C++: a program that uses `cf::load` has 15 to 27 % less code for its structs and compiles faster (D-346)
 - The library builds in about two thirds of the time and configures in half: what both libraries have is compiled once, and the warning flags are asked about together (D-346)

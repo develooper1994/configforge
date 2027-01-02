@@ -5828,31 +5828,33 @@
 - yp_block_breaks 1192-1249
 - yp_block_scalar 1253-1380
 - yp_peek_node 1390-1509
-- yp_is_key 1513-1535
-- yp_deeper 1544-1549
-- yp_alias 1552-1578
-- yp_flow_skip 1582-1611
-- yp_flow_pair_value 1615-1631
-- yp_flow_key 1633-1648
-- yp_flow_collection 1650-1715
-- yp_flow_node 1718-1745
-- yp_block_key 1748-1770
-- yp_tabbed 1773-1781
-- yp_pairs 1787-1863
-- yp_block_map 1866-1956
-- yp_words 1962-2003
-- yp_block_seq 2006-2037
-- yp_same_seq 2042-2045
-- yp_none_here 2049-2052
-- yp_tab_before 2055-2064
-- yp_block_node 2066-2166
-- yp_directive 2173-2261
-- yp_init 2263-2270
-- yp_documents 2273-2355
-- cfi_yaml_parse_within 2357-2372
-- cf_yaml_parse 2374-2377
-- cfi_yaml_parse_window 2379-2402
-- typedef cf_yamlparse_empty 2407
+- yp_is_key 1513-1540
+- yp_deeper 1549-1554
+- yp_alias 1557-1583
+- yp_flow_skip 1587-1616
+- yp_flow_pair_value 1620-1636
+- yp_flow_key 1638-1653
+- yp_flow_collection 1655-1720
+- yp_flow_node 1723-1750
+- yp_block_key 1753-1775
+- yp_tabbed 1778-1786
+- yp_one_line 1790-1800
+- yp_word_over 1804-1816
+- yp_pairs 1823-1921
+- yp_block_map 1924-2023
+- yp_words 2029-2070
+- yp_block_seq 2073-2104
+- yp_same_seq 2109-2112
+- yp_none_here 2116-2119
+- yp_tab_before 2122-2131
+- yp_block_node 2133-2233
+- yp_directive 2240-2328
+- yp_init 2330-2337
+- yp_documents 2340-2422
+- cfi_yaml_parse_within 2424-2439
+- cf_yaml_parse 2441-2444
+- cfi_yaml_parse_window 2446-2469
+- typedef cf_yamlparse_empty 2474
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29
