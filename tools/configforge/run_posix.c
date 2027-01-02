@@ -241,23 +241,20 @@ static void make_dirs(char* path) {
     }
 }
 
-/* The file at `path` past every link, malloc'd, or NULL when it is not there; one that
-   a link names, which is not there yet, is made, and where it cannot be, `*lost`: the
-   link is not to be written over. */
-static char* alias_real(const char* path, int* lost) {
-    struct stat st;
-    char*       real = realpath(path, NULL);
+/* The file at `path` past every link, malloc'd. One that is not there yet is made
+   first, and through a link it is made where the link points: nothing is asked about
+   the path between the two. NULL when it cannot be: a link is not to be written over.
+ */
+static char* alias_real(const char* path) {
+    char* real = realpath(path, NULL);
 
-    *lost = 0;
-
-    if (real == NULL && lstat(path, &st) == 0 && S_ISLNK(st.st_mode)) {
+    if (real == NULL) {
         const int fd = open(path, O_WRONLY | O_CREAT, 0600);
 
         if (fd >= 0) {
             (void)close(fd);
             real = realpath(path, NULL);
         }
-        *lost = (real == NULL) ? 1 : 0;
     }
     return real;
 }
@@ -295,7 +292,6 @@ int front_alias_write(const char* text, size_t n) {
     char*             made     = NULL;
     FILE*             f        = NULL;
     int               ok       = 0;
-    int               lost     = 0;
     size_t            to;
 
     if (path == NULL) {
@@ -307,13 +303,9 @@ int front_alias_write(const char* text, size_t n) {
     make_dirs(path);
     /* A link to the file, as those who keep their dot files in one place have it,
        stays one. */
-    real = alias_real(path, &lost);
-    if (real == NULL) {
-        real = path;
-        path = NULL;
-    }
-    to   = strlen(real);
-    made = (lost == 0) ? (char*)malloc(to + sizeof suffix) : NULL;
+    real = alias_real(path);
+    to   = (real != NULL) ? strlen(real) : 0u;
+    made = (real != NULL) ? (char*)malloc(to + sizeof suffix) : NULL;
     if (made != NULL) {
         memcpy(made, real, to);
         memcpy(made + to, suffix, sizeof suffix);
@@ -327,7 +319,7 @@ int front_alias_write(const char* text, size_t n) {
         }
     }
     if (!ok) {
-        fprintf(stderr, "configforge: cannot write %s\n", real);
+        fprintf(stderr, "configforge: cannot write %s\n", (real != NULL) ? real : path);
     }
     free(made);
     free(real);

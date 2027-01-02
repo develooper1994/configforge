@@ -3,6 +3,8 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.19.0 — unreleased
+
 ## 2.18.0 — 2027-01-02
 
 ### Added

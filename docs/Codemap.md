@@ -6659,10 +6659,10 @@
 - alias_path 187-218
 - front_alias_open 220-229
 - make_dirs 232-242
-- alias_real 247-263
-- alias_new 268-289
-- front_alias_write 291-336
-- typedef front_run_posix_unused 340
+- alias_real 248-260
+- alias_new 265-286
+- front_alias_write 288-328
+- typedef front_run_posix_unused 332
 `tools/configforge/run_win32.c`
 - out_of_memory 29-32
 - cannot_run 34-37

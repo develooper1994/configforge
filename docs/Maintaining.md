@@ -71,6 +71,15 @@ The text of diagnostic messages remains outside that promise.
   `main` gathers under the one unreleased heading until then. A changed
   default, or an input refused that was accepted, goes in that minor's
   "### Changed" with its D-number.
+* **A version without a new feature gathers** (the maintainer, 2027-01-02:
+  "if no feature is to be added, bring the new version out by gathering
+  meaningful gains in speed and changes"). Such a version is not cut for one
+  gain: it waits until together they are worth an update. That is when at
+  least three kinds of document, or one that programs meet every day, are read
+  or written 1.2 times as fast as by the last release, with GCC and with
+  Clang, or when there is a change a user would update for. Until then the
+  work stays on the batch branch. A fault in a released version does not
+  wait: it is a patch.
 * **The scope is dynamic** (the maintainer, 2026-12-12: "fixes and new
   tests go into the version before it ships, without waiting; versioning
   is dynamic"). Until its tag is cut, a version takes every fix and every
