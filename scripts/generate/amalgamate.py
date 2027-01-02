@@ -47,6 +47,7 @@ HEADERS = [
     "cf_source.h",
     "cf_define.h",
     "cf_explain.h",
+    "cf_contract.h",
     "cf_iterate.h",
     "cf_fields.h",
     "cf_flatten.h",
@@ -54,6 +55,7 @@ HEADERS = [
     "cf_image.h",
     "cf_image_share.h",
     "cf_report.h",
+    "cf_provenance.h",
     "cf_live.h",
     "cf_edit.h",
     "configforge.h",
@@ -69,7 +71,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "port/src/eight_internal.h", "serialize/src/codecs_internal.h", "serialize/src/csv_internal.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/sink_internal.h", "serialize/src/digits_internal.h", "serialize/src/escapes_internal.h", "serialize/src/ini_internal.h", "serialize/src/properties_internal.h", "serialize/src/kdl_internal.h", "serialize/src/braces_internal.h", "serialize/src/plist_internal.h", "serialize/src/ion_internal.h", "serialize/src/bencode_internal.h", "serialize/src/xml_internal.h", "serialize/src/window_internal.h", "serialize/src/html_internal.h", "serialize/src/treescan_internal.h", "serialize/src/lazy_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/tlv_internal.h", "serialize/src/cbor_internal.h", "serialize/src/binscan_internal.h", "serialize/src/schema_internal.h", "serialize/src/protobuf_internal.h", "serialize/src/thrift_internal.h", "serialize/src/flatbuffers_internal.h", "serialize/src/capnp_internal.h", "serialize/src/dom_internal.h", "serialize/src/tree_emit_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/bson_internal.h", "serialize/src/ubjson_internal.h", "serialize/src/smile_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "text/src/word_internal.h", "text/src/vector_internal.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "port/src/eight_internal.h", "serialize/src/codecs_internal.h", "serialize/src/csv_internal.h", "serialize/src/detect_orders.h", "serialize/src/number_internal.h", "serialize/src/sink_internal.h", "serialize/src/digits_internal.h", "serialize/src/escapes_internal.h", "serialize/src/ini_internal.h", "serialize/src/properties_internal.h", "serialize/src/kdl_internal.h", "serialize/src/braces_internal.h", "serialize/src/plist_internal.h", "serialize/src/ion_internal.h", "serialize/src/bencode_internal.h", "serialize/src/xml_internal.h", "serialize/src/window_internal.h", "serialize/src/html_internal.h", "serialize/src/treescan_internal.h", "serialize/src/lazy_internal.h", "serialize/src/docedit_internal.h", "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h", "serialize/src/tlv_internal.h", "serialize/src/cbor_internal.h", "serialize/src/binscan_internal.h", "serialize/src/schema_internal.h", "serialize/src/protobuf_internal.h", "serialize/src/thrift_internal.h", "serialize/src/flatbuffers_internal.h", "serialize/src/capnp_internal.h", "serialize/src/dom_internal.h", "serialize/src/tree_emit_internal.h", "serialize/src/msgpack_internal.h", "serialize/src/bson_internal.h", "serialize/src/ubjson_internal.h", "serialize/src/smile_internal.h", "serialize/src/doc_sink_internal.h", "text/src/word_internal.h", "text/src/vector_internal.h", "config/src/bridge/format_choice.h", "config/src/bridge/unpack.h", "compress/src/compress_internal.h", "compress/src/inflate.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -84,7 +86,7 @@ SOURCES = [
     "base/src/alloc.c",
     "text/src/utf8.c", "text/src/wide.c", "text/src/hex.c", "text/src/hash.c", "text/src/plain.c", "text/src/marks.c", "text/src/encoding.c", "text/src/place.c", "text/src/escape.c", "text/src/refs.c",
     "text/src/space.c", "text/src/track.c", "text/src/fail.c", "text/src/regex.c",
-    "base/src/value.c", "config/src/core/keyspace.c", "config/src/core/sha256.c", "config/src/core/define.c",
+    "base/src/value.c", "config/src/core/keyspace.c", "config/src/core/sha256.c", "config/src/core/define.c", "config/src/core/contract.c",
     "config/src/core/validate.c",
     "config/src/core/config.c", "config/src/core/iterate.c", "config/src/core/fields.c", "config/src/core/live.c",
     "config/src/core/edit.c",
@@ -121,7 +123,7 @@ SOURCES = [
     "config/src/sources/entry.c", "config/src/sources/memory.c", "config/src/sources/defaults.c", "config/src/sources/env.c",
     "config/src/sources/cli.c", "config/src/sources/compat.c", "config/src/sources/snapshot.c", "config/src/sources/appfiles.c", "config/src/sources/search.c",
     "config/src/bridge/flatten.c", "config/src/bridge/include.c", "config/src/bridge/part.c", "config/src/bridge/expr.c", "config/src/bridge/unpack.c", "config/src/bridge/file.c", "config/src/bridge/dotenv.c", "config/src/bridge/dir.c", "config/src/bridge/emit.c", "config/src/bridge/image.c", "config/src/bridge/image_share.c", "config/src/bridge/store.c", "config/src/bridge/secrets.c", "config/src/bridge/registry.c", "config/src/bridge/preferences.c","config/src/bridge/schema.c",
-    "config/src/diag/explain.c", "config/src/diag/report.c", "config/src/diag/diff.c", "config/src/diag/usage.c", "config/src/diag/serve.c",
+    "config/src/diag/explain.c", "config/src/diag/report.c", "config/src/diag/provenance.c", "config/src/diag/diff.c", "config/src/diag/usage.c", "config/src/diag/serve.c",
 ]
 
 # The components, in D-100's order: the public headers of each are in
@@ -132,7 +134,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compr
 # What a source includes of ours, by its public name or from beside it.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"'
-    r'|"(?:\.\./)*(?:(?:text|port)/src/)?((?:file_prim|eight_internal|codecs_internal|detect_orders|number_internal|sink_internal|digits_internal|escapes_internal|ini_internal|properties_internal|kdl_internal|braces_internal|plist_internal|ion_internal|protobuf_internal|thrift_internal|flatbuffers_internal|capnp_internal|dom_internal|tree_emit_internal|bencode_internal|xml_internal|csv_internal|html_internal|window_internal|treescan_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|binscan_internal|schema_internal|msgpack_internal|bson_internal|ubjson_internal|smile_internal|doc_sink_internal|word_internal|vector_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
+    r'|"(?:\.\./)*(?:(?:text|port)/src/)?((?:file_prim|eight_internal|codecs_internal|detect_orders|number_internal|sink_internal|digits_internal|escapes_internal|ini_internal|properties_internal|kdl_internal|braces_internal|plist_internal|ion_internal|protobuf_internal|thrift_internal|flatbuffers_internal|capnp_internal|dom_internal|tree_emit_internal|bencode_internal|xml_internal|csv_internal|html_internal|window_internal|treescan_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|binscan_internal|schema_internal|msgpack_internal|bson_internal|ubjson_internal|smile_internal|doc_sink_internal|word_internal|vector_internal|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 

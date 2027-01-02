@@ -66,6 +66,15 @@ CF_API const char* cf_encoding_name(unsigned flags);
 CF_API size_t cf_encoding_recode(unsigned from, const char* in, size_t n, char* out,
                                  size_t cap, size_t* bad);
 
+/* What the byte-order mark at the start of the n bytes at p says: *enc is
+   CF_ENCODING_UTF16LE or CF_ENCODING_UTF16BE and *skip the mark's 2 bytes, or
+   CF_ENCODING_UTF8 and 0 for anything else, UTF-8's own mark with it. CF_FALSE for
+   the mark of UTF-32, which the library does not read. (2.18)
+   Guarantee: strong. Only `enc` and `skip` are written, and on CF_FALSE they say
+   CF_ENCODING_UTF8 and 0. */
+CF_NODISCARD CF_API cf_bool cf_encoding_mark(const char* p, size_t n, unsigned* enc,
+                                             size_t* skip);
+
 /* CF_TRUE when the n bytes at p are UTF-8. Otherwise CF_FALSE, and
    err set (CF_E_SOURCE) to
    "<origin>:<line>:<column>: byte 0x<XX> is not valid UTF-8<hint>",

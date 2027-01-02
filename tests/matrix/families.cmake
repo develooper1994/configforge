@@ -36,6 +36,9 @@ function(family name off on)
       endif()
     endforeach()
   endforeach()
+  if(configure_only)
+    return()
+  endif()
   execute_process(
     COMMAND "${CMAKE_COMMAND}" --build "${dir}" --target configforge_serialize
     RESULT_VARIABLE result
@@ -54,3 +57,36 @@ family(text-only "${binary}" "JSON;INI;TOML;YAML;XML;HTML;PROPERTIES;CSV;JSONL;H
 family(one-format "${binary};INI;YAML;PROPERTIES;CSV;JSONL;XML;HTML;HCL;HOCON;KDL" "JSON;TOML"
        -DCF_WITH_BINARY_FORMATS=OFF -DCF_WITH_INI=OFF -DCF_WITH_YAML=OFF
        -DCF_WITH_PROPERTIES=OFF -DCF_WITH_CSV=OFF -DCF_WITH_JSONL=OFF -DCF_WITH_XML=OFF -DCF_WITH_HTML=OFF -DCF_WITH_HCL=OFF -DCF_WITH_HOCON=OFF -DCF_WITH_KDL=OFF)
+
+# CF_FORMATS (D-342): one list decides every format, brings in what a format
+# reads with, and an older switch or an option by hand may not contradict it.
+set(configure_only ON) # the two halves are built above
+family(list-families "MSGPACK;BSON;PLIST;TLV" "JSON;INI;YAML;KDL;CBOR"
+       -DCF_FORMATS=text,cbor)
+family(list-needs "INI;YAML;CBOR;AVRO" "JSON;THRIFT" -DCF_FORMATS=Thrift)
+set(configure_only OFF)
+family(list-none "JSON;${text};${binary}" "" -DCF_FORMATS=none)
+
+function(refused name says)
+  set(dir "${WORK}/${name}")
+  file(REMOVE_RECURSE "${dir}")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -S "${SRC}" -B "${dir}" -DCF_BUILD_TESTING=OFF
+            ${ARGN}
+    RESULT_VARIABLE result
+    OUTPUT_QUIET
+    ERROR_VARIABLE text)
+  string(REGEX REPLACE "[ \n]+" " " text "${text}")
+  if(result EQUAL 0 OR NOT text MATCHES "${says}")
+    message(FATAL_ERROR "families: ${name}: not refused with '${says}': ${text}")
+  endif()
+endfunction()
+
+refused(list-unknown "'yml' is no format" -DCF_FORMATS=json,yml)
+refused(list-not-alone "'none' stands alone" -DCF_FORMATS=none,json)
+refused(list-against-on "CF_WITH_CBOR=ON contradicts" -DCF_FORMATS=json
+        -DCF_WITH_CBOR=ON)
+refused(list-against-off "CF_WITH_JSON=OFF contradicts" -DCF_FORMATS=thrift
+        -DCF_WITH_JSON=OFF)
+refused(list-two-ways "two ways to say one thing" -DCF_FORMATS=binary
+        -DCF_WITH_TEXT_FORMATS=OFF)

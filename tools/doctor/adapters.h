@@ -8,6 +8,13 @@
 #ifndef CONFIGFORGE_DOCTOR_ADAPTERS_H
 #define CONFIGFORGE_DOCTOR_ADAPTERS_H
 
+#include <configforge/cf_provenance.h>
+
+/* The report of `p` on stdout, and on stderr how many keys it could not carry, `first`
+   the first of them. Returns Doctor's exit code. */
+int doctor_write_report(cf_provenance* p, const cf_report_info* info,
+                        unsigned long skipped, const char* first);
+
 /* `git config --list --show-origin --show-scope` on stdin, a report on
    stdout. Returns Doctor's exit code. */
 int doctor_import_git(int argc, char** argv);

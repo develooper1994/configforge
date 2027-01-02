@@ -19,10 +19,6 @@
  * quietly. C89.
  */
 
-#ifndef CF_INTERNAL_API
-#define CF_INTERNAL_API 1 /* CFI_ENCODE_TEXT_WRITEBACK, which is a number */
-#endif
-
 #include "../control.h"
 #include "convert_tree.h"
 
@@ -898,7 +894,7 @@ static cf_bool cv_emit_number(cv_out* o, const cv_node* n) {
     if (cv_spelt(o, n, &reported)) {
         cf_value_text(&spelt, n->digits, n->ndigits);
         v       = &spelt;
-        textual = CFI_TEXTUAL_NUMBER;
+        textual = CF_TEXTUAL_NUMBER;
     } else if (reported && o->check != NULL) {
         ++o->rounded;
     } else {
@@ -918,13 +914,13 @@ static void cv_emit(cv_out* o, cv_node* n) {
         const cf_bool bare = (o->head != NULL) ? cv_bare(o, n) : CF_FALSE;
 
         if (bare) {
-            o->head->flags |= CFI_ENCODE_TEXT_WRITEBACK;
+            o->head->flags |= CF_ENCODE_BARE_TEXT;
         }
         ok = (n->digits != NULL)
                  ? cv_emit_number(o, n)
                  : s->scalar(s->ctx, n->name, n->nlen, &n->value, n->textual, &o->none);
         if (bare) {
-            o->head->flags &= ~CFI_ENCODE_TEXT_WRITEBACK;
+            o->head->flags &= ~(unsigned)CF_ENCODE_BARE_TEXT;
         }
         if (!ok) {
             cv_refused(o, n);
@@ -970,10 +966,10 @@ static cf_bool cv_run(const cv_tree* t, const cf_codec* c, cv_node* root,
         size_t bytes = 0u;
         void*  room  = NULL;
 
-        if (cfi_encoder_room(c, t->write_depth, &bytes)) {
+        if (cf_encoder_room(c, t->write_depth, &bytes)) {
             room = (bytes != 0u) ? cf_arena_alloc(t->ar, bytes) : NULL;
             if (((bytes != 0u) && (room == NULL)) ||
-                !cfi_encoder_deepen(c, state.b, room, bytes, t->write_depth)) {
+                !cf_encoder_deepen(c, state.b, room, bytes, t->write_depth)) {
                 return CF_FALSE;
             }
         }
@@ -1311,7 +1307,7 @@ static cf_bool cv_find(cv_check* k, const cv_tree* t, cv_result* res) {
                    ? CF_TRUE
                    : CF_FALSE;
     if (k->known && (t->write_depth > (size_t)CF_MAX_DEPTH) &&
-        cfi_encoder_room(c, t->write_depth, &bytes)) {
+        cf_encoder_room(c, t->write_depth, &bytes)) {
         k->max_depth += t->write_depth - (size_t)CF_MAX_DEPTH;
     }
     if (k->known) {

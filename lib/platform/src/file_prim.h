@@ -56,7 +56,7 @@ const char* cfi_errno_text(int code, char* buf, size_t cap);
 const char* cfi_file_why_stdio(char* buf, size_t cap);
 
 /* What a replace checks just before it puts the temporary in place
-   (cf_platform_write_file_if, D-186): `expect` is what the file must still
+   (cf_file_replace_if, D-186): `expect` is what the file must still
    hold (NULL: the file must not exist), `between(user)` is called once before
    the check when not NULL. */
 typedef struct cfi_file_guard {

@@ -491,11 +491,14 @@ about a rule.
 | `cf_doctor_diff`, `cf_doctor_diff_report`, `cf_doctor_diff_files` | `doctor diff`, on two configurations, two texts or two files |
 | `cf_doctor_history_files`, `cf_doctor_blame_files` | `doctor history` and `doctor blame` over report files in the caller's order, oldest first: every file is read before anything is recorded, and room for every finding is reserved first, so an unreadable report or a full heap adds nothing |
 | `cf_doctor_drift_files` | `doctor drift` over a set of report files, one a host (1.9.0) |
+| `cf_doctor_report_open`, `_about`, `_key`, `_find`, `_value`, `_lint`, `_diff`, `_close` | read a report as `doctor dump` and `doctor explain` do: what it says of itself, its keys and who gave each a value, a secret's never shown; and lint or compare the reports that are open (2.18) |
 | `cf_doctor_accept`, `cf_doctor_baseline` | a baseline entry, or a `--baseline` file |
 | `cf_doctor_severity`, `cf_doctor_severity_file` | a severity line, or a `--severity` file |
 | `cf_doctor_count`, `cf_doctor_finding`, `cf_doctor_count_at` | the findings, each with its rule, level, key, place and message |
+| `cf_doctor_level_rank`, `cf_doctor_place` | a level as a threshold, and the line and column in a place (2.18) |
+| `cf_doctor_drift_min_reports`, `cf_doctor_note` | `drift --min-reports`, and why CFD023 was left undecided (2.18) |
 | `cf_doctor_stale_count`, `cf_doctor_stale` | baseline entries that matched nothing |
-| `cf_doctor_rule_count`, `cf_doctor_rule_id`, `cf_doctor_rule_text` | the catalogue below |
+| `cf_doctor_rule_count`, `cf_doctor_rule_id`, `cf_doctor_rule_text`, `cf_doctor_predicted_rule` | the catalogue below, and the rules that a predicted report turns off |
 | `cf_doctor_live_check` with a `cf_doctor_gate` | the check a `cf_live` reload passes through: each snapshot linted before readers have it, refused on a finding at the gate's level; the gate starts from `CF_DOCTOR_GATE_INIT`, as the library's other structs do (D-51) |
 
 Nothing in it prints, and nothing in it is global: two contexts can run

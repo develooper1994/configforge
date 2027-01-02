@@ -64,7 +64,10 @@ set(CF_W_EXTRA
     -Wimplicit-fallthrough
     -Wtautological-compare)
 
-# Filter warning flags down to the ones this compiler accepts.
+# Filter warning flags down to the ones this compiler accepts. Each asks the compiler,
+# which takes longer than all the rest of the configuring, so they are asked about
+# together: a list that it accepts is done, and one that it refuses is halved until
+# the flags that it does not know stand alone.
 #
 # ~~~
 # configforge_supported_flags(<out-var> <flag>...)
@@ -72,19 +75,36 @@ set(CF_W_EXTRA
 function(configforge_supported_flags out)
   set(accepted "")
   set(skipped "")
-  foreach(flag ${ARGN})
-    string(MAKE_C_IDENTIFIER "CF_HAS${flag}" var)
+  string(REPLACE ";" " " lists "${ARGN}") # each list as one element
+  while(lists)
+    list(GET lists 0 flags)
+    list(REMOVE_AT lists 0)
+    string(MAKE_C_IDENTIFIER "CF_HAS${flags}" var)
+    string(LENGTH "${var}" length)
+    if(length GREATER 60)
+      string(SHA1 var "${flags}")
+      set(var "CF_HAS_${var}")
+    endif()
     # -Werror during the check, because clang only *warns* about an
     # unknown -W flag: without this the check reports success exactly
     # where the answer matters.
-    set(CMAKE_REQUIRED_FLAGS "-Werror")
-    check_c_compiler_flag("${flag}" ${var})
+    set(CMAKE_REQUIRED_FLAGS "-Werror ${flags}")
+    check_c_compiler_flag("-Werror" ${var})
+    string(REPLACE " " ";" flags "${flags}")
+    list(LENGTH flags count)
     if(${var})
-      list(APPEND accepted "${flag}")
+      list(APPEND accepted ${flags})
+    elseif(count EQUAL 1)
+      list(APPEND skipped ${flags})
     else()
-      list(APPEND skipped "${flag}")
+      math(EXPR half "${count} / 2")
+      list(SUBLIST flags 0 ${half} first)
+      list(SUBLIST flags ${half} -1 second)
+      string(REPLACE ";" " " first "${first}")
+      string(REPLACE ";" " " second "${second}")
+      set(lists "${first}" "${second}" ${lists})
     endif()
-  endforeach()
+  endwhile()
   set(${out}
       "${accepted}"
       PARENT_SCOPE)
@@ -252,13 +272,18 @@ function(configforge_stack_budget tgt)
                     "and reported, not checked")
   endif()
   target_compile_options(${tgt} PRIVATE -fstack-usage)
+  # libconfigforge has the serialization library's frames too (D-346).
+  set(frames "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles")
+  if(NOT tgt STREQUAL "configforge")
+    string(APPEND frames "/${tgt}.dir")
+  endif()
   add_custom_command(
     TARGET ${tgt}
     POST_BUILD
     COMMAND
       ${CMAKE_COMMAND}
-      -DOBJDIR=${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${tgt}.dir
-      -DBUDGET=${CF_STACK_BUDGET} -DOUT=${CMAKE_BINARY_DIR}/${tgt}-stack.txt
+      -DOBJDIR=${frames}
+      -DBUDGET=${CF_STACK_BUDGET} -DOUT=${CF_BUILD_ROOT}/${tgt}-stack.txt
       -DLIB=$<TARGET_FILE:${tgt}> -P ${CF_REPO_ROOT}/scripts/check/stack.cmake
     VERBATIM)
 endfunction()

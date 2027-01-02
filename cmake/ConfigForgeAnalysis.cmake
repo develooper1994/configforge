@@ -162,7 +162,7 @@ function(configforge_apply_analysis tgt)
       target_compile_options(
         ${tgt}
         PRIVATE -fsanitize=integer,implicit-conversion,nullability,local-bounds
-                -fsanitize-ignorelist=${CMAKE_SOURCE_DIR}/.ubsan-ignorelist.txt)
+                -fsanitize-ignorelist=${CF_REPO_ROOT}/.ubsan-ignorelist.txt)
     endif()
     get_target_property(kind ${tgt} TYPE)
     if(CF_ASAN_RUNTIME AND kind STREQUAL "EXECUTABLE")

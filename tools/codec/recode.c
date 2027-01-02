@@ -5,7 +5,6 @@
  * is not, what it may be. Only cf_encoding.h's public functions. C89.
  */
 
-#include "encoding_mark.h"
 #include "codec.h"
 
 #include "configforge/cf_encoding.h"
@@ -103,7 +102,7 @@ static int rc_check(const char* path, const cf_blob* blob) {
     size_t   skip;
     cf_error err = CF_ERROR_INIT;
 
-    if (!cfi_encoding_mark(blob->p, blob->n, &enc, &skip)) {
+    if (!cf_encoding_mark(blob->p, blob->n, &enc, &skip)) {
         return rc_utf32(path);
     }
     if (skip != 0) {
@@ -212,7 +211,7 @@ int codec_recode(int argc, char** argv) {
     }
     if (check) {
         rc = rc_check(path, &blob);
-    } else if (!cfi_encoding_mark(blob.p, blob.n, &mark_enc, &skip)) {
+    } else if (!cf_encoding_mark(blob.p, blob.n, &mark_enc, &skip)) {
         rc = rc_utf32(path);
     } else if (skip != 0 && from != NULL && enc != mark_enc) {
         fprintf(stderr,

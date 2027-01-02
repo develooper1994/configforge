@@ -328,30 +328,24 @@ static cf_bool build_open(const build_args* a, const cf_def* d) {
 }
 
 static cf_bool build_has_value(const cf_config* c, const cf_def* d) {
-    const cf_entry* e;
-    char            key[CF_KEY_MAX + sizeof ".count"];
+    char key[CF_KEY_MAX + sizeof ".count"];
 
     if (strpbrk(d->key, "*<") != NULL) { /* in any table of the list or map */
-        const cf_keyspace* ks = cf_keys(c);
-        size_t             i;
+        cf_key_info k;
+        size_t      i;
 
-        for (i = 0; i < cf_ks_count(ks); ++i) {
-            e = cf_ks_at(ks, i);
-            if (e->selected != NULL &&
-                cf_defset_find(cf_defs(c), e->key, e->keylen) == d) {
+        for (i = 0; cf_key_info_at(c, i, &k); ++i) {
+            if (k.value != NULL && cf_contract_find(cf_defs(c), k.key, k.keylen) == d) {
                 return CF_TRUE;
             }
         }
         return CF_FALSE;
     }
     if (d->list_mode == CF_LIST_NONE) {
-        e = cf_ks_find(cf_keys(c), d->key, strlen(d->key));
-    } else {
-        size_t n = cf_fmt(key, sizeof key, "%s.count", d->key);
-
-        e = cf_ks_find(cf_keys(c), key, n);
+        return cf_has(c, d->key);
     }
-    return (e != NULL && e->selected != NULL) ? CF_TRUE : CF_FALSE;
+    (void)cf_fmt(key, sizeof key, "%s.count", d->key);
+    return cf_has(c, key);
 }
 
 /* One thing the contract refuses: on stdout, or in the list. */
@@ -370,12 +364,12 @@ static void build_refuse(const build_args* a, cf_code code, const char* key,
    stdout; with --verbose the keys the run may not change on stderr. */
 static int build_check_open(const build_args* a, const cf_config* c,
                             unsigned char* state) {
-    const cf_defset* ds    = cf_defs(c);
-    int              wrong = 0;
-    size_t           i, k;
+    const cf_contract* ds    = cf_defs(c);
+    int                wrong = 0;
+    size_t             i, k;
 
-    for (i = 0; i < cf_defset_count(ds); ++i) {
-        const cf_def* d    = cf_defset_at(ds, i);
+    for (i = 0; i < cf_contract_count(ds); ++i) {
+        const cf_def* d    = cf_contract_at(ds, i);
         cf_bool       open = build_open(a, d);
         cf_bool       has  = build_has_value(c, d);
 
@@ -411,47 +405,36 @@ static int build_check_open(const build_args* a, const cf_config* c,
     return wrong;
 }
 
-cf_bool gen_is_secret(const cf_config* c, const cf_entry* e) {
-    const cf_def* d = cf_defset_find(cf_defs(c), e->key, e->keylen);
-
-    if (d != NULL) {
-        return (d->flags & CF_SENSITIVE) != 0;
-    }
-    return e->chain != NULL && (e->chain->flags & CF_CAND_SECRET_LIKE) != 0;
-}
-
 /* The secrets the output would hold: refused, or with `--include secrets`
    warned of. Returns how many were refused. */
 static int build_check_secrets(const build_args* a, const cf_config* c) {
-    const cf_keyspace* ks      = cf_keys(c);
-    int                refused = 0;
-    size_t             i;
+    cf_key_info k;
+    int         refused = 0;
+    size_t      i;
 
-    for (i = 0; i < cf_ks_count(ks); ++i) {
-        const cf_entry* e = cf_ks_at(ks, i);
-
+    for (i = 0; cf_key_info_at(c, i, &k); ++i) {
         /* A key nothing won is written only with its candidates. */
-        if (e->selected == NULL) {
-            if (!a->provenance || e->chain == NULL) {
+        if (k.value == NULL) {
+            if (!a->provenance || !k.refused) {
                 continue;
             }
-        } else if (!a->defaults && e->selected->source == CF_RANK_DEFAULT) {
+        } else if (!a->defaults && k.is_default) {
             continue;
         }
-        if (!gen_is_secret(c, e)) {
+        if (!k.secret) {
             continue;
         }
         if (a->secrets) {
             fprintf(stderr, "gen: warning: '%s' is sensitive and is in the output\n",
-                    e->key);
+                    k.key);
         } else {
             char text[CF_MESSAGE_MAX];
 
             (void)cf_fmt(text, sizeof text,
                          "'%s' is sensitive and would be written to the output; pass "
                          "--include secrets to write it",
-                         e->key);
-            build_refuse(a, CF_E_POLICY, e->key, text);
+                         k.key);
+            build_refuse(a, CF_E_POLICY, k.key, text);
             ++refused;
         }
     }
@@ -657,12 +640,13 @@ static cf_bool build_includes_apart(const build_args* a, const cf_config* c) {
 static cf_bool build_is_file(const char* path) {
     char     one[1][CF_PLATFORM_NAME_MAX];
     cf_error e = CF_ERROR_INIT;
-    cf_stamp st;
+    FILE*    f = (FILE*)cf_platform_fopen(path, "rb");
 
-    return (cf_platform_stamp(path, &st) != CF_FALSE &&
-            cf_platform_dir_list(path, one, 1, &e) == -1)
-               ? CF_TRUE
-               : CF_FALSE;
+    if (f == NULL) {
+        return CF_FALSE;
+    }
+    (void)fclose(f);
+    return (cf_platform_dir_list(path, one, 1, &e) == -1) ? CF_TRUE : CF_FALSE;
 }
 
 /* The inputs the manifest names: the sources, as they were given, and after
@@ -853,7 +837,7 @@ static cf_config* build_create(const build_args* a, cf_arena* arena, const char*
         return NULL;
     }
     if (a->runtime_given) {
-        cfi_builder_open_run(b);
+        (void)cf_builder_predict(b, CF_PREDICT_LATER);
     } else {
         fputs("gen: no --runtime given; open keys not checked\n", stderr);
     }
@@ -898,7 +882,7 @@ int build_run(const build_args* a) {
     }
     if (c != NULL) {
         unsigned char* state =
-            (unsigned char*)cf_arena_calloc(arena, cf_defset_count(cf_defs(c)) + 1u);
+            (unsigned char*)cf_arena_calloc(arena, cf_contract_count(cf_defs(c)) + 1u);
 
         if (state == NULL) {
             fputs("gen: cannot start\n", stderr);

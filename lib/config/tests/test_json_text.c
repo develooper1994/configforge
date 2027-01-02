@@ -295,6 +295,41 @@ static void tell(told* s, const char* text, size_t n, unsigned numbers, int own,
     }
 }
 
+#if CF_WITH_REAL
+/* About the ends of an i64 and of a u64, where the digits that were read are the number
+   still, or have wrapped: the least i64 is an integer, and what is past it the real
+   that the C library reads, as all its digits are said. */
+static void case_large_integers(void) {
+    static const char* const digits[] = {
+        "9223372036854775808",  "9223372036854775809",   "9999999999999999999",
+        "10000000000000000000", "12345678901234567890",  "18446744073709551615",
+        "18446744073709551616", "19999999999999999999",  "28446744073709551616",
+        "99999999999999999999", "100000000000000000000", "184467440737095516150"};
+    unsigned i;
+
+    for (i = 0; i < (2u * (unsigned)(sizeof digits / sizeof digits[0])); ++i) {
+        const int  neg = (int)(i % 2u);
+        char       text[64];
+        char       doc[96];
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* c;
+
+        (void)sprintf(text, "%s%s", (neg != 0) ? "-" : "", digits[i / 2u]);
+        (void)sprintf(doc, "{\"k\": [%s, 1]}", text);
+        c = load(doc, &err);
+        check(c != NULL, text);
+        if ((i / 2u) == 0u && neg != 0) {
+            check(cf_type_of(c, "k.0") == CF_TYPE_INT, "the least i64 is an integer");
+            check(cf_get_int(c, "k.0", 0) == CF_I64_MIN, "and that one");
+        } else {
+            check(cf_type_of(c, "k.0") == CF_TYPE_REAL, "a real past an i64");
+            check(cf_get_real(c, "k.0", 0.0) == strtod(text, NULL), text);
+        }
+        cf_config_free(c);
+    }
+}
+#endif
+
 /* A sink that takes a text where it lies is given whole numbers that follow each other
    in an object by a loop of their own (D-307): what it is told is what any other sink
    is told. */
@@ -351,6 +386,9 @@ int main(void) {
     case_pairs();
     case_integers();
     case_places();
+#if CF_WITH_REAL
+    case_large_integers();
+#endif
     case_number_members();
     return cf_test_done();
 }

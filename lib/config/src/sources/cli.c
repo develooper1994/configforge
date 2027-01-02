@@ -24,6 +24,8 @@
 #include "configforge/cf_keyspace.h"
 /* IWYU pragma: end_keep */
 
+#if CF_WITH_CLI
+
 /* The spec is built from the definition set when there is one. Without
    it the lexer gets NULL and falls back to the two forms that need no
    knowledge - the same shape as the environment's two spellings. */
@@ -282,6 +284,22 @@ static cf_bool cf_cli_load(const cf_source* s, cf_keyspace* ks) {
     }
     return cf_listsink_finish(&out);
 }
+
+#else /* !CF_WITH_CLI */
+
+/* As for the environment: present, and failing by name. */
+static cf_bool cf_cli_load(const cf_source* s, cf_keyspace* ks) {
+    cf_error err = CF_ERROR_INIT;
+
+    (void)cf_error_set(&err, CF_E_CAPABILITY, NULL, s->name,
+                       "'%s' reads the command line, and this build was compiled "
+                       "without CF_WITH_CLI",
+                       s->name);
+    cfi_ks_refuse(ks, &err);
+    return CF_FALSE;
+}
+
+#endif /* CF_WITH_CLI */
 
 static void cf_cli_destroy(cf_source* s) {
     (void)s;

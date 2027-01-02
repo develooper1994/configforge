@@ -15,6 +15,8 @@
 
 #include "cf_test.h"
 
+#if CF_WITH_SEARCH
+
 #define SLOTS 4
 #define ITEMS 12
 
@@ -414,7 +416,10 @@ static void case_native(void) {
 
 #endif
 
+#endif /* CF_WITH_SEARCH */
+
 int main(void) {
+#if CF_WITH_SEARCH
     case_posix();
     case_windows();
     case_macos();
@@ -427,6 +432,9 @@ int main(void) {
     case_native();
 #else
     printf("skipped: no INI or no directory source in this build\n");
+#endif
+#else
+    printf("skipped: a build without CF_WITH_SEARCH\n");
 #endif
     return cf_test_done();
 }

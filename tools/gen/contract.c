@@ -24,6 +24,7 @@
 #include "gen.h"
 #include "spawn.h"
 
+#include <configforge/cf_dom.h>
 #include <configforge/cf_platform.h>
 #include <configforge/configforge.h>
 
@@ -197,8 +198,10 @@ int gen_check(int argc, char** argv) {
     if (all || json) {
         return check_all(b, schema_arena, schema, nfiles, json);
     }
-    c = (report != NULL) ? cfi_builder_create_predicted(b, &err)
-                         : cf_builder_create(b, &err);
+    if (report != NULL) {
+        (void)cf_builder_predict(b, CF_PREDICT_REFUSED);
+    }
+    c = cf_builder_create(b, &err);
     if (c == NULL) {
         if (report != NULL) {
             fprintf(stderr, "gen: %s\n", err.message);
@@ -230,6 +233,13 @@ int gen_check(int argc, char** argv) {
 /* ------------------------------------------------------------------ *
  * gen
  * ------------------------------------------------------------------ */
+
+/* Bytes in their order, a beginning before what is longer. */
+static int gen_bytes_cmp(const char* a, size_t alen, const char* b, size_t blen) {
+    const int c = memcmp(a, b, (alen < blen) ? alen : blen);
+
+    return (c != 0) ? c : (alen > blen) - (alen < blen);
+}
 
 /* Text as a C string literal: every byte that is not printable ASCII,
    and '"', '\\' and '?' (a trigraph's start), as a three-digit octal
@@ -371,15 +381,19 @@ static void c_list_decl(FILE* out, const char* what, size_t i,
 }
 
 /* The call that adds relation `i`, whose others c_list_decl declared. */
-static void c_relation(FILE* out, const cf_rel* r, size_t i) {
+static void c_relation(FILE* out, const cf_contract_fact* r, size_t i) {
+    size_t                   count  = 0;
     static const char* const kind[] = {"CF_REL_REQUIRES", "CF_REL_AT_LEAST",
                                        "CF_REL_ONE_OF",   "CF_REL_IF_EQUALS",
                                        "CF_REL_MATCHES",  "CF_REL_AT_MOST_ONE"};
 
+    while (r->others != NULL && r->others[count] != NULL) {
+        ++count;
+    }
     fprintf(out, "\n    ok = ok && cf_builder_relation(b, %s, ",
-            kind[(int)r->kind - (int)CF_REL_REQUIRES]);
+            kind[(int)r->relation - (int)CF_REL_REQUIRES]);
     c_text(out, r->key);
-    fprintf(out, ", related_%lu, %lu, ", (unsigned long)i, (unsigned long)r->count);
+    fprintf(out, ", related_%lu, %lu, ", (unsigned long)i, (unsigned long)count);
     if (r->text != NULL) {
         c_text(out, r->text);
     } else {
@@ -568,7 +582,7 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
     }
     if (d->format != CF_FORMAT_NONE) {
         fprintf(out, "    d.format = (cf_text_format)%d; /* %s */\n", (int)d->format,
-                cfi_text_format_name(d->format));
+                cf_text_format_name(d->format));
     }
     if (d->allowed != NULL) {
         fprintf(out, "    d.allowed = allowed_%lu;\n", (unsigned long)i);
@@ -727,16 +741,14 @@ static void c_comment_name(FILE* out, const char* path) {
    generated file holds from its declarations to its `return`. C++ compiles
    every line of it and ends it as a bool (`cxx`), the one line that
    differs. */
-static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
-    size_t               n = cf_defset_count(ds);
-    size_t               i;
-    const cf_rel*        r;
-    const cf_env_name*   own;
-    const cf_argument*   given;
-    const cf_table_text* told;
+static int gen_c_body(FILE* out, const cf_contract* ct, cf_bool cxx) {
+    size_t                        n = cf_contract_count(ct);
+    size_t                        i;
+    static const cf_contract_fact first = CF_CONTRACT_FACT_INIT;
+    cf_contract_fact              f     = CF_CONTRACT_FACT_INIT;
 
     for (i = 0; i < n; ++i) {
-        const cf_def* d = cf_defset_at(ds, i);
+        const cf_def* d = cf_contract_at(ct, i);
         c_list_decl(out, "allowed", i, d->allowed);
         c_list_decl(out, "aliases", i, d->aliases);
         c_list_decl(out, "policy", i, d->policy);
@@ -746,56 +758,57 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
                     (unsigned long)d->list_default_count);
         }
     }
-    i = 0;
-    for (r = ds->relations; r != NULL; r = r->next) {
-        c_list_decl(out, "related", i, r->others);
-        ++i;
+    for (i = 0; cf_contract_next(ct, CF_CONTRACT_RELATION, &f); ++i) {
+        c_list_decl(out, "related", i, f.others);
     }
     if (n > 0) {
         fputs("    cf_def  d;\n", out);
     }
     fputs("    cf_bool ok = CF_TRUE;\n", out);
     for (i = 0; i < n; ++i) {
-        const cf_def* d = cf_defset_at(ds, i);
+        const cf_def* d = cf_contract_at(ct, i);
         if (c_type(d->type) == NULL || !c_define(out, i, d)) {
             fprintf(stderr, "gen: '%s' has a value this generator cannot write\n",
                     d->key);
             return 2;
         }
     }
-    if (ds->open_count > 0) {
+    if (gen_has(ct, CF_CONTRACT_OPEN)) {
         fputc('\n', out);
     }
-    for (i = 0; i < ds->open_count; ++i) {
+    f = first;
+    while (cf_contract_next(ct, CF_CONTRACT_OPEN, &f)) {
         fputs("    ok = ok && cf_builder_open(b, ", out);
-        c_text(out, ds->open_prefixes[i]);
+        c_text(out, f.key);
         fputs(");\n", out);
     }
-    for (own = ds->env_names; own != NULL; own = own->next) {
+    f = first;
+    while (cf_contract_next(ct, CF_CONTRACT_ENV, &f)) {
         fputs("\n    ok = ok && cf_builder_env_name(b, ", out);
-        c_text(out, own->key);
+        c_text(out, f.key);
         fputs(", ", out);
-        c_text(out, own->name);
+        c_text(out, f.text);
         fputs(");\n", out);
     }
-    for (given = ds->arguments; given != NULL; given = given->next) {
+    f = first;
+    while (cf_contract_next(ct, CF_CONTRACT_ARGUMENT, &f)) {
         fputs("\n    ok = ok && cf_builder_argument(b, ", out);
-        c_text(out, given->key);
+        c_text(out, f.key);
         fputs(");\n", out);
     }
-    for (told = ds->texts; told != NULL; told = told->next) {
+    f = first;
+    while (cf_contract_next(ct, CF_CONTRACT_TABLE, &f)) {
         fputs("\n    ok = ok && cf_builder_describe(b, ", out);
-        c_text(out, told->name);
+        c_text(out, f.key);
         fputs(", ", out);
-        c_text(out, told->text);
+        c_text(out, f.text);
         fputs(");\n", out);
     }
-    i = 0;
-    for (r = ds->relations; r != NULL; r = r->next) {
-        c_relation(out, r, i);
-        ++i;
+    f = first;
+    for (i = 0; cf_contract_next(ct, CF_CONTRACT_RELATION, &f); ++i) {
+        c_relation(out, &f, i);
     }
-    if (n == 0 && ds->open_count == 0) {
+    if (n == 0 && !gen_has(ct, CF_CONTRACT_OPEN)) {
         fputs("    (void)b;\n", out);
     }
     fputs(cxx ? "    return ok != CF_FALSE;\n" : "    return ok;\n", out);
@@ -803,11 +816,11 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
 }
 
 /* Whether any key is a real, which a build without reals cannot read. */
-static cf_bool gen_has_reals(const cf_defset* ds) {
+static cf_bool gen_has_reals(const cf_contract* ct) {
     size_t i;
 
-    for (i = 0; i < cf_defset_count(ds); ++i) {
-        if (cf_defset_at(ds, i)->type == CF_TYPE_REAL) {
+    for (i = 0; i < cf_contract_count(ct); ++i) {
+        if (cf_contract_at(ct, i)->type == CF_TYPE_REAL) {
             return CF_TRUE;
         }
     }
@@ -842,12 +855,12 @@ struct gen_lang {
     cf_bool (*identifier)(const char* name);
     const char* const* reserved;
     size_t             reserved_count;
-    int (*write)(FILE* out, const cf_defset* ds, const char* schema, const char* name,
+    int (*write)(FILE* out, const cf_contract* ct, const char* schema, const char* name,
                  const gen_lang* self);
 };
 
 /* The contract as C: one function. */
-static int gen_c_file(FILE* out, const cf_defset* ds, const char* schema,
+static int gen_c_file(FILE* out, const cf_contract* ct, const char* schema,
                       const char* name, const gen_lang* self) {
     int rc;
 
@@ -859,12 +872,12 @@ static int gen_c_file(FILE* out, const cf_defset* ds, const char* schema,
           "#include <configforge/configforge.h>\n\n",
           out);
     c_lines(out, gen_checks);
-    if (gen_has_reals(ds)) {
+    if (gen_has_reals(ct)) {
         gen_need_reals(out);
     }
     fprintf(out, "cf_bool %s(cf_builder* b);\n\ncf_bool %s(cf_builder* b) {\n", name,
             name);
-    rc = gen_c_body(out, ds, CF_FALSE);
+    rc = gen_c_body(out, ct, CF_FALSE);
     if (rc != 0) {
         return rc;
     }
@@ -1389,12 +1402,12 @@ static void gt_needs(gt_tree* t) {
 }
 
 /* Room for all that the definitions can make; CF_FALSE when there is none. */
-static cf_bool gt_start(gt_tree* t, const cf_defset* ds) {
+static cf_bool gt_start(gt_tree* t, const cf_contract* ct) {
     size_t room = 1;
     size_t i;
 
-    for (i = 0; i < cf_defset_count(ds); ++i) {
-        const char* p = gen_mark(cf_defset_at(ds, i)->key);
+    for (i = 0; i < cf_contract_count(ct); ++i) {
+        const char* p = gen_mark(cf_contract_at(ct, i)->key);
         if (p != NULL) {
             room += 2u; /* the outermost one, and the value */
             for (; *p != '\0'; ++p) {
@@ -1649,7 +1662,7 @@ typedef struct cx_under {
 static int cx_under_cmp(const void* a, const void* b) {
     const cx_under* x   = (const cx_under*)a;
     const cx_under* y   = (const cx_under*)b;
-    const int       cmp = cf_cmp_bytes(x->key, x->top_n, y->key, y->top_n);
+    const int       cmp = gen_bytes_cmp(x->key, x->top_n, y->key, y->top_n);
 
     if (cmp != 0) {
         return cmp;
@@ -1660,7 +1673,7 @@ static int cx_under_cmp(const void* a, const void* b) {
 /* The shape: a key of one segment is a field of the top struct, of two
    or more a field of its top segment's struct (two levels, as far as a
    Binding reaches), in the order the keys come. CF_FALSE without memory. */
-static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
+static cf_bool cx_shape(cx_model* m, const cf_contract* ct) {
     cx_under* under = (cx_under*)calloc(m->n > 0 ? m->n : 1, sizeof *under);
     size_t    i, n = 0, head = 0;
 
@@ -1668,7 +1681,7 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
         return CF_FALSE;
     }
     for (i = 0; i < m->n; ++i) {
-        const char* key  = cf_defset_at(ds, i)->key;
+        const char* key  = cf_contract_at(ct, i)->key;
         const char* dot  = cx_dot(key);
         m->keys[i].table = CX_TOP;
         if (dot != NULL) {
@@ -1682,8 +1695,8 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
     /* Each key under a top segment first holds the place of the segment's
        first key. */
     for (i = 0; i < n; ++i) {
-        if (i == 0 || cf_cmp_bytes(under[head].key, under[head].top_n, under[i].key,
-                                   under[i].top_n) != 0) {
+        if (i == 0 || gen_bytes_cmp(under[head].key, under[head].top_n, under[i].key,
+                                    under[i].top_n) != 0) {
             head = i;
         }
         m->keys[under[i].index].table = under[head].index;
@@ -1691,7 +1704,7 @@ static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
     free(under);
     for (i = 0; i < m->n; ++i) {
         cx_key*     k   = &m->keys[i];
-        const char* key = (k->def = cf_defset_at(ds, i))->key;
+        const char* key = (k->def = cf_contract_at(ct, i))->key;
         const char* dot = cx_dot(key);
 
         k->next = CX_TOP;
@@ -2288,7 +2301,7 @@ static void cx_read(FILE* out, const cx_model* m, const char* name) {
     fputs("    return s;\n}\n\n", out);
 }
 
-static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
+static int cx_emit(FILE* out, const cx_model* m, const cf_contract* ct,
                    const char* schema, const char* name) {
     int rc;
 
@@ -2307,7 +2320,7 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
           out);
     fputs(cx_has_lists(m) ? "#include <vector>\n\n" : "\n", out);
     c_lines(out, gen_checks);
-    if (gen_has_reals(ds)) {
+    if (gen_has_reals(ct)) {
         gen_need_reals(out);
     }
     fprintf(out,
@@ -2316,7 +2329,7 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
             "   lengths with the rest, through the library's own calls. */\n"
             "inline bool define(cf_builder* b) {\n",
             name);
-    rc = gen_c_body(out, ds, CF_TRUE);
+    rc = gen_c_body(out, ct, CF_TRUE);
     if (rc != 0) {
         return rc;
     }
@@ -2342,7 +2355,7 @@ static int cx_emit(FILE* out, const cx_model* m, const cf_defset* ds,
 /* The model of a contract's keys and the structs they make, `top` being the
    top struct's name; 2 when it cannot be made or two keys make one name.
    cx_finish frees it either way. */
-static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
+static int cx_start(cx_model* m, const cf_contract* ct, const gen_lang* lang,
                     const char* top) {
     size_t  room;
     size_t  i;
@@ -2350,12 +2363,12 @@ static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
 
     m->lang     = lang;
     m->top      = top;
-    m->n        = cf_defset_count(ds);
+    m->n        = cf_contract_count(ct);
     m->tables_n = 0;
     m->lists_n  = 0;
     room        = 1;
     for (i = 0; i < m->n; ++i) {
-        const char* p = cf_defset_at(ds, i)->key;
+        const char* p = cf_contract_at(ct, i)->key;
 
         while ((p = gen_mark(p)) != NULL) {
             ++room;
@@ -2364,7 +2377,7 @@ static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
     }
     m->lists_max = room;
     m->lists     = (cx_list*)calloc(room, sizeof(cx_list));
-    started      = gt_start(&m->tree, ds);
+    started      = gt_start(&m->tree, ct);
     room         = (m->n > 0) ? m->n : 1;
     m->keys      = (cx_key*)calloc(room, sizeof(cx_key));
     m->tables    = (cx_table*)calloc(room, sizeof(cx_table));
@@ -2372,7 +2385,7 @@ static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
-    if (!cx_shape(m, ds)) {
+    if (!cx_shape(m, ct)) {
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
@@ -2388,13 +2401,13 @@ static void cx_finish(cx_model* m) {
 }
 
 /* The contract as a C++ header. */
-static int gen_cxx_file(FILE* out, const cf_defset* ds, const char* schema,
+static int gen_cxx_file(FILE* out, const cf_contract* ct, const char* schema,
                         const char* name, const gen_lang* self) {
     cx_model m;
-    int      rc = cx_start(&m, ds, self, "Settings");
+    int      rc = cx_start(&m, ct, self, "Settings");
 
     if (rc == 0) {
-        rc = cx_emit(out, &m, ds, schema, name);
+        rc = cx_emit(out, &m, ct, schema, name);
     }
     cx_finish(&m);
     return rc;
@@ -2594,7 +2607,7 @@ typedef struct rs_key {
     char          constant[GEN_NAME_MAX];
 } rs_key;
 
-static void rs_shape(rs_key* keys, gt_tree* tree, size_t n, const cf_defset* ds,
+static void rs_shape(rs_key* keys, gt_tree* tree, size_t n, const cf_contract* ct,
                      const char* top, const gen_lang* lang) {
     size_t i;
     size_t j;
@@ -2603,7 +2616,7 @@ static void rs_shape(rs_key* keys, gt_tree* tree, size_t n, const cf_defset* ds,
         rs_key*     k = &keys[i];
         const char* mark;
 
-        k->def   = cf_defset_at(ds, i);
+        k->def   = cf_contract_at(ct, i);
         k->outer = CX_TOP;
         k->map   = CF_FALSE;
         k->own   = strlen(k->def->key);
@@ -2940,21 +2953,21 @@ static void rs_emit(FILE* out, const rs_key* keys, size_t n, const gt_tree* tree
 }
 
 /* The contract as a Rust module. */
-static int gen_rs_file(FILE* out, const cf_defset* ds, const char* schema,
+static int gen_rs_file(FILE* out, const cf_contract* ct, const char* schema,
                        const char* name, const gen_lang* self) {
-    size_t  n      = cf_defset_count(ds);
+    size_t  n      = cf_contract_count(ct);
     size_t  text_n = 0;
     rs_key* keys   = (rs_key*)calloc((n > 0) ? n : 1, sizeof(rs_key));
     char*   text   = gen_slurp(schema, &text_n);
     int     rc     = 2;
     gt_tree tree;
-    cf_bool started = gt_start(&tree, ds);
+    cf_bool started = gt_start(&tree, ct);
 
     if (!started || keys == NULL || text == NULL) {
         fprintf(stderr, "gen: %s\n",
                 (!started || keys == NULL) ? "cannot start" : "cannot read the schema");
     } else {
-        rs_shape(keys, &tree, n, ds, name, self);
+        rs_shape(keys, &tree, n, ct, name, self);
         rc = rs_distinct(keys, n, &tree, self);
         if (rc == 0) {
             rs_emit(out, keys, n, &tree, schema, name, text, text_n);
@@ -3422,12 +3435,12 @@ static void py_emit(FILE* out, const cx_model* m, const char* schema, const char
 }
 
 /* The contract as a Python module. */
-static int gen_py_file(FILE* out, const cf_defset* ds, const char* schema,
+static int gen_py_file(FILE* out, const cf_contract* ct, const char* schema,
                        const char* name, const gen_lang* self) {
     cx_model m;
     size_t   text_n = 0;
     char*    text   = gen_slurp(schema, &text_n);
-    int      rc     = (text == NULL) ? 2 : cx_start(&m, ds, self, name);
+    int      rc     = (text == NULL) ? 2 : cx_start(&m, ct, self, name);
 
     if (text == NULL) {
         fputs("gen: cannot read the schema\n", stderr);
@@ -3622,11 +3635,12 @@ static void cj_list(cf_sink* s, const cf_def* d) {
 }
 
 /* One definition, its members at three levels. */
-static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
-    const char*        type  = cf_type_name(d->type);
-    const cf_env_name* own   = cfi_env_next(ds, d->key, NULL);
-    const cf_argument* given = ds->arguments;
-    cf_bool            first = CF_TRUE;
+static cf_bool cj_definition(cf_sink* s, const cf_contract* ct, const cf_def* d) {
+    const char*      type  = cf_type_name(d->type);
+    cf_contract_fact own   = CF_CONTRACT_FACT_INIT;
+    cf_contract_fact given = CF_CONTRACT_FACT_INIT;
+    cf_bool          first = CF_TRUE;
+    cf_bool          found;
 
     if ((d->flags & ~(unsigned)CF_DEF_FLAGS) != 0 || d->type == CF_TYPE_NULL
 #if !CF_WITH_REAL
@@ -3688,7 +3702,7 @@ static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
     }
     if (d->format != CF_FORMAT_NONE) {
         cj_member(s, 3, "format");
-        cj_string(s, cfi_text_format_name(d->format));
+        cj_string(s, cf_text_format_name(d->format));
         cf_sink_puts(s, ",\n");
     }
     cj_member(s, 3, "allowed");
@@ -3696,24 +3710,26 @@ static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
     cf_sink_puts(s, ",\n");
     cj_member(s, 3, "aliases");
     cj_text_list(s, d->aliases);
-    if (own != NULL) {
-        cf_sink_puts(s, ",\n");
-        cj_member(s, 3, "env");
-        cf_sink_puts(s, "[");
-        for (; own != NULL; own = cfi_env_next(ds, d->key, own)) {
-            cf_sink_puts(s, first ? "" : ", ");
-            cj_string(s, own->name);
-            first = CF_FALSE;
+    while (cf_contract_next(ct, CF_CONTRACT_ENV, &own)) {
+        if (!gen_same(own.key, d->key)) {
+            continue;
         }
-        cf_sink_puts(s, "]");
+        if (first) {
+            cf_sink_puts(s, ",\n");
+            cj_member(s, 3, "env");
+        }
+        cf_sink_puts(s, first ? "[" : ", ");
+        cj_string(s, own.text);
+        first = CF_FALSE;
     }
-    while (given != NULL && strcmp(given->key, d->key) != 0) {
-        given = given->next;
-    }
-    if (given != NULL) {
+    cf_sink_puts(s, first ? "" : "]");
+    do {
+        found = cf_contract_next(ct, CF_CONTRACT_ARGUMENT, &given);
+    } while (found && !gen_same(given.key, d->key));
+    if (found) {
         cf_value turn;
 
-        cf_value_int(&turn, (cf_i64)given->turn);
+        cf_value_int(&turn, (cf_i64)given.turn);
         cf_sink_puts(s, ",\n");
         cj_member(s, 3, "argument");
         cf_sink_json_value(s, &turn);
@@ -3729,36 +3745,41 @@ static cf_bool cj_definition(cf_sink* s, const cf_defset* ds, const cf_def* d) {
 }
 
 /* The rules across keys, a member that is there when the contract has some. */
-static void cj_relations(cf_sink* out, const cf_rel* r) {
+static void cj_relations(cf_sink* out, const cf_contract* ct) {
     static const char* const kind[] = {"requires",  "at_least", "one_of",
                                        "if_equals", "matches",  "at_most_one"};
+    cf_contract_fact         r      = CF_CONTRACT_FACT_INIT;
+    cf_bool                  first  = CF_TRUE;
 
-    if (r == NULL) {
-        return;
-    }
-    cf_sink_puts(out, ",\n");
-    cj_member(out, 1, "relations");
-    cf_sink_puts(out, "[\n");
-    for (; r != NULL; r = r->next) {
-        cf_sink_puts(out, "    { \"kind\": ");
-        cj_string(out, kind[(int)r->kind - (int)CF_REL_REQUIRES]);
-        cf_sink_puts(out, ", \"key\": ");
-        cj_string(out, r->key);
-        cf_sink_puts(out, ", \"others\": ");
-        cj_text_list(out, r->others);
-        if (r->text != NULL) {
-            cf_sink_puts(out, ", \"value\": ");
-            cf_sink_json_value(out, &r->value);
+    while (cf_contract_next(ct, CF_CONTRACT_RELATION, &r)) {
+        if (first) {
+            cf_sink_puts(out, ",\n");
+            cj_member(out, 1, "relations");
         }
-        cf_sink_puts(out, (r->next != NULL) ? " },\n" : " }\n");
+        cf_sink_puts(out, first ? "[\n" : ",\n");
+        cf_sink_puts(out, "    { \"kind\": ");
+        cj_string(out, kind[(int)r.relation - (int)CF_REL_REQUIRES]);
+        cf_sink_puts(out, ", \"key\": ");
+        cj_string(out, r.key);
+        cf_sink_puts(out, ", \"others\": ");
+        cj_text_list(out, r.others);
+        if (r.value != NULL) {
+            cf_sink_puts(out, ", \"value\": ");
+            cf_sink_json_value(out, r.value);
+        }
+        cf_sink_puts(out, " }");
+        first = CF_FALSE;
     }
-    cf_sink_puts(out, "  ]");
+    cf_sink_puts(out, first ? "" : "\n  ]");
 }
 
-int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
+int gen_contract_json(const cf_contract* ct, const char* schema, const char* name,
                       const char* text, size_t n, cf_sink* out) {
-    size_t i;
-    size_t count = cf_defset_count(ds);
+    static const cf_contract_fact first = CF_CONTRACT_FACT_INIT;
+    cf_contract_fact              f     = CF_CONTRACT_FACT_INIT;
+    size_t                        i;
+    size_t                        opens = 0;
+    size_t                        count = cf_contract_count(ct);
 
     cf_sink_puts(out,
                  "{\n  \"format\": \"configforge-contract\",\n  \"version\": 1,\n");
@@ -3772,28 +3793,32 @@ int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
     cf_sink_json_string(out, text, n);
     cf_sink_puts(out, ",\n");
     cj_member(out, 1, "open");
+    while (cf_contract_next(ct, CF_CONTRACT_OPEN, &f)) {
+        ++opens;
+    }
     {
-        const char** open = (const char**)malloc((ds->open_count + 1) * sizeof *open);
+        const char** open = (const char**)malloc((opens + 1u) * sizeof *open);
 
         if (open == NULL) {
             fprintf(stderr, "gen: no memory for the open prefixes\n");
             return 2;
         }
-        for (i = 0; i < ds->open_count; ++i) {
-            open[i] = ds->open_prefixes[i];
+        f = first;
+        for (i = 0; i < opens && cf_contract_next(ct, CF_CONTRACT_OPEN, &f); ++i) {
+            open[i] = f.key;
         }
-        open[ds->open_count] = NULL;
+        open[i] = NULL;
         cj_text_list(out, open);
         free((void*)open);
     }
-    cj_relations(out, ds->relations);
+    cj_relations(out, ct);
     cf_sink_puts(out, ",\n");
     cj_member(out, 1, "definitions");
     cf_sink_puts(out, (count > 0) ? "[\n" : "[]");
     for (i = 0; i < count; ++i) {
-        const cf_def* d = cf_defset_at(ds, i);
+        const cf_def* d = cf_contract_at(ct, i);
 
-        if (!cj_definition(out, ds, d)) {
+        if (!cj_definition(out, ct, d)) {
             fprintf(stderr, "gen: '%s' has a value the contract JSON cannot hold\n",
                     d->key);
             return 2;
@@ -3807,14 +3832,14 @@ int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
 /* The contract's JSON in memory the caller frees, `*len` bytes, measured
    by a first pass and written by a second. NULL, with the reason on
    stderr, when it cannot be had. */
-static char* gen_contract_bytes(const cf_defset* ds, const char* schema,
+static char* gen_contract_bytes(const cf_contract* ct, const char* schema,
                                 const char* name, const char* text, size_t n,
                                 size_t* len) {
     cf_sink s;
     char*   buf;
 
     cf_sink_init(&s, NULL, 0);
-    if (gen_contract_json(ds, gen_base(schema), name, text, n, &s) != 0) {
+    if (gen_contract_json(ct, gen_base(schema), name, text, n, &s) != 0) {
         return NULL;
     }
     buf = (char*)malloc(s.len + 1);
@@ -3823,7 +3848,7 @@ static char* gen_contract_bytes(const cf_defset* ds, const char* schema,
         return NULL;
     }
     cf_sink_init(&s, buf, s.len + 1);
-    if (gen_contract_json(ds, gen_base(schema), name, text, n, &s) != 0) {
+    if (gen_contract_json(ct, gen_base(schema), name, text, n, &s) != 0) {
         free(buf);
         return NULL;
     }
@@ -3832,7 +3857,7 @@ static char* gen_contract_bytes(const cf_defset* ds, const char* schema,
 }
 
 /* The contract as its JSON: the table's entry for `--lang contract-json`. */
-static int gen_json_file(FILE* out, const cf_defset* ds, const char* schema,
+static int gen_json_file(FILE* out, const cf_contract* ct, const char* schema,
                          const char* name, const gen_lang* self) {
     size_t text_n = 0;
     size_t len    = 0;
@@ -3845,7 +3870,7 @@ static int gen_json_file(FILE* out, const cf_defset* ds, const char* schema,
         fputs("gen: cannot read the schema\n", stderr);
         return 2;
     }
-    json = gen_contract_bytes(ds, schema, name, text, text_n, &len);
+    json = gen_contract_bytes(ct, schema, name, text, text_n, &len);
     if (json != NULL) {
         /* A stream that did not take it is told of by who closes it. */
         (void)fwrite(json, 1, len, out);
@@ -3864,11 +3889,11 @@ static cf_bool gen_any_name(const char* name) {
 
 /* man takes its additional option in gen_code, not through the other
    writers' interface. */
-static int gen_man_file(FILE* out, const cf_defset* ds, const char* schema,
+static int gen_man_file(FILE* out, const cf_contract* ct, const char* schema,
                         const char* name, const gen_lang* self) {
     (void)schema;
     (void)self;
-    return gen_man(out, ds, name, NULL);
+    return gen_man(out, ct, name, NULL);
 }
 
 static const gen_lang gen_langs[] = {
@@ -3942,20 +3967,18 @@ static void gen_no_language(const char* name, const char* dir) {
 #endif
 }
 
-/* The schema read into a definition set of its own arena, which the
-   caller frees; 0, or 2 with the reason on stderr. */
-static int gen_load(cf_arena** ar, cf_defset* ds, const char* schema) {
-    cf_error err = CF_ERROR_INIT;
+/* The schema as a contract, which the caller frees; NULL, with the reason on
+   stderr, when it cannot be had. */
+static cf_contract* gen_load(const char* schema) {
+    cf_error     err = CF_ERROR_INIT;
+    cf_contract* ct  = cf_contract_new(NULL);
 
-    *ar = cf_arena_new(NULL, 0);
-    if (*ar == NULL || !cf_defset_init(ds, *ar, 0) ||
-        !cf_defset_schema_file(ds, schema, &err)) {
-        fprintf(stderr, "gen: %s\n", (*ar == NULL) ? "cannot start" : err.message);
-        cf_arena_free(*ar);
-        *ar = NULL;
-        return 2;
+    if (ct == NULL || !cf_contract_schema_file(ct, schema, &err)) {
+        fprintf(stderr, "gen: %s\n", (ct == NULL) ? "cannot start" : err.message);
+        cf_contract_free(ct);
+        return NULL;
     }
-    return 0;
+    return ct;
 }
 
 /* What the program said of how it ended, and the exit code it gives. */
@@ -3987,8 +4010,7 @@ static int gen_outside(int argc, char** argv, const char* lang, const char* sche
     char*                    json;
     size_t                   text_n = 0;
     size_t                   len    = 0;
-    cf_arena*                ar;
-    cf_defset                ds;
+    cf_contract*             ct;
     int                      code = 0;
     int                      rc;
     int                      i;
@@ -4009,19 +4031,20 @@ static int gen_outside(int argc, char** argv, const char* lang, const char* sche
             name = argv[i + 1];
         }
     }
-    if (gen_load(&ar, &ds, schema) != 0) {
+    ct = gen_load(schema);
+    if (ct == NULL) {
         free(exe);
         return 2;
     }
     text = gen_slurp(schema, &text_n);
     if (text == NULL) {
         fputs("gen: cannot read the schema\n", stderr);
-        cf_arena_free(ar);
+        cf_contract_free(ct);
         free(exe);
         return 2;
     }
-    json = gen_contract_bytes(&ds, schema, name, text, text_n, &len);
-    cf_arena_free(ar);
+    json = gen_contract_bytes(ct, schema, name, text, text_n, &len);
+    cf_contract_free(ct);
     free(text);
     if (json == NULL) {
         free(exe);
@@ -4043,8 +4066,7 @@ int gen_code(int argc, char** argv) {
     const char*     lang       = NULL;
     const char*     env_prefix = NULL;
     const gen_lang* gl;
-    cf_arena*       ar;
-    cf_defset       ds;
+    cf_contract*    ct;
     cf_error        err = CF_ERROR_INIT;
     FILE*           out = stdout;
     int             rc;
@@ -4085,13 +4107,14 @@ int gen_code(int argc, char** argv) {
     if (!gl->identifier(name)) {
         return contract_usage();
     }
-    if (gen_load(&ar, &ds, schema) != 0) {
+    ct = gen_load(schema);
+    if (ct == NULL) {
         return 2;
     }
     if (gl->write == gen_man_file || gl->write == gen_sample_toml ||
         gl->write == gen_sample_yaml) {
         /* As with cf_usage: key order and inherited sensitivity. */
-        cf_defset_seal(&ds);
+        cf_contract_seal(ct);
     }
     /* `path` is not touched until the whole of the output is made: the writers
        read the schema again, and may fail. */
@@ -4099,7 +4122,7 @@ int gen_code(int argc, char** argv) {
         out = out_file_stage(0);
         if (out == NULL) {
             fprintf(stderr, "gen: cannot write %s\n", path);
-            cf_arena_free(ar);
+            cf_contract_free(ct);
             return 2;
         }
     }
@@ -4109,12 +4132,12 @@ int gen_code(int argc, char** argv) {
          gl->write == gen_sample_yaml) &&
         _setmode(_fileno(out), _O_BINARY) == -1) {
         fputs("gen: cannot write to standard output\n", stderr);
-        cf_arena_free(ar);
+        cf_contract_free(ct);
         return 2;
     }
 #endif
-    rc = (env_prefix != NULL) ? gen_man(out, &ds, name, env_prefix)
-                              : gl->write(out, &ds, schema, name, gl);
+    rc = (env_prefix != NULL) ? gen_man(out, ct, name, env_prefix)
+                              : gl->write(out, ct, schema, name, gl);
     if (path != NULL) {
         if (rc != 0) {
             (void)fclose(out);
@@ -4123,7 +4146,7 @@ int gen_code(int argc, char** argv) {
             rc = 2;
         }
     }
-    cf_arena_free(ar);
+    cf_contract_free(ct);
     return rc;
 }
 
@@ -4208,66 +4231,41 @@ static const cf_codec* sd_codec(const char* path, const char* as, const cf_blob*
     return NULL;
 }
 
-int gen_read_keys(const char* path, const char* as, cf_arena* ar, cf_keyspace* ks,
-                  const cf_codec** used) {
+/* The sample as a tree, which the caller frees; NULL, with the reason on stderr. */
+static cf_dom* sd_read(const char* path, const char* as, cf_arena* ar) {
     cf_blob         blob;
     cf_error        err      = CF_ERROR_INIT;
     cf_bool         is_stdin = (strcmp(path, "-") == 0) ? CF_TRUE : CF_FALSE;
-    cf_arena*       bytes    = cf_blob_arena(ar);
     char*           held     = NULL;
     const cf_codec* codec;
-    cf_flatten      fl;
-    int             rc = 2;
+    cf_dom*         dom = NULL;
 
-    if (bytes == NULL) {
-        fprintf(stderr, "gen: cannot start\n");
-        return 2;
-    }
     if (is_stdin) {
         size_t n = 0;
 
         held = sd_stdin(&n);
         if (held == NULL) {
             fprintf(stderr, "gen: cannot read %s\n", path);
-            cf_blob_arena_done(bytes, ar);
-            return 2;
+            return NULL;
         }
         cf_blob_mem(&blob, held, n, "stdin");
-    } else if (!cf_blob_file(&blob, bytes, path, &err)) {
+    } else if (!cf_blob_file(&blob, ar, path, &err)) {
         fprintf(stderr, "gen: cannot read %s\n", path);
-        cf_blob_arena_done(bytes, ar);
-        return 2;
+        return NULL;
     }
-    codec = sd_codec(path, as, &blob, bytes, is_stdin);
+    codec = sd_codec(path, as, &blob, ar, is_stdin);
     if (codec != NULL && (codec->caps & CF_CODEC_READ) == 0) {
         fprintf(stderr, "gen: format '%s' can be written but not read\n", codec->name);
         codec = NULL;
     }
     if (codec != NULL) {
-        if (used != NULL) {
-            *used = codec;
-        }
-        if (!cf_ks_init(ks, ar, 64) || !cf_flatten_init(&fl, ks, 0)) {
-            fprintf(stderr, "gen: cannot start\n");
-        } else {
-            cf_bool decoded = cf_codec_decode(codec, &blob, cf_flatten_sink(&fl), &err);
-            /* A key the flattener refused reads to the codec as a sink
-               that refused it: the flattener says which, whether the
-               decoding failed for it or went on. */
-            if (fl.failed || fl.overflow) {
-                fprintf(stderr, "gen: '%s' holds a key this build cannot hold\n", path);
-            } else if (!decoded) {
-                fprintf(stderr, "gen: %s\n", err.message);
-            } else if (!cf_ks_resolve(ks)) {
-                fprintf(stderr, "gen: cannot start\n");
-            } else {
-                rc = 0;
-            }
+        dom = cf_dom_read(codec, &blob, NULL, &err);
+        if (dom == NULL) {
+            fprintf(stderr, "gen: %s\n", err.message);
         }
     }
     free(held);
-    cf_blob_arena_done(bytes, ar);
-    return rc;
+    return dom;
 }
 
 /* The walk: the document's events, with the path of each, into what is
@@ -4304,8 +4302,7 @@ typedef enum sd_kind {
 } sd_kind;
 
 typedef struct sd_frame {
-    size_t  saved; /* the paths' lengths outside this container */
-    size_t  saved_at;
+    size_t  saved; /* the path's length outside this container */
     sd_kind kind;
     sd_key* rec;   /* the container's; NULL for the document */
     sd_key* first; /* of the outermost array it is in, or NULL */
@@ -4321,16 +4318,14 @@ typedef struct sd_frame {
 } sd_frame;
 
 typedef struct sd_walk {
-    const cf_keyspace* ks;
-    cf_arena*          ar;
-    char               path[CF_KEY_MAX]; /* with a `*` for an index */
-    size_t             plen;
-    char               at[CF_KEY_MAX]; /* with the index, as the key space has it */
-    size_t             atlen;
-    sd_frame           stack[CF_MAX_DEPTH + 4];
-    int                depth; /* containers open; the root is the first */
-    sd_key*            keys;
-    sd_key*            last;
+    cf_arena* ar;
+    char      path[CF_KEY_MAX]; /* with a `*` for an index */
+    size_t    plen;
+    sd_frame  stack[CF_MAX_DEPTH + 4];
+    int       depth; /* containers open; the root is the first */
+    sd_key*   keys;
+    sd_key*   last;
+    cf_bool   told; /* the reason is on stderr already */
 } sd_walk;
 
 /* `name` after a path, joined by a dot below the root. */
@@ -4349,51 +4344,30 @@ static cf_bool sd_join(char* path, size_t* plen, const char* name, size_t n) {
     return CF_TRUE;
 }
 
-/* The paths of the next member, or of the next element of an array. */
+/* The path of the next member, or of the next element of an array. */
 static cf_bool sd_name(sd_walk* w, const char* name, size_t n) {
-    char num[32];
-
     if (w->depth > 0 && w->stack[w->depth - 1].kind == SD_IN_ARRAY) {
-        sprintf(num, "%lu", (unsigned long)w->stack[w->depth - 1].index);
-        return sd_join(w->at, &w->atlen, num, strlen(num)) &&
-               sd_join(w->path, &w->plen, "*", 1);
+        return sd_join(w->path, &w->plen, "*", 1);
     }
-    return name == NULL ||
-           (sd_join(w->at, &w->atlen, name, n) && sd_join(w->path, &w->plen, name, n));
+    return name == NULL || sd_join(w->path, &w->plen, name, n);
 }
 
-static void sd_back(sd_walk* w, size_t plen, size_t atlen) {
-    w->plen         = plen;
-    w->path[plen]   = '\0';
-    w->atlen        = atlen;
-    w->at[w->atlen] = '\0';
+static void sd_back(sd_walk* w, size_t plen) {
+    w->plen       = plen;
+    w->path[plen] = '\0';
 }
 
 /* The type a scalar's definition has: the value's, except that text a
    format has no types for is what Tier 0 inference says (D-24). A null
    is CF_TYPE_NULL. */
-static cf_type sd_type(const sd_walk* w, const cf_value* v) {
-    const cf_entry* e;
+static cf_type sd_type(const cf_value* v, cf_bool textual) {
+    cf_value is;
 
-    if (v->type != CF_TYPE_TEXT) {
+    if (v->type != CF_TYPE_TEXT || !textual) {
         return v->type;
     }
-    e = cf_ks_find(w->ks, w->at, w->atlen);
-    if (e != NULL && e->selected != NULL &&
-        (e->selected->flags & CF_CAND_TEXTUAL) != 0) {
-        switch (cf_infer_scalar(v->u.t.p, v->u.t.n)) {
-        case CF_SCALAR_BOOL:
-            return CF_TYPE_BOOL;
-        case CF_SCALAR_INT:
-            return CF_TYPE_INT;
-        case CF_SCALAR_REAL:
-            return CF_TYPE_REAL;
-        case CF_SCALAR_TEXT:
-        default:
-            break;
-        }
-    }
-    return CF_TYPE_TEXT;
+    /* Refused is what looks like a real and is past the largest. */
+    return cf_value_infer(v->u.t.p, v->u.t.n, &is) ? is.type : CF_TYPE_REAL;
 }
 
 /* What another table of the array has at `k`, put to what is known of it. */
@@ -4460,8 +4434,7 @@ static sd_key* sd_note(sd_walk* w, sd_shape shape, cf_type type, const char* why
     return k;
 }
 
-static cf_bool sd_begin(void* ctx, const char* name, size_t n, sd_kind kind) {
-    sd_walk*  w     = (sd_walk*)ctx;
+static cf_bool sd_begin(sd_walk* w, const char* name, size_t n, sd_kind kind) {
     sd_frame* under = (w->depth > 0) ? &w->stack[w->depth - 1] : NULL;
     sd_frame  f;
 
@@ -4469,10 +4442,9 @@ static cf_bool sd_begin(void* ctx, const char* name, size_t n, sd_kind kind) {
         return CF_FALSE;
     }
     memset(&f, 0, sizeof f);
-    f.saved    = w->plen;
-    f.saved_at = w->atlen;
-    f.kind     = kind;
-    f.etype    = CF_TYPE_NULL;
+    f.saved = w->plen;
+    f.kind  = kind;
+    f.etype = CF_TYPE_NULL;
     if (under != NULL && under->kind == SD_SKIPPED) {
         f.kind = SD_SKIPPED;
     } else if (under != NULL && under->kind == SD_IN_ARRAY && kind == SD_IN_ARRAY) {
@@ -4506,32 +4478,20 @@ static cf_bool sd_begin(void* ctx, const char* name, size_t n, sd_kind kind) {
     return CF_TRUE;
 }
 
-static cf_bool sd_begin_table(void* ctx, const char* name, size_t n) {
-    return sd_begin(ctx, name, n, SD_IN_TABLE);
-}
-
-static cf_bool sd_begin_array(void* ctx, const char* name, size_t n) {
-    return sd_begin(ctx, name, n, SD_IN_ARRAY);
-}
-
-static cf_bool sd_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                         cf_bool textual, const cf_loc* at) {
-    sd_walk*  w     = (sd_walk*)ctx;
+static cf_bool sd_scalar(sd_walk* w, const char* name, size_t n, const cf_value* v,
+                         cf_bool textual) {
     sd_frame* under = (w->depth > 0) ? &w->stack[w->depth - 1] : NULL;
     size_t    plen  = w->plen;
-    size_t    atlen = w->atlen;
     cf_type   type;
     cf_bool   ok = CF_TRUE;
 
-    (void)textual; /* cf_doc_emit says none: the key space does (sd_type) */
-    (void)at;
     if (under == NULL || under->kind == SD_SKIPPED) {
         return CF_TRUE;
     }
     if (!sd_name(w, name, n)) {
         return CF_FALSE;
     }
-    type = sd_type(w, v);
+    type = sd_type(v, textual);
     if (under->kind == SD_IN_ARRAY) {
         if (!under->evalue) {
             under->etype = type;
@@ -4546,7 +4506,7 @@ static cf_bool sd_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     } else {
         ok = sd_note(w, SD_VALUE, type, NULL) != NULL;
     }
-    sd_back(w, plen, atlen);
+    sd_back(w, plen);
     return ok;
 }
 
@@ -4579,19 +4539,179 @@ static void sd_array_done(const sd_frame* f) {
     sd_meet(f->rec, shape, f->etype, why);
 }
 
-static cf_bool sd_end(void* ctx) {
-    sd_walk* w = (sd_walk*)ctx;
-    sd_frame f;
+static void sd_end(sd_walk* w) {
+    const sd_frame f = w->stack[--w->depth];
 
-    if (w->depth == 0) {
-        return CF_FALSE;
-    }
-    f = w->stack[--w->depth];
     if (f.kind == SD_IN_ARRAY) {
         sd_array_done(&f);
     }
-    sd_back(w, f.saved, f.saved_at);
-    return CF_TRUE;
+    sd_back(w, f.saved);
+}
+
+/* Whether the name is a key's; says which is not, and where a value has it. */
+static cf_bool sd_named(sd_walk* w, const cf_dom_node* node) {
+    const cf_loc at   = cf_dom_at(node);
+    size_t       n    = 0;
+    const char*  name = cf_dom_name(node, &n);
+
+    if (name == NULL || cf_key_valid(name, n)) {
+        return CF_TRUE;
+    }
+    if (w->told) {
+        return CF_FALSE;
+    }
+    if (at.file != NULL && at.line > 0) {
+        fprintf(stderr, "gen: %s:%u:%u: ", at.file, at.line, at.col);
+    } else {
+        fputs("gen: ", stderr);
+    }
+    fprintf(stderr, "%s%s'%.*s' is no name of a key\n", w->path,
+            (w->plen > 0) ? ": " : "", (int)((n < 200u) ? n : 200u), name);
+    w->told = CF_TRUE;
+    return CF_FALSE;
+}
+
+/* Whether a table holds nothing but tables that hold nothing: no key comes of it, and
+   nothing is wrong with it but a name that is no key's (w->told). */
+static cf_bool sd_hollow(sd_walk* w, const cf_dom_node* n) {
+    const cf_dom_node* at = cf_dom_first(n);
+
+    if (cf_dom_kind(n) != CF_DOM_TABLE || !sd_named(w, n)) {
+        return CF_FALSE;
+    }
+    while (at != NULL && sd_hollow(w, at)) {
+        at = cf_dom_next(at);
+    }
+    return at == NULL;
+}
+
+/* A table's member, in the order it was met. */
+typedef struct sd_member {
+    const cf_dom_node* node;
+    const char*        name;
+    size_t             len;
+    size_t             at;
+} sd_member;
+
+/* By name, and those of one name as the document has them. */
+static int sd_by_name(const void* a, const void* b) {
+    const sd_member* x = (const sd_member*)a;
+    const sd_member* y = (const sd_member*)b;
+    const int        c = gen_bytes_cmp(x->name, x->len, y->name, y->len);
+
+    return (c != 0) ? c : (x->at > y->at) - (x->at < y->at);
+}
+
+static cf_bool sd_node(sd_walk* w, const cf_dom_node* n);
+
+/* The members of the tables m[0..n), which are one table that the document gave in
+   parts: values, then arrays, then tables, each by name. A value or an array that is
+   given twice is the last of them, as a configuration has it. */
+static cf_bool sd_members(sd_walk* w, const sd_member* m, size_t n) {
+    static const cf_dom_node_kind turn[] = {CF_DOM_SCALAR, CF_DOM_ARRAY, CF_DOM_TABLE};
+    sd_member*                    all    = NULL;
+    size_t                        count  = 0;
+    size_t                        room   = 0;
+    size_t                        i, j, k;
+    cf_bool                       ok = CF_TRUE;
+
+    for (i = 0; i < n; ++i) {
+        const cf_dom_node* at = cf_dom_first(m[i].node);
+
+        for (; at != NULL; at = cf_dom_next(at)) {
+            ++room;
+        }
+    }
+    if (room == 0) {
+        return CF_TRUE;
+    }
+    all = (sd_member*)malloc(room * sizeof *all);
+    if (all == NULL) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        const cf_dom_node* at = cf_dom_first(m[i].node);
+
+        for (; at != NULL && count < room; at = cf_dom_next(at)) {
+            if (sd_hollow(w, at)) {
+                continue;
+            }
+            all[count].node = at;
+            all[count].name = cf_dom_name(at, &all[count].len);
+            all[count].at   = count;
+            ++count;
+        }
+    }
+    qsort(all, count, sizeof *all, sd_by_name);
+    for (k = 0; ok && k < sizeof turn / sizeof turn[0]; ++k) {
+        for (i = 0; ok && i < count; i = j) {
+            const cf_dom_node_kind kind = cf_dom_kind(all[i].node);
+
+            for (j = i + 1u; j < count && all[j].len == all[i].len &&
+                             memcmp(all[j].name, all[i].name, all[i].len) == 0 &&
+                             cf_dom_kind(all[j].node) == kind;
+                 ++j) {
+            }
+            if (kind != turn[k]) {
+                continue;
+            }
+            if (!sd_named(w, all[i].node)) {
+                ok = CF_FALSE;
+                continue;
+            }
+            if (j < count && all[j].len == all[i].len &&
+                memcmp(all[j].name, all[i].name, all[i].len) == 0) {
+                (void)sd_join(w->path, &w->plen, all[i].name, all[i].len);
+                fprintf(stderr, "gen: key '%s' is both a value and a container\n",
+                        w->path);
+                w->told = CF_TRUE;
+                ok      = CF_FALSE;
+                continue;
+            }
+            if (kind != CF_DOM_TABLE) {
+                ok = sd_node(w, all[j - 1u].node);
+            } else if (!sd_begin(w, all[i].name, all[i].len, SD_IN_TABLE)) {
+                ok = CF_FALSE;
+            } else {
+                ok = sd_members(w, &all[i], j - i);
+                sd_end(w);
+            }
+        }
+    }
+    free(all);
+    return ok;
+}
+
+/* One node of the document, and what is in it. */
+static cf_bool sd_node(sd_walk* w, const cf_dom_node* n) {
+    const cf_dom_node_kind kind = cf_dom_kind(n);
+    size_t                 len  = 0;
+    const char*            name = cf_dom_name(n, &len);
+    cf_bool                ok;
+
+    if (kind == CF_DOM_SCALAR) {
+        cf_value v;
+
+        return cf_dom_value(n, &v) && sd_scalar(w, name, len, &v, cf_dom_textual(n));
+    }
+    if (!sd_begin(w, name, len, (kind == CF_DOM_ARRAY) ? SD_IN_ARRAY : SD_IN_TABLE)) {
+        return CF_FALSE;
+    }
+    if (kind == CF_DOM_ARRAY) {
+        const cf_dom_node* at = cf_dom_first(n);
+
+        for (ok = CF_TRUE; ok && at != NULL; at = cf_dom_next(at)) {
+            ok = sd_node(w, at);
+        }
+    } else {
+        sd_member one;
+
+        memset(&one, 0, sizeof one);
+        one.node = n;
+        ok       = sd_members(w, &one, 1);
+    }
+    sd_end(w);
+    return ok;
 }
 
 static void sd_left_out(const sd_key* k, const char* why) {
@@ -4630,7 +4750,7 @@ static cf_bool sd_numbered(const char* key) {
 
 /* The definitions of what the walk has found: no default, no range, an empty
    description to fill in. */
-static cf_bool sd_define(const sd_walk* w, cf_defset* ds, cf_error* err) {
+static cf_bool sd_define(const sd_walk* w, cf_contract* ct, cf_error* err) {
     const sd_key* k;
     sd_key*       up;
     cf_def        d;
@@ -4659,7 +4779,7 @@ static cf_bool sd_define(const sd_walk* w, cf_defset* ds, cf_error* err) {
         if (k->shape == SD_LIST) {
             d.list_mode = CF_LIST_REPLACE;
         }
-        if (!cf_define(ds, &d, err)) {
+        if (!cf_contract_define(ct, &d, err)) {
             return CF_FALSE;
         }
         for (up = k->up; up != NULL; up = up->up) {
@@ -4712,9 +4832,9 @@ static int schema_usage(void) {
 }
 
 /* The draft, measured and then written, to `path` or standard output. */
-static int sd_write(const cf_defset* ds, const char* title, const char* path,
+static int sd_write(const cf_contract* ct, const char* title, const char* path,
                     cf_arena* ar, cf_error* err) {
-    size_t need = cf_schema_write(ds, title, CF_TRUE, NULL, 0, err);
+    size_t need = cf_contract_write(ct, title, CF_TRUE, NULL, NULL, 0, err);
     char*  buf;
     int    rc;
 
@@ -4724,7 +4844,7 @@ static int sd_write(const cf_defset* ds, const char* title, const char* path,
     }
     buf = (char*)cf_arena_alloc(ar, need + 1u);
     if (buf == NULL ||
-        cf_schema_write(ds, title, CF_TRUE, buf, need + 1u, err) != need) {
+        cf_contract_write(ct, title, CF_TRUE, NULL, buf, need + 1u, err) != need) {
         fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err->message);
         return 2;
     }
@@ -4747,18 +4867,17 @@ static int sd_write(const cf_defset* ds, const char* title, const char* path,
 }
 
 int gen_schema(int argc, char** argv) {
-    const char* from  = NULL;
-    const char* as    = NULL;
-    const char* title = NULL;
-    const char* out   = NULL;
-    cf_arena*   ar;
-    cf_keyspace ks;
-    cf_defset   ds;
-    sd_walk*    w;
-    cf_doc_sink sink;
-    cf_error    err = CF_ERROR_INIT;
-    int         rc;
-    int         i;
+    const char*  from  = NULL;
+    const char*  as    = NULL;
+    const char*  title = NULL;
+    const char*  out   = NULL;
+    cf_arena*    ar;
+    cf_contract* ct;
+    cf_dom*      dom;
+    sd_walk*     w;
+    cf_error     err = CF_ERROR_INIT;
+    int          rc;
+    int          i;
 
     for (i = 0; i + 1 < argc; i += 2) {
         const char** slot = NULL;
@@ -4784,48 +4903,44 @@ int gen_schema(int argc, char** argv) {
         fprintf(stderr, "gen: cannot start\n");
         return 2;
     }
-    rc = gen_read_keys(from, as, ar, &ks, NULL);
-    if (rc != 0) {
-        cf_arena_free(ar);
-        return rc;
-    }
-    if (!cf_defset_init(&ds, ar, 0)) {
-        fprintf(stderr, "gen: cannot start\n");
+    dom = sd_read(from, as, ar);
+    if (dom == NULL) {
         cf_arena_free(ar);
         return 2;
     }
-    w = (sd_walk*)cf_arena_calloc(ar, sizeof *w);
-    if (w == NULL) {
+    ct = cf_contract_new(NULL);
+    w  = (sd_walk*)cf_arena_calloc(ar, sizeof *w);
+    rc = 2;
+    if (ct == NULL || w == NULL) {
         fprintf(stderr, "gen: cannot start\n");
-        cf_arena_free(ar);
-        return 2;
+        goto done;
     }
-    w->ks = &ks;
     w->ar = ar;
-    memset(&sink, 0, sizeof sink);
-    sink.size        = sizeof sink;
-    sink.begin_table = sd_begin_table;
-    sink.begin_array = sd_begin_array;
-    sink.scalar      = sd_scalar;
-    sink.end         = sd_end;
-    sink.ctx         = w;
-    if (!cf_doc_emit(&ks, &sink, &err) || !sd_define(w, &ds, &err)) {
-        fprintf(stderr, "gen: %s\n", err.message);
-        cf_arena_free(ar);
-        return 2;
+    if (!sd_node(w, cf_dom_root(dom))) {
+        if (!w->told) {
+            fprintf(stderr, "gen: '%s' holds a key this build cannot hold\n", from);
+        }
+        goto done;
     }
-    cf_defset_seal(&ds);
+    if (!sd_define(w, ct, &err)) {
+        fprintf(stderr, "gen: %s\n", err.message);
+        goto done;
+    }
+    cf_contract_seal(ct);
     if (title == NULL) {
         title = sd_title(ar, from);
     }
-    rc = sd_write(&ds, title, out, ar, &err);
+    rc = sd_write(ct, title, out, ar, &err);
     if (rc == 0) {
         fprintf(stderr,
                 "gen schema: a draft from %s: %lu key(s), every one optional, with no "
                 "defaults, ranges or descriptions; review it before it is the "
                 "contract\n",
-                from, (unsigned long)cf_defset_count(&ds));
+                from, (unsigned long)cf_contract_count(ct));
     }
+done:
+    cf_contract_free(ct);
+    cf_dom_free(dom);
     cf_arena_free(ar);
     return rc;
 }

@@ -21,7 +21,10 @@
 # after it. A sixth, last-spaces, has the key `-` and covers a difference of
 # events of an input that holds a `|` or `>` and whose last line is spaces
 # with no line break after it. A seventh, unicode-break, has the key `-` and
-# covers any difference of an input that holds U+0085, U+2028 or U+2029.
+# covers any difference of an input that holds U+0085, U+2028 or U+2029. An
+# eighth, mark-column, has the key `-` and covers what libyaml refuses, or reads
+# to other events, of an input with a byte order mark at the start of a line
+# after the first.
 lib-refuses	control characters are not allowed	to fix: YAML 1.2 allows no NUL or other control byte (c-printable) and libyaml refuses one anywhere; the built-in parser refuses it in a scalar but skips it in a comment (yamlparse.c yp_line_rest and yp_skip drop the result of cf_text_comment, whose body check is the TOML rule, which ends a comment at LF only)
 bi-refuses	flow collection's line is not indented enough	the built-in parser is right: a flow collection inside a block mapping continues on lines indented more than the mapping (YAML 1.2 7.4, s-flow-line-prefix); libyaml accepts a continuation line at the mapping's own column
 lib-refuses	did not find expected alphabetic or numeric character	the built-in parser is right: YAML 1.2 lets an anchor or alias name hold any non-space character but a flow indicator (ns-anchor-char, 6.9.2), `!` and `~` among them; libyaml keeps the 1.1 rule, letters, digits, `_` and `-`
@@ -63,3 +66,4 @@ lib-refuses	found an incorrect trailing UTF-8 octet	the built-in parser is right
 lib-refuses	did not find URI escaped octet	the built-in parser is right: the rule above, for an escaped byte that starts a longer character and has none after it (`!a%ca1`). Found by CI's fuzzer, 2026-12-27 (#385), beside a U+2028
 bi-refuses	a second document: one file is one	the built-in parser is right: a byte order mark may stand between documents and an explicit document may follow it (l-yaml-stream, YAML 1.2.2 9.2), so `~:::\n\xEF\xBB\xBF---` holds two documents; libyaml knows a mark at the stream's start only and reads `\xEF\xBB\xBF---` as a plain scalar. Found by CI's fuzzer, 2026-12-23. The message is the reader's for any second document, so the rule hides other causes (to narrow)
 lib-refuses	did not find expected <document start>	the built-in parser is right where a byte order mark follows a comment: a stream's first document may have any number of prefixes, each a mark, comment lines or both (l-document-prefix, YAML 1.2.2 9.1.1 [202], 9.2 [211]), so `#c`, a line, the mark and `a: 1` are one document; libyaml takes the mark as the end of the document that the comment began
+mark-column	-	the built-in parser is right: a byte order mark before the document is no character of its line (l-document-prefix, YAML 1.2.2 9.1.1 [202]), so after a comment line, the mark and `ua: 0` the line ` more` is indented more than the key and goes on with its value; libyaml counts the mark as a column, puts the key at column 1 and takes the line for a key without `:`. Without the mark the two agree, which the scan asks. Found by CI's fuzzer, 2027-01-02

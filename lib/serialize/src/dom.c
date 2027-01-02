@@ -458,7 +458,7 @@ cf_loc cf_dom_at(const cf_dom_node* n) {
     return none;
 }
 
-cf_bool cfi_dom_textual(const cf_dom_node* n) {
+cf_bool cf_dom_textual(const cf_dom_node* n) {
     return ((n != NULL) && dom_is(n, CF_DOM_SCALAR)) ? n->textual : CF_FALSE;
 }
 
@@ -952,7 +952,7 @@ static cf_bool dom_deepen(const cf_dom* d, const cf_codec* c, size_t max_depth,
     if (most <= (size_t)CF_MAX_DEPTH) {
         return CF_TRUE;
     }
-    if (!cfi_encoder_room(c, most, &bytes)) {
+    if (!cf_encoder_room(c, most, &bytes)) {
         return (d->deep <= (size_t)CF_MAX_DEPTH)
                    ? CF_TRUE
                    : cf_error_set(err, CF_E_CAPABILITY, NULL, c->name,
@@ -967,7 +967,7 @@ static cf_bool dom_deepen(const cf_dom* d, const cf_codec* c, size_t max_depth,
                                 "no memory for the '%s' encoder's levels", c->name);
         }
     }
-    if (!cfi_encoder_deepen(c, state, room, bytes, most)) {
+    if (!cf_encoder_deepen(c, state, room, bytes, most)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, c->name,
                             "the '%s' encoder cannot write %zu levels", c->name, most);
     }
@@ -1130,7 +1130,7 @@ cf_bool cf_dom_write_within(const cf_dom* dom, const cf_codec* c, size_t max_dep
                         "CF_WITH_DOM");
 }
 
-cf_bool cfi_dom_textual(const cf_dom_node* n) {
+cf_bool cf_dom_textual(const cf_dom_node* n) {
     (void)n;
     return CF_FALSE;
 }

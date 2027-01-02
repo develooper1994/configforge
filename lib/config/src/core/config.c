@@ -545,6 +545,7 @@ static cf_builder* app_builder_inputs(const char* name, int argc, char* const* a
     }
     derive_prefix(name, b->prefix, sizeof b->prefix);
 
+#if CF_WITH_CLI
     /* UTF-8 first: a response file's name (cf_builder_response_files)
        may itself contain a character the code page dropped. Identity on
        platforms that need nothing, so the conventional path pays
@@ -560,7 +561,16 @@ static cf_builder* app_builder_inputs(const char* name, int argc, char* const* a
         b->cli_argv = argv;
         b->cli_src  = &b->sources[b->nsources - 1u];
     }
+#else
+    (void)argv; /* a build without the command line begins without it */
+    (void)n;
+    (void)platform_args;
+#endif
+#if CF_WITH_ENV
     (void)cf_builder_env(b, "env", CF_RANK_ENV, b->prefix, environment);
+#else
+    (void)environment; /* a build without the source begins without it */
+#endif
     return b;
 }
 
@@ -592,6 +602,14 @@ cf_bool cf_builder_response_files(cf_builder* b) {
     int      n        = 0;
     char**   expanded = NULL;
 
+#if !CF_WITH_CLI
+    if ((b != NULL) && !b->failed) {
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, NULL,
+                           "cf_builder_response_files: this build was compiled "
+                           "without CF_WITH_CLI");
+        builder_fail(b, &e);
+    }
+#endif
     if ((b == NULL) || (b->cli_src == NULL)) {
         return CF_FALSE;
     }
@@ -610,6 +628,8 @@ cf_bool cf_builder_response_files(cf_builder* b) {
     b->cli_src->u.cli.argv = expanded;
     return CF_TRUE;
 }
+
+#if CF_WITH_SEARCH
 
 /* A program's directory name: 1 to 64 of A-Z a-z 0-9 . _ - and not "." or
    "..". */
@@ -725,6 +745,27 @@ cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* forma
     b->profile     = profile;
     return !b->failed;
 }
+
+#else /* !CF_WITH_SEARCH */
+
+cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* format,
+                              cf_app_platform platform, char* const* environment) {
+    cf_error e = CF_ERROR_INIT;
+
+    (void)format;
+    (void)platform;
+    (void)environment;
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, name,
+                       "cf_builder_app_files: this build was compiled without "
+                       "CF_WITH_SEARCH");
+    builder_fail(b, &e);
+    return CF_FALSE;
+}
+
+#endif /* CF_WITH_SEARCH */
 
 /* Whether `part` is one name or more, none empty, no more than a document nests. */
 static cf_bool builder_part_ok(const char* part) {
@@ -3961,18 +4002,26 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     return c;
 }
 
-cf_config* cfi_builder_create_predicted(cf_builder* b, cf_error* err) {
-    if (b != NULL) {
+cf_bool cf_builder_predict(cf_builder* b, unsigned what) {
+    cf_error e = CF_ERROR_INIT;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    if ((what & ~((unsigned)CF_PREDICT_LATER | (unsigned)CF_PREDICT_REFUSED)) != 0u) {
+        (void)cf_error_set(&e, CF_E_POLICY, NULL, NULL,
+                           "cf_builder_predict: no such prediction");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    if ((what & (unsigned)CF_PREDICT_LATER) != 0u) {
+        b->defs.open_run = CF_TRUE;
+    }
+    if ((what & (unsigned)CF_PREDICT_REFUSED) != 0u) {
         b->predicted = CF_TRUE;
         cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
     }
-    return cf_builder_create(b, err);
-}
-
-void cfi_builder_open_run(cf_builder* b) {
-    if (b != NULL) {
-        b->defs.open_run = CF_TRUE;
-    }
+    return CF_TRUE;
 }
 
 cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) {
@@ -5258,6 +5307,51 @@ size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap) {
 
 size_t cf_count(const cf_config* c) {
     return (c != NULL) ? cf_ks_count(&c->keys) : 0;
+}
+
+cf_bool cf_key_info_at(const cf_config* c, size_t i, cf_key_info* k) {
+    const cf_entry* e;
+    const cf_def*   d;
+
+    if ((c == NULL) || (k == NULL) || (i >= cf_ks_count(&c->keys))) {
+        return CF_FALSE;
+    }
+    e = cf_ks_at(&c->keys, i);
+    (void)memset(k, 0, sizeof *k);
+    k->key    = e->key;
+    k->keylen = e->keylen;
+    if (e->selected != NULL) {
+        const cf_source* const s = cfi_cand_source(&c->sv, e->selected);
+
+        k->value      = &e->selected->value;
+        k->source     = (s != NULL) ? s->name : NULL;
+        k->at         = e->selected->at;
+        k->rank       = e->selected->source;
+        k->is_default = (k->rank == (int)CF_RANK_DEFAULT) ? CF_TRUE : CF_FALSE;
+    } else {
+        k->refused = (e->chain != NULL) ? CF_TRUE : CF_FALSE;
+    }
+    d = cf_defset_find(&c->defs, e->key, e->keylen);
+    if (d != NULL) {
+        k->secret = ((d->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
+    } else if (e->chain != NULL) {
+        k->secret =
+            ((e->chain->flags & CF_CAND_SECRET_LIKE) != 0u) ? CF_TRUE : CF_FALSE;
+    } else {
+        /* a name that nothing is known of */
+    }
+    return CF_TRUE;
+}
+
+cf_bool cf_is_array_length(const cf_config* c, const char* key) {
+    static const char tail[] = ".count";
+    const size_t      tn     = sizeof(tail) - 1u;
+    const size_t      n      = (key != NULL) ? strlen(key) : 0u;
+
+    if ((c == NULL) || (n <= tn) || (strcmp(&key[n - tn], tail) != 0)) {
+        return CF_FALSE;
+    }
+    return cfi_ks_is_array(&c->keys, key, n - tn);
 }
 
 const cf_apply_report* cf_apply_stats(const cf_config* c) {

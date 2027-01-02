@@ -141,7 +141,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.4 | lib/serialize/src/treescan.c | 1 | deviation | a character of the document is compared with an escaped character constant of ASCII, and both are of the character type
 10.4 | lib/serialize/src/yaml.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/yamlparse.c | 80 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/text/src/encoding.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/text/src/encoding.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/text/src/hex.c | 9 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/text/src/plain.c | 2 | deviation | a byte or a code point is compared with a character constant of ASCII, or a count with a limit that a header gives as a plain positive constant: no operand is negative, so no value changes
 10.4 | lib/text/src/space.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -192,10 +192,10 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.8 | lib/serialize/src/tlv.c | 2 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/serialize/src/toml.c | 21 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, bits kept by a mask, or a byte moved so that its range begins at 0, where a wrap is what one comparison asks for: none is negative, and the wider or unsigned type is what the next call takes
 10.8 | lib/serialize/src/treescan.c | 9 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or bits kept by a mask: neither is negative, and the wider or unsigned type is what the next call takes
-10.8 | lib/serialize/src/window.c | 8 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
+10.8 | lib/serialize/src/window.c | 11 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/serialize/src/window_internal.h | 4 | deviation | the operand is the distance of two places in one buffer, the later less the earlier: it is not negative and fits the type it is cast to
 10.8 | lib/serialize/src/yaml.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.8 | lib/serialize/src/yamlparse.c | 24 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or a column that was compared with the largest int first: it is not negative and fits the type it is cast to
+10.8 | lib/serialize/src/yamlparse.c | 25 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, or a column that was compared with the largest int first: it is not negative and fits the type it is cast to
 10.8 | lib/text/src/escape.c | 1 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/text/src/space.c | 2 | deviation | the operand is the distance of two places in one buffer, the later less the earlier, a decimal digit, a positive constant or bits kept by a mask: none is negative and each fits the type it is cast to
 10.8 | lib/text/src/track.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -223,6 +223,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 11.5 | lib/config/src/bridge/store.c | 6 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/command.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/config.c | 29 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
+11.5 | lib/config/src/core/contract.c | 6 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/define.c | 12 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/edit.c | 7 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/fields.c | 6 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
@@ -234,6 +235,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 11.5 | lib/config/src/core/textformat.c | 3 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/core/validate.c | 9 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/diag/diff.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+11.5 | lib/config/src/diag/provenance.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from memchr over characters: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/diag/report.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 11.5 | lib/config/src/diag/serve.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
 11.5 | lib/config/src/sources/appfiles.c | 2 | deviation | the pointer comes from the work storage, aligned for any type, from the context that the same file gave, or from a public interface that takes bytes of any type: C has no other type for what is lent by one interface to many callers
@@ -377,7 +379,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.4 | lib/serialize/src/smile.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/tlv.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.4 | lib/serialize/src/toml.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-15.4 | lib/serialize/src/window.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
+15.4 | lib/serialize/src/window.c | 2 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/serialize/src/yamlparse.c | 8 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.4 | lib/text/src/utf8.c | 1 | deviation | a scanner leaves its loop at each kind of byte that ends the run, and a flag for each would hide which one did
 15.5 | lib/base/src/alloc.c | 17 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -400,7 +402,8 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/config/src/bridge/store.c | 3 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/bridge/unpack.c | 2 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/command.c | 12 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/config/src/core/config.c | 302 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/config/src/core/config.c | 306 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/config/src/core/contract.c | 9 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/define.c | 134 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/edit.c | 46 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/core/errors.c | 1 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -416,6 +419,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/config/src/core/version.c | 4 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/diag/diff.c | 5 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/diag/explain.c | 5 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/config/src/diag/provenance.c | 12 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/diag/report.c | 2 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/diag/serve.c | 28 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/diag/usage.c | 4 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -459,7 +463,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/serialize/src/hocon.c | 58 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/ini.c | 43 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/ion.c | 93 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/json.c | 158 | deviation | docs/Compliance.md, 'One exit per function': return as soon as the answer is known, an error or the common case of a scan, is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/json.c | 164 | deviation | docs/Compliance.md, 'One exit per function': return as soon as the answer is known, an error or the common case of a scan, is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/kdl.c | 93 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/lazy.c | 14 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/lazy_pick.c | 26 | deviation | docs/Compliance.md, 'One exit per function': return as soon as the answer is known, an error or the common case of a scan, is the house style (docs/Conventions.md)
@@ -471,14 +475,13 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/serialize/src/smile.c | 54 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/thrift.c | 104 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/tlv.c | 189 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/toml.c | 181 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/toml.c | 182 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/treescan.c | 18 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/ubjson.c | 41 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/window.c | 33 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/yaml.c | 62 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/yamlparse.c | 217 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/yamlparse.c | 220 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/text/src/encoding.c | 22 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/text/src/encoding_mark.h | 1 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/text/src/escape.c | 15 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/text/src/fail.c | 2 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/text/src/hex.c | 3 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -541,7 +544,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 17.8 | lib/serialize/src/tlv.c | 5 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/serialize/src/toml.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.8 | lib/serialize/src/window.c | 4 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
-17.8 | lib/serialize/src/yamlparse.c | 19 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
+17.8 | lib/serialize/src/yamlparse.c | 20 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/text/src/encoding.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.8 | lib/text/src/space.c | 4 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
 17.8 | lib/text/src/utf8.c | 3 | deviation | the parameter is this function's own copy and is its cursor or its remaining count: a second variable of the same value would leave two to choose from
@@ -601,10 +604,10 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 18.4 | lib/serialize/src/tlv.c | 3 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/toml.c | 107 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/treescan.c | 9 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
-18.4 | lib/serialize/src/window.c | 23 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/serialize/src/window.c | 27 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/window_internal.h | 6 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/serialize/src/yaml.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/serialize/src/yamlparse.c | 89 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
+18.4 | lib/serialize/src/yamlparse.c | 92 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/text/src/encoding.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/text/src/escape.c | 7 | deviation | a scanner holds its place in a buffer and the end of it: what is subtracted or added stays between the two, compared before use and fuzzed under AddressSanitizer
 18.4 | lib/text/src/refs.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation

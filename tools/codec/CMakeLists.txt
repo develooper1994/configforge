@@ -29,49 +29,29 @@ add_executable(
   sql_out.c
   sql_records.c
   value_arg.c
+  packed.c
+  train.c
   ../args.c
   ../jobs.c
   ../node_path.c
   ../out_file.c)
-set_source_files_properties(
-  edit.c embed.c train.c value_arg.c ../node_path.c
-  ${CMAKE_CURRENT_LIST_DIR}/../../lib/compress/src/gzip.c
-  PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)
-# Compressed input (Y-19). The serialization library knows no compression, so
-# the program carries lib/compress itself, in a static library of its own: its
-# functions are then no imports of a DLL (CF_LINKS_STATIC).
-set(codec_compress ${CMAKE_CURRENT_LIST_DIR}/../../lib/compress)
-add_library(configforge_codec_packed STATIC packed.c train.c)
-target_link_libraries(configforge_codec_packed PUBLIC configforge_serialize)
-target_compile_definitions(configforge_codec_packed PRIVATE CF_LINKS_STATIC=1)
-target_include_directories(configforge_codec_packed
-                           PRIVATE ${codec_compress}/include)
+# The serialization library is all it needs, and knows no compression (Y-19): a
+# build with one has it in the configuration library, which has the other too.
+set(codec_library ConfigForge::configforge_serialize)
+set(codec_dlls $<TARGET_FILE:ConfigForge::configforge_serialize>)
 if(CF_WITH_COMPRESS)
-  target_sources(
-    configforge_codec_packed
-    PRIVATE ${codec_compress}/src/compress.c ${codec_compress}/src/stream.c
-            ${codec_compress}/src/gzip.c ${codec_compress}/src/inflate.c
-            ${codec_compress}/src/zstd.c
-            ${codec_compress}/src/xz.c ${codec_compress}/src/lz4.c)
-  foreach(method ZLIB ZSTD LZMA LZ4)
-    if(CF_WITH_${method})
-      target_include_directories(configforge_codec_packed
-                                 PRIVATE ${CF_${method}_INCLUDE_DIR})
-      target_link_libraries(configforge_codec_packed
-                            PRIVATE ${CF_${method}_LIBRARY})
-    endif()
-  endforeach()
+  set(codec_library ConfigForge::configforge)
+  list(APPEND codec_dlls $<TARGET_FILE:ConfigForge::configforge>)
 endif()
-set_target_properties(
-  configforge_codec_packed
-  PROPERTIES C_STANDARD 90
-             C_STANDARD_REQUIRED ON
-             C_EXTENSIONS OFF)
-configforge_apply_warnings(configforge_codec_packed)
-configforge_apply_hardening(configforge_codec_packed)
-configforge_apply_analysis(configforge_codec_packed)
-target_link_libraries(configforge_codec PRIVATE configforge_codec_packed
-                                                configforge_serialize)
+target_link_libraries(configforge_codec PRIVATE ${codec_library})
+# `train` is zstd's own.
+if(CF_WITH_COMPRESS AND CF_WITH_ZSTD)
+  find_path(CF_ZSTD_INCLUDE_DIR zstd.h)
+  find_library(CF_ZSTD_LIBRARY NAMES zstd libzstd zstd_static libzstd_static)
+  target_include_directories(configforge_codec SYSTEM
+                             PRIVATE ${CF_ZSTD_INCLUDE_DIR})
+  target_link_libraries(configforge_codec PRIVATE ${CF_ZSTD_LIBRARY})
+endif()
 # codec check --jobs: threads of the program's own (Q-11). CF_SINGLE_THREADED is the
 # library's promise about itself, and takes them out too.
 if(NOT CF_SINGLE_THREADED)
@@ -88,8 +68,6 @@ endif()
 if(MINGW)
   target_link_libraries(configforge_codec PRIVATE -municode) # args.c has wmain
 endif()
-target_include_directories(
-  configforge_codec PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/text/src")
 option(CF_CODEC_VALIDATION_ONLY_EXPERIMENT
        "Opt-in static codec check pilot: validate strict JSON without storing values" OFF)
 if(CF_CODEC_VALIDATION_ONLY_EXPERIMENT)
@@ -120,7 +98,7 @@ if(WIN32 AND BUILD_SHARED_LIBS)
     TARGET configforge_codec
     POST_BUILD
     COMMAND
-      ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:configforge_serialize>
+      ${CMAKE_COMMAND} -E copy_if_different ${codec_dlls}
       $<TARGET_FILE_DIR:configforge_codec>
     VERBATIM)
 endif()
@@ -137,6 +115,5 @@ endif()
 # Everything clang-tidy checks, less cert-err33-c, as Doctor's.
 if(CMAKE_C_CLANG_TIDY)
   set(codec_tidy ${CMAKE_C_CLANG_TIDY} --checks=-cert-err33-c)
-  set_property(TARGET configforge_codec configforge_codec_packed
-               PROPERTY C_CLANG_TIDY "${codec_tidy}")
+  set_property(TARGET configforge_codec PROPERTY C_CLANG_TIDY "${codec_tidy}")
 endif()

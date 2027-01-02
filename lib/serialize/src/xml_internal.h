@@ -32,7 +32,7 @@ typedef struct xml_enc {
     unsigned frames; /* open tables and arrays */
     unsigned level;  /* open elements */
     /* What is kept by frame, and the names, in one block: own, or the room of
-       cfi_encoder_deepen. First where each frame's name begins in the path, two
+       cf_encoder_deepen. First where each frame's name begins in the path, two
        bytes each (it ends where the next begins; a table in an array has the
        array's), then a byte of XE_* for each, then the path: the names from the
        front, and from the end down the prefixes declared by the open elements,
@@ -50,7 +50,7 @@ typedef char xml_enc_fits[(sizeof(xml_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
 /* The encoder of cf_codec_xml: xml_emit.c. */
 cf_bool cfi_xml_encoder(cf_sink* out, void* state, cf_doc_sink* sink);
 /* The bytes of room for `most` levels past the build's, and the state made by
-   the encoder moved into it (D-331, cfi_encoder_deepen). */
+   the encoder moved into it (D-331, cf_encoder_deepen). */
 size_t cfi_xml_enc_room(size_t most);
 void   cfi_xml_enc_deepen(void* state, void* room, size_t most);
 

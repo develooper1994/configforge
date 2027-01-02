@@ -114,12 +114,14 @@ static void test_elsewhere(void) {
     cf_config* c   = load(ROOT, CF_FILE_OPTIONAL, &err);
 
     check(c == NULL, "without a Registry the source fails, even optional");
-    has(err.message, "exists only on Windows", "and says why");
+    has(err.message,
+        CF_WITH_REGISTRY ? "exists only on Windows" : "without CF_WITH_REGISTRY",
+        "and says why");
     cf_config_free(c);
 }
 
 int main(void) {
-    if (cf_platform_has_registry()) {
+    if (CF_WITH_REGISTRY && cf_platform_has_registry()) {
         /* Left over from a run that stopped part way; absent is fine. */
         reg("delete " ROOT " /f");
         test_values();

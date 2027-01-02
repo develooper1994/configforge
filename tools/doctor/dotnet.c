@@ -42,7 +42,6 @@
 #include <string.h>
 
 #include "adapters.h"
-#include "../say.h"
 
 #define DOTNET_SOURCES CF_MAX_SOURCES
 #define DOTNET_DEPTH CF_MAX_DEPTH
@@ -111,26 +110,20 @@ static const char* dotnet_provider(const char* line, size_t n, const char** prov
 }
 
 int doctor_import_dotnet(int argc, char** argv) {
-    static char             line[8192];
-    static char             path[DOTNET_DEPTH][CF_KEY_MAX];
-    static size_t           plens[DOTNET_DEPTH];
-    static char             first_skipped[CF_KEY_MAX];
-    static char*            names[DOTNET_SOURCES];
-    static cf_source        src[DOTNET_SOURCES];
-    static cf_source_vtable vts[DOTNET_SOURCES];
-    const cf_source*        view[DOTNET_SOURCES];
-    cf_arena*               ar = cf_arena_new(NULL, 1 << 16);
-    cf_keyspace             ks;
-    cf_defset               ds;
-    cf_source_view          sv;
-    cf_report_info          info     = CF_REPORT_INFO_INIT;
-    cf_bool                 full     = CF_FALSE;
-    const char*             profile  = NULL;
-    size_t                  nsources = 0;
-    unsigned long           skipped  = 0;
-    int                     lineno   = 0, k;
-    size_t                  i, n;
-    char*                   out;
+    static char    line[8192];
+    static char    path[DOTNET_DEPTH][CF_KEY_MAX];
+    static size_t  plens[DOTNET_DEPTH];
+    static char    first_skipped[CF_KEY_MAX];
+    static char*   names[DOTNET_SOURCES];
+    cf_arena*      ar       = cf_arena_new(NULL, 1 << 16);
+    cf_provenance* pv       = cf_provenance_new(NULL);
+    cf_report_info info     = CF_REPORT_INFO_INIT;
+    cf_bool        full     = CF_FALSE;
+    const char*    profile  = NULL;
+    size_t         nsources = 0;
+    unsigned long  skipped  = 0;
+    int            lineno   = 0, k;
+    size_t         i;
 
     for (k = 0; k < argc; ++k) {
         if (strcmp(argv[k], "--full") == 0) {
@@ -139,12 +132,14 @@ int doctor_import_dotnet(int argc, char** argv) {
             profile = argv[++k];
         } else {
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return dotnet_usage();
         }
     }
-    if (ar == NULL || !cf_ks_init(&ks, ar, 256) || !cf_defset_init(&ds, ar, 256)) {
+    if (ar == NULL || pv == NULL || (!full && !cf_provenance_secret(pv, NULL, 0))) {
         fprintf(stderr, "doctor: cannot start\n");
         cf_arena_free(ar);
+        cf_provenance_free(pv);
         return 3;
     }
     first_skipped[0] = '\0';
@@ -177,6 +172,7 @@ int doctor_import_dotnet(int argc, char** argv) {
             fprintf(stderr, "doctor: stdin:%d: not GetDebugView's indentation\n",
                     lineno);
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
         level = indent / 2;
@@ -193,6 +189,7 @@ int doctor_import_dotnet(int argc, char** argv) {
                         "doctor: stdin:%d: expected Key=Value (Provider) or Key:\n",
                         lineno);
                 cf_arena_free(ar);
+                cf_provenance_free(pv);
                 return 2;
             }
             namelen = len - 1;
@@ -215,6 +212,7 @@ int doctor_import_dotnet(int argc, char** argv) {
             fprintf(stderr, "doctor: stdin:%d: a value with no (Provider) after it\n",
                     lineno);
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 2;
         }
 
@@ -252,83 +250,46 @@ int doctor_import_dotnet(int argc, char** argv) {
                 fprintf(stderr, "doctor: stdin:%d: more than %d providers\n", lineno,
                         DOTNET_SOURCES);
                 cf_arena_free(ar);
+                cf_provenance_free(pv);
                 return 2;
             }
             names[nsources] = cf_arena_dup(ar, prov, provlen);
-            if (names[nsources] == NULL) {
+            if (names[nsources] == NULL ||
+                !cf_provenance_source(pv, names[nsources], dotnet_kind(names[nsources]),
+                                      (int)nsources * 10)) {
                 fprintf(stderr, "doctor: out of memory\n");
                 cf_arena_free(ar);
+                cf_provenance_free(pv);
                 return 3;
             }
             source = (int)nsources++;
         }
         cf_value_text(&v, eq + 1, (size_t)(cut - eq - 1));
-        if (!cf_ks_add_text(&ks, key, klen, source * 10, v.u.t.p, v.u.t.n,
-                            names[source])) {
+        if (!cf_provenance_add(pv, source * 10, key, klen, &v, CF_TRUE,
+                               names[source])) {
             fprintf(stderr, "doctor: stdin:%d: cannot record it\n", lineno);
             cf_arena_free(ar);
+            cf_provenance_free(pv);
             return 3;
         }
     }
     if (ferror(stdin)) {
         fprintf(stderr, "doctor: cannot read standard input\n");
         cf_arena_free(ar);
+        cf_provenance_free(pv);
         return 2;
     }
     if (nsources == 0) {
         fprintf(stderr, "doctor: stdin holds no values; is it GetDebugView()?\n");
         cf_arena_free(ar);
+        cf_provenance_free(pv);
         return 2;
     }
-    if (!cf_ks_resolve(&ks)) {
-        fprintf(stderr, "doctor: out of memory resolving\n");
-        cf_arena_free(ar);
-        return 3;
-    }
-    if (!full) {
-        for (i = 0; i < cf_ks_count(&ks); ++i) {
-            const cf_entry* e   = cf_ks_at(&ks, i);
-            cf_error        err = CF_ERROR_INIT;
-            const char*     key = cf_arena_dup(ar, e->key, e->keylen);
-            if (key == NULL || !cf_def_text(&ds, key, NULL, CF_SENSITIVE, &err)) {
-                fputs("doctor: ", stderr);
-                tool_line(stderr, err.message);
-                cf_arena_free(ar);
-                return 3;
-            }
-        }
-    }
-    for (i = 0; i < nsources; ++i) {
-        memset(&vts[i], 0, sizeof vts[i]);
-        vts[i].kind = dotnet_kind(names[i]);
-        memset(&src[i], 0, sizeof src[i]);
-        src[i].vt   = &vts[i];
-        src[i].name = names[i];
-        src[i].rank = (int)i * 10;
-        view[i]     = &src[i];
-    }
-    sv.items = view;
-    sv.count = nsources;
-
     info.mode        = full ? CF_REPORT_FULL : CF_REPORT_BLIND;
     info.profile     = profile;
     info.application = "dotnet";
-
-    n   = cf_report_write(&ks, full ? NULL : &ds, &sv, &info, NULL, 0);
-    out = (char*)cf_arena_alloc(ar, n + 1);
-    if (out == NULL) {
-        fprintf(stderr, "doctor: out of memory writing\n");
-        cf_arena_free(ar);
-        return 3;
-    }
-    cf_report_write(&ks, full ? NULL : &ds, &sv, &info, out, n + 1);
-    fwrite(out, 1, n, stdout);
-    if (skipped > 0) {
-        fprintf(stderr,
-                "doctor: %lu key(s) left out because a report key cannot carry "
-                "them, e.g. %s\n",
-                skipped, first_skipped);
-    }
+    k                = doctor_write_report(pv, &info, skipped, first_skipped);
     cf_arena_free(ar);
-    return 0;
+    cf_provenance_free(pv);
+    return k;
 }

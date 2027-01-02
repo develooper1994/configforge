@@ -4,8 +4,8 @@
  * encoder's four lengths, both cases of a hex digit, the table hash.
  */
 
+#include "configforge/cf_encoding.h"
 #include "configforge/cf_text.h"
-#include "../src/encoding_mark.h"
 
 #include <string.h>
 
@@ -258,7 +258,7 @@ static void test_encoding_mark(void) {
     for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         unsigned enc  = CF_ENCODING_LAST;
         size_t   skip = (size_t)-1;
-        cf_bool  ok   = cfi_encoding_mark(cases[i].p, cases[i].n, &enc, &skip);
+        cf_bool  ok   = cf_encoding_mark(cases[i].p, cases[i].n, &enc, &skip);
         check(ok == cases[i].ok && enc == cases[i].enc && skip == cases[i].skip,
               "byte-order prefix decision, encoding and skip");
     }

@@ -32,7 +32,8 @@
  * Nothing here knows the operating system: the variable is read through
  * the platform's environment, wherever it happens to be set.
  *
- * Under CF_WITH_DIR, because the listing is the drop-in directory's.
+ * Under CF_WITH_SECRETS, and CF_WITH_DIR too, because the listing is the
+ * drop-in directory's.
  */
 
 #include "configforge/cf_entry.h"
@@ -65,7 +66,7 @@ typedef struct secrets_state {
     char at[2 * CF_PLATFORM_NAME_MAX + 32];
 } secrets_state;
 
-#if CF_WITH_DIR
+#if CF_WITH_SECRETS && CF_WITH_DIR
 
 typedef char secrets_name[CF_PLATFORM_NAME_MAX];
 
@@ -210,11 +211,16 @@ static cf_bool secrets_load(const cf_source* s, cf_keyspace* ks) {
     return CF_TRUE;
 }
 
-#else /* !CF_WITH_DIR */
+#else /* !(CF_WITH_SECRETS && CF_WITH_DIR) */
 
 static cf_bool secrets_load(const cf_source* s, cf_keyspace* ks) {
     static const char secrets_nodir[] =
-        "'%s' is a %s, and this build was compiled without CF_WITH_DIR";
+        "'%s' is a %s, and this build was compiled without "
+#if CF_WITH_SECRETS
+        "CF_WITH_DIR";
+#else
+        "CF_WITH_SECRETS";
+#endif
     secrets_state* st = (secrets_state*)s->ext;
     const char*    of = (st->variable != NULL) ? st->variable : st->path;
 
@@ -225,7 +231,7 @@ static cf_bool secrets_load(const cf_source* s, cf_keyspace* ks) {
                                                : "secrets directory");
 }
 
-#endif /* CF_WITH_DIR */
+#endif /* CF_WITH_SECRETS && CF_WITH_DIR */
 
 static void secrets_destroy(cf_source* s) {
     (void)s;

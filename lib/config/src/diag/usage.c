@@ -219,7 +219,7 @@ static void put_details(cf_sink* out, const cf_defset* ds, const cf_def* d,
     }
     if (d->format != CF_FORMAT_NONE) {
         item(&u, "format ");
-        cf_sink_puts(out, cfi_text_format_name(d->format));
+        cf_sink_puts(out, cf_text_format_name(d->format));
     }
     if (d->list_mode != CF_LIST_NONE) {
         item(&u, ((d->flags & (unsigned)CF_UNIQUE) != 0u)

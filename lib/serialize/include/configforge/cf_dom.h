@@ -132,11 +132,13 @@ CF_NODISCARD CF_API cf_bool cf_dom_write_within(const cf_dom* dom, const cf_code
                                                 size_t max_depth, cf_sink* out,
                                                 cf_error* err);
 
-#if CF_INTERNAL_API
-/* The reader's flag of a value, as it gave it: the document has no types, or
-   this one is spelt as text. CF_FALSE for a table, an array and NULL. */
-CF_NODISCARD CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
+/* Whether a text may stand for something else, as its reader says: the format has no
+   types, or the document has this one without quotes, as YAML's `8080` and TOML's
+   dates are. CF_FALSE for a quoted text, a table, an array and NULL. (2.18)
+   Guarantee: strong. Reads the node and changes nothing. */
+CF_NODISCARD CF_API cf_bool cf_dom_textual(const cf_dom_node* n);
 
+#if CF_INTERNAL_API
 /* Where `n` is in its document, "a.b[2].c", cut to `cap` bytes with the
    terminator; "" for the document itself. */
 CF_API void cfi_dom_path(const cf_dom_node* n, char* to, size_t cap);

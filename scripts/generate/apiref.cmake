@@ -23,7 +23,7 @@ endif()
 
 # The facade first, as a reader meets it; the rest by name.
 file(GLOB paths "${REPO}/lib/*/include/configforge/*.h"
-     "${REPO}/tools/doctor/include/configforge/*.h")
+     "${REPO}/doctor/include/configforge/*.h")
 set(names "")
 foreach(p ${paths})
   get_filename_component(n "${p}" NAME)
@@ -77,7 +77,7 @@ endfunction()
 file(
   GLOB_RECURSE implementations
   RELATIVE "${REPO}"
-  "${REPO}/lib/*.c" "${REPO}/tools/doctor/*.c")
+  "${REPO}/lib/*.c" "${REPO}/doctor/*.c")
 list(SORT implementations)
 set(definition_pattern "(^|\n)[A-Za-z_][A-Za-z0-9_ \t*]*")
 # C permits (name)(args), e.g. to define a legacy symbol without invoking a macro.

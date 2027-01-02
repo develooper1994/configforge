@@ -3,7 +3,7 @@
 # header happened to come first is a header that breaks for the first
 # user who includes it alone.
 file(GLOB headers "${SRC}/lib/*/include/configforge/*.h"
-     "${SRC}/tools/doctor/include/configforge/*.h")
+     "${SRC}/doctor/include/configforge/*.h")
 set(bad 0)
 
 # This build's cf_build_options.h ahead of the source tree's defaults, as

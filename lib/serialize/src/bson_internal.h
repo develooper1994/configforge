@@ -35,7 +35,7 @@ typedef char bs_enc_fits[(sizeof(bs_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
 /* The encoder of cf_codec_bson: bson_emit.c. */
 cf_bool cfi_bson_encoder(cf_sink* out, void* state, cf_doc_sink* sink);
 /* The bytes of room for `most` levels past the build's, and the state made by
-   the encoder moved into it (D-331, cfi_encoder_deepen). */
+   the encoder moved into it (D-331, cf_encoder_deepen). */
 size_t cfi_bson_enc_room(size_t most);
 void   cfi_bson_enc_deepen(void* state, void* room, size_t most);
 

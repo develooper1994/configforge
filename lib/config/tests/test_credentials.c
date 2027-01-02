@@ -40,7 +40,7 @@ static void test_null(void) {
     check(!cf_builder_credentials(NULL, "c", 0, NULL, 0), "no builder, no source");
 }
 
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
 
 static void test_reads(void) {
     cf_error    err = CF_ERROR_INIT;
@@ -191,16 +191,17 @@ static void test_disabled(void) {
     creds_set("cf_creds");
     cf_builder_credentials(b, NULL, CF_RANK_ENV, NULL, CF_OPTIONAL);
     c = cf_builder_create(b, &err);
-    check(c == NULL, "systemd's credentials are refused without CF_WITH_DIR");
-    has(err.message, "CF_WITH_DIR", "and the error names the option");
+    check(c == NULL, "systemd's credentials are refused in a build without it");
+    has(err.message, CF_WITH_SECRETS ? "CF_WITH_DIR" : "CF_WITH_SECRETS",
+        "and the error names the option");
     cf_config_free(c);
 }
 
-#endif /* CF_WITH_DIR */
+#endif /* CF_WITH_DIR && CF_WITH_SECRETS */
 
 int main(void) {
     test_null();
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
     if (cf_platform_has_environ() && cf_platform_has_dir_list()) {
         test_reads();
         test_precedence();

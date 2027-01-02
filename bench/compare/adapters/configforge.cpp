@@ -108,13 +108,14 @@ Ctx g_ctx;
 
 bool run(const cf_codec* codec, const char* format, const char* p, size_t n, bool work,
          Touch& t) {
-    cf_blob     blob;
-    cf_doc_sink sink;
-    cf_error    err = CF_ERROR_INIT;
+    // Made once, as the parsers of simdjson and rapidjson are: a program that reads
+    // many documents has one sink and one error for them.
+    static cf_doc_sink sink;
+    static cf_error    err = CF_ERROR_INIT;
+    cf_blob            blob;
     if (!codec)
         return false;
     cf_blob_mem(&blob, p, n, format);
-    std::memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = open_table;
     sink.begin_array  = open_table;
@@ -131,9 +132,8 @@ bool run(const cf_codec* codec, const char* format, const char* p, size_t n, boo
     // This program reads no place, and no other library here is asked for one.
     sink.numbers |= CF_SINK_NO_PLACES;
 #endif
-    if (work)
-        sink.reserve_work = reserve_work;
-    bool ok = cf_codec_decode(codec, &blob, &sink, &err) != 0;
+    sink.reserve_work = work ? reserve_work : nullptr;
+    bool ok           = cf_codec_decode(codec, &blob, &sink, &err) != 0;
     release_work(g_ctx);
     return ok;
 }

@@ -28,7 +28,7 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
 
 /* A flag no file source knows is refused by the message every source
    has for one, wherever the test runs. */
@@ -311,10 +311,10 @@ static void test_cannot_say(void) {
 
 #endif /* CF_TEST_POSIX */
 
-#endif /* CF_WITH_DIR */
+#endif /* CF_WITH_DIR && CF_WITH_SECRETS */
 
 int main(void) {
-#if CF_WITH_DIR
+#if CF_WITH_DIR && CF_WITH_SECRETS
 #if defined(CF_TEST_POSIX)
     if (!cf_platform_has_trusted_dir()) {
         /* A POSIX host, a build for a target that cannot say (none). */

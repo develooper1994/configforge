@@ -76,6 +76,22 @@ the program's exit code.
 **Where there are no processes.** WASI and `CF_PLATFORM=none` have no
 `exec`: the front door is not built there (CMake says so).
 
+## Which of them a build has
+
+The programs are apart from the library: they show what it can do, and no
+program of yours needs them. `CF_TOOLS` chooses them (D-344):
+
+```sh
+cmake -B build -DCF_TOOLS=codec,query   # these two
+cmake -B build -DCF_TOOLS=none          # the library alone
+```
+
+The names are `codec`, `diff`, `doctor`, `gen`, `query` and `jq`. `all` is every
+one but `jq`, which needs libjq. One that is named and cannot be built stops the
+configuring and says what it needs. Without the option the repository built by
+itself has those that its parts allow, and a project that takes ConfigForge in
+with `add_subdirectory` has none.
+
 ## The tools
 
 | Program | What it does | Page |

@@ -17,6 +17,7 @@ cf_builder_relation|test_oom_paths.c:test_builder_document
 cf_builder_pattern_budget|-|it allocates nothing
 cf_codec_decode|test_oom_decode.c:sweep_codec
 cf_codec_decode_insitu|-|allocates nothing: it calls no allocator and lends the sink no storage; the strings are the caller's own buffer, checked in lib/serialize/tests/test_insitu.c
+cf_contract_write|-|allocates nothing: it writes into the caller's buffer, as cf_schema_write does
 cf_derive|test_oom_paths.c:test_derive
 cf_derive_in|test_oom_paths.c:test_derive
 cf_edit_commit|test_oom_paths.c:test_edit_commit
@@ -30,6 +31,7 @@ cf_lazy_open|test_lazy.c:test_sweep
 cf_lazy_pick|test_lazy.c:test_sweep
 cf_file_replace|-|allocates nothing: it takes no allocator and names its temporary on the stack
 cf_file_replace_deferred|-|allocates nothing: cf_file_replace without its last directory sync
+cf_file_replace_if|-|allocates nothing: cf_file_replace after a comparison of the file with what was read
 cf_file_writer_close|test_oom_file.c:test_file_writer
 cf_file_writer_flush|-|allocates nothing: the writer's stream is flushed, no block is taken
 cf_file_writer_open|test_oom_file.c:test_file_writer
@@ -47,6 +49,12 @@ cf_live_reload|test_oom.c:test_list_reload_sweep
 cf_load|-|its builder is cf_app_builder's, whose allocator is the default one, which a sweep cannot fail; the rest is cf_fields_define and cf_fields_read, swept in lib/config/tests/test_oom_paths.c (try_fields)
 cf_platform_has_private_create|-|a query of the platform: allocates nothing
 cf_report_key_write|-|renders into the caller's buffer, and has no allocator argument
+cf_platform_fd_write|-|allocates nothing: it hands the caller's bytes to the descriptor
+cf_provenance_add|test_provenance.c:test_no_room
+cf_provenance_new|test_provenance.c:test_no_room
+cf_provenance_report|test_provenance.c:test_no_room
+cf_provenance_secret|test_provenance.c:test_no_room
+cf_provenance_source|test_provenance.c:test_no_room
 cf_report_write|-|renders into the caller's buffer, and has no allocator argument
 cf_schema_write|-|renders into the caller's buffer, and has no allocator argument
 cf_sink_write|-|writes into the caller's buffer through a cf_sink: allocates nothing

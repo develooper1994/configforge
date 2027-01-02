@@ -278,7 +278,7 @@ static cf_bool be_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     be_enc* const e = (be_enc*)ctx;
 
     (void)at;
-    if ((e->depth < 0) || (textual == CFI_TEXTUAL_NUMBER) || cfi_value_nonfinite(v) ||
+    if ((e->depth < 0) || (textual == CF_TEXTUAL_NUMBER) || cfi_value_nonfinite(v) ||
         !be_member(e, name, n)) {
         return CF_FALSE; /* no form here for a number past 64 bits */
     }

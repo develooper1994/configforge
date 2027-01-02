@@ -2053,6 +2053,20 @@ static cf_bool xml_version(const char* p, size_t n) {
     return (i == n) ? CF_TRUE : CF_FALSE;
 }
 
+/* XML 1.0 4.3.3: EncName ::= [A-Za-z] ([A-Za-z0-9._] | '-')* */
+static cf_bool xml_encoding_name(const char* p, size_t n) {
+    size_t i = 0u;
+
+    if ((n == 0u) || !cf_is_alpha((unsigned char)p[0])) {
+        return CF_FALSE;
+    }
+    while ((i < n) && (cf_is_alnum((unsigned char)p[i]) || (p[i] == '.') ||
+                       (p[i] == '_') || (p[i] == '-'))) {
+        ++i;
+    }
+    return (i == n) ? CF_TRUE : CF_FALSE;
+}
+
 /* The declaration, when there is one, and the encoding it names in `name`, which is
    empty without. */
 static cf_bool xml_declaration(xml_scan* s, char* name, size_t cap) {
@@ -2078,7 +2092,7 @@ static cf_bool xml_declaration(xml_scan* s, char* name, size_t cap) {
         return CF_FALSE;
     }
     if (p != NULL) {
-        if ((n == 0u) || (n >= cap) || !cf_is_alpha((unsigned char)p[0])) {
+        if ((n >= cap) || (xml_encoding_name(p, n) == CF_FALSE)) {
             return cfi_cur_fail_at(&s->c, &w, CF_REASON_ENCODING, "unknown encoding");
         }
         (void)memcpy(name, p, n);

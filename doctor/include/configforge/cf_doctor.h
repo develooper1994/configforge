@@ -167,6 +167,18 @@ CF_DOCTOR_API cf_bool cf_doctor_blame_files(cf_doctor* d, const char* const* pat
 CF_DOCTOR_API cf_bool cf_doctor_drift_files(cf_doctor* d, const char* const* paths,
                                             size_t n, const char* key, cf_error* err);
 
+/* How many reports a set takes at most. */
+#define CF_DOCTOR_REPORTS_MAX 1024
+
+/* CFD023, a key that no program of a set reads, needs this many reports of it: 0 is
+   the default, 3. (2.18)
+   Guarantee: nothrow. */
+CF_DOCTOR_API void cf_doctor_drift_min_reports(cf_doctor* d, size_t n);
+
+/* Why the last cf_doctor_drift_files left CFD023 undecided, or NULL. (2.18)
+   Guarantee: nothrow. */
+CF_DOCTOR_API const char* cf_doctor_note(const cf_doctor* d);
+
 /* The findings so far, in the order they were found. */
 CF_DOCTOR_API size_t            cf_doctor_count(const cf_doctor* d);
 CF_DOCTOR_API const cf_finding* cf_doctor_finding(cf_doctor* d, size_t i);
@@ -175,11 +187,92 @@ CF_DOCTOR_API const cf_finding* cf_doctor_finding(cf_doctor* d, size_t i);
    the ones the baseline accepted. */
 CF_DOCTOR_API size_t cf_doctor_count_at(const cf_doctor* d, const char* level);
 
+/* A level as a threshold: 3 for "error", 2 "warning", 1 "info", 0 "off" and "never",
+   -1 for a word that is no level. (2.18)
+   Guarantee: nothrow. */
+CF_DOCTOR_API int cf_doctor_level_rank(const char* level);
+
+/* Where a finding's or a value's `at` points: the length of its origin in `*len`, and
+   the line and column, 0 for none. "app.ini:14:3" is app.ini, 14 and 3; "argv[3]" is
+   argv and 3. False for an origin with no position in it; `column` may be NULL. (2.18)
+   Guarantee: nothrow. */
+CF_DOCTOR_API cf_bool cf_doctor_place(const char* at, size_t* len, long* line,
+                                      long* column);
+
 /* Baseline entries that matched nothing: a fix worth noticing, or a
    rule that quietly stopped working. */
 CF_DOCTOR_API size_t  cf_doctor_stale_count(const cf_doctor* d);
 CF_DOCTOR_API cf_bool cf_doctor_stale(const cf_doctor* d, size_t i, const char** rule,
                                       const char** key);
+
+/* ------------------------------------------------------------------ *
+ * Reading a report (2.18)
+ *
+ * What `doctor dump` and `doctor explain` show, for a program that shows it its own
+ * way. Every text is the report's and lives until the report is closed. A sensitive
+ * key's value is never among them, nor any value under cf_doctor_redact_all.
+ * ------------------------------------------------------------------ */
+
+typedef struct cf_doctor_report cf_doctor_report;
+
+typedef struct cf_doctor_about {
+    const char* path;
+    const char* mode;        /* "full" or "blind"; or NULL           */
+    const char* profile;     /* or NULL                              */
+    const char* fingerprint; /* or NULL                              */
+    size_t      keys;
+    cf_bool     predicted; /* from files, not seen in a process      */
+} cf_doctor_about;
+
+typedef struct cf_doctor_key {
+    const char* key; /* `n` bytes, with no NUL after them            */
+    size_t      n;
+    const char* type; /* or NULL                                     */
+    cf_bool     sensitive;
+    size_t      values; /* how many sources gave it one              */
+    size_t      index;  /* of the key in its report                  */
+} cf_doctor_key;
+
+typedef struct cf_doctor_value {
+    const char* source;      /* or NULL                                   */
+    const char* text;        /* "<redacted>" for one that is not shown    */
+    const char* at;          /* or NULL                                   */
+    const char* outcome;     /* NULL for the one that won                 */
+    const char* reason;      /* why it was refused; or NULL               */
+    const char* reason_kind; /* one word for it; or NULL                  */
+    const char* format;      /* the source's document was read as; or NULL */
+    const char* format_how;  /* and how that was chosen; or NULL          */
+    cf_bool     is_default;  /* the definition's                          */
+} cf_doctor_value;
+
+/* The report in `path`, whose findings go to `d`; `path` is kept and not copied, and
+   `d` outlives the report. NULL with `err` set for a file that is none.
+   Guarantee: strong. */
+CF_DOCTOR_API cf_doctor_report* cf_doctor_report_open(cf_doctor* d, const char* path,
+                                                      cf_error* err);
+/* Guarantee: nothrow. */
+CF_DOCTOR_API void cf_doctor_report_close(cf_doctor_report* r);
+
+/* cf_doctor_lint_file and cf_doctor_diff_files of reports that are open. False for a
+   NULL report.
+   Guarantee: basic. */
+CF_DOCTOR_API cf_bool cf_doctor_report_lint(const cf_doctor_report* r);
+CF_DOCTOR_API cf_bool cf_doctor_report_diff(const cf_doctor_report* a,
+                                            const cf_doctor_report* b);
+
+/* What it says of itself; its i-th key; the key of that name; and a key's j-th value,
+   the one that ranks highest first. False, and `*out` as it was, for a NULL argument
+   and for what is not there.
+   Guarantee: nothrow. */
+CF_DOCTOR_API cf_bool cf_doctor_report_about(const cf_doctor_report* r,
+                                             cf_doctor_about*        out);
+CF_DOCTOR_API cf_bool cf_doctor_report_key(const cf_doctor_report* r, size_t i,
+                                           cf_doctor_key* out);
+CF_DOCTOR_API cf_bool cf_doctor_report_find(const cf_doctor_report* r, const char* key,
+                                            size_t n, cf_doctor_key* out);
+CF_DOCTOR_API cf_bool cf_doctor_report_value(const cf_doctor_report* r,
+                                             const cf_doctor_key* k, size_t j,
+                                             cf_doctor_value* out);
 
 /* ------------------------------------------------------------------ *
  * Doctor as the gate a reload passes through
@@ -228,6 +321,11 @@ CF_DOCTOR_API cf_bool cf_doctor_live_check(void* user, const cf_config* running,
 CF_DOCTOR_API size_t      cf_doctor_rule_count(void);
 CF_DOCTOR_API const char* cf_doctor_rule_id(size_t i);
 CF_DOCTOR_API const char* cf_doctor_rule_text(const char* id);
+
+/* The i-th rule that a predicted report turns off, since nothing was observed, or
+   NULL after the last. (2.18)
+   Guarantee: nothrow. */
+CF_DOCTOR_API const char* cf_doctor_predicted_rule(size_t i);
 
 #ifdef __cplusplus
 }

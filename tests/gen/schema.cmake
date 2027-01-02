@@ -53,6 +53,14 @@ function(
   endif()
 endfunction()
 
+# One name that is a value and a table, and a name that is no key's, each refused by it.
+file(WRITE ${WORK}/both.json "{\"a\": 1, \"a\": {\"b\": 2}}")
+sc_run(both 2 schema --from both.json)
+sc_has(both "stderr" "${sc_err}" "key 'a' is both a value and a container")
+file(WRITE ${WORK}/name.json "{\"a b\": {}}")
+sc_run(name 2 schema --from name.json)
+sc_has(name "stderr" "${sc_err}" "'a b' is no name of a key")
+
 if(TOML)
   file(WRITE ${WORK}/sample.toml
        "debug = true\nratio = 0.5\ntags = [\"a\", \"b\"]\n"

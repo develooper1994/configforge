@@ -395,7 +395,7 @@ static void test_write(void) {
     check(begin(&sink, &out, state.b, (char*)buf, sizeof buf), "opens");
     check(!sink.scalar(sink.ctx, "a\0b", 3, &v, CF_FALSE, NULL),
           "a name with a zero byte has no form");
-    check(!sink.scalar(sink.ctx, "a", 1, &v, CFI_TEXTUAL_NUMBER, NULL),
+    check(!sink.scalar(sink.ctx, "a", 1, &v, CF_TEXTUAL_NUMBER, NULL),
           "nor has a number past 64 bits");
     check(sink.end(sink.ctx) && !sink.end(sink.ctx), "one end too many");
 }

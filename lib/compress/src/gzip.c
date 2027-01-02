@@ -160,9 +160,9 @@ static size_t first_room(const gz_run* g) {
     size_t room = GZ_FIRST;
 
     if (g->n >= 18u) {
-        const unsigned long says = le32(g->in + g->n - 4u);
+        const size_t says = (size_t)le32(g->in + g->n - 4u);
         if (says / GZ_RATIO <= g->n && says < GZ_SIZE_MAX && says + 1u > room) {
-            room = (size_t)says + 1u;
+            room = says + 1u;
         }
     }
     return (room > g->most) ? g->most : room;

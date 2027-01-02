@@ -53,7 +53,8 @@ add_test(
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/shells_work -P
     ${CMAKE_CURRENT_SOURCE_DIR}/shells.cmake)
 
-if(TARGET configforge_codec AND CF_WITH_MEMBERS) # its schema has a list of tables
+if(TARGET configforge_codec AND CF_WITH_MEMBERS
+)# its schema has a list of tables
   add_test(
     NAME gen.helpfiles
     COMMAND
@@ -205,7 +206,8 @@ if(BUILD_SHARED_LIBS AND NOT CMAKE_CROSSCOMPILING)
         ${CMAKE_SOURCE_DIR}/bindings/python/src $<TARGET_FILE:configforge_gen>
         ${contract} ${CMAKE_CURRENT_BINARY_DIR}/python
         $<$<BOOL:${CF_WITH_MEMBERS}>:${CMAKE_CURRENT_SOURCE_DIR}/lists.schema.json>
-        $<$<BOOL:${CF_WITH_MEMBERS}>:${CMAKE_CURRENT_SOURCE_DIR}/maps.schema.json>)
+        $<$<BOOL:${CF_WITH_MEMBERS}>:${CMAKE_CURRENT_SOURCE_DIR}/maps.schema.json>
+    )
   endif()
 endif()
 
@@ -271,8 +273,8 @@ if(NOT CMAKE_CROSSCOMPILING)
         set(kind_hpp ${CMAKE_CURRENT_BINARY_DIR}/gen_${kind}.hpp)
         add_custom_command(
           OUTPUT ${kind_hpp}
-          COMMAND configforge_gen --schema ${kind_schema} --lang cpp --out ${kind_hpp}
-                  --name gen_${kind}
+          COMMAND configforge_gen --schema ${kind_schema} --lang cpp --out
+                  ${kind_hpp} --name gen_${kind}
           DEPENDS configforge_gen ${kind_schema}
           VERBATIM)
         add_executable(gen_${kind}_test test_gen_${kind}.cpp ${kind_hpp})
@@ -285,8 +287,8 @@ if(NOT CMAKE_CROSSCOMPILING)
                      CXX_STANDARD_REQUIRED ON
                      CXX_EXTENSIONS OFF)
         if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-          target_compile_options(gen_${kind}_test PRIVATE -pedantic -Werror -Wall
-                                                          -Wextra)
+          target_compile_options(gen_${kind}_test PRIVATE -pedantic -Werror
+                                                          -Wall -Wextra)
         elseif(MSVC)
           configforge_apply_warnings(gen_${kind}_test)
         endif()
@@ -395,8 +397,8 @@ if(NOT CMAKE_CROSSCOMPILING)
       set(gen_maps_schema ${CMAKE_CURRENT_SOURCE_DIR}/maps.schema.json)
       add_custom_command(
         OUTPUT ${gen_maps_cpp}
-        COMMAND configforge_gen --schema ${gen_maps_schema} --lang cpp --name gen_maps
-                --out ${gen_maps_cpp}
+        COMMAND configforge_gen --schema ${gen_maps_schema} --lang cpp --name
+                gen_maps --out ${gen_maps_cpp}
         DEPENDS configforge_gen ${gen_maps_schema}
         VERBATIM)
       add_library(gen_tables_cxx11 OBJECT ${gen_tables_cpp} ${gen_maps_cpp})
@@ -443,11 +445,14 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
     configforge_apply_analysis(load_image)
     set(load_image -DLOAD=$<TARGET_FILE:load_image>)
   endif()
+  set(gen_build_doctor "")
+  if(TARGET doctor)
+    set(gen_build_doctor -DDOCTOR=$<TARGET_FILE:doctor>)
+  endif()
   add_test(
     NAME gen_build.build
     COMMAND
-      ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
-      -DDOCTOR=$<TARGET_FILE:doctor>
+      ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen> ${gen_build_doctor}
       -DINCLUDE=${CF_WITH_INCLUDE}
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_work ${load_image} -P
       ${CMAKE_SOURCE_DIR}/tests/gen_build/build.cmake)
@@ -471,9 +476,8 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
       add_custom_command(
         OUTPUT ${c_made}
         COMMAND
-          configforge_gen build --schema c.schema.json --source
-          c.toml=user-file --include secrets --target ${target} --out
-          ${c_dir}/${c_out}
+          configforge_gen build --schema c.schema.json --source c.toml=user-file
+          --include secrets --target ${target} --out ${c_dir}/${c_out}
         WORKING_DIRECTORY ${c_in}
         DEPENDS configforge_gen ${c_in}/c.schema.json ${c_in}/c.toml
         VERBATIM)
@@ -503,11 +507,10 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
       NAME gen_build.c
       COMMAND
         ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
-        -DLIBRARY=$<TARGET_FILE:gen_c_library>
-        -DMEMBERS=${CF_WITH_MEMBERS}
+        -DLIBRARY=$<TARGET_FILE:gen_c_library> -DMEMBERS=${CF_WITH_MEMBERS}
         -DPLAIN=$<TARGET_FILE:gen_c_plain> -DBAKED=$<TARGET_FILE:gen_c_baked>
-        -DNM=${CMAKE_NM} -DCC=${c_compiler} -DPLAIN_DIR=${c_dir} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_c_work -P
-        ${c_in}/c.cmake)
+        -DNM=${CMAKE_NM} -DCC=${c_compiler} -DPLAIN_DIR=${c_dir}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_c_work -P ${c_in}/c.cmake)
   endif()
 endif()
 

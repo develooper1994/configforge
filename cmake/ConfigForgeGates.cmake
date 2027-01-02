@@ -12,10 +12,10 @@ function(configforge_add_consumer_gates)
   add_test(
     NAME consumer.nodiscard
     COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+      ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
       -DCC=${CMAKE_C_COMPILER} -DCC_ID=${CMAKE_C_COMPILER_ID}
       "-DSYSROOT=${CMAKE_SYSROOT}" -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/ConsumerNodiscard.cmake)
+      ${CF_REPO_ROOT}/cmake/gates/ConsumerNodiscard.cmake)
 endfunction()
 
 # Register the architectural gates as tests. See the README.
@@ -97,23 +97,22 @@ function(configforge_add_gates tgt)
   add_test(
     NAME gate.version
     COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR}
-      -DPROJECT_VER=${PROJECT_VERSION} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateVersion.cmake)
+      ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DPROJECT_VER=${PROJECT_VERSION}
+      -P ${CF_REPO_ROOT}/cmake/gates/GateVersion.cmake)
 
   # 2. The core may not reach into sources, platform or serialize.
   add_test(
     NAME gate.layering
     COMMAND
-      ${CMAKE_COMMAND} -DLIB=${CMAKE_SOURCE_DIR}/lib
-      -DLAYERS=${CMAKE_BINARY_DIR}/layers.cmake -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateLayering.cmake)
+      ${CMAKE_COMMAND} -DLIB=${CF_REPO_ROOT}/lib
+      -DLAYERS=${CF_BUILD_ROOT}/layers.cmake -P
+      ${CF_REPO_ROOT}/cmake/gates/GateLayering.cmake)
 
   # The table of the helpers the readers write again (docs/Layout.md) is the
   # one helpers.py writes from the Codemap and helpers.txt (X-18, D-150).
   add_test(NAME gate.helpers
-           COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
-                   ${CMAKE_SOURCE_DIR}/cmake/gates/GateHelpers.cmake)
+           COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                   ${CF_REPO_ROOT}/cmake/gates/GateHelpers.cmake)
 
   # 2. Feature detection macros may appear only in the portability layer:
   #    gate.semgrep (cf-detect-compiler, cf-detect-platform; ConfigForgeFormat).
@@ -123,9 +122,8 @@ function(configforge_add_gates tgt)
   # a compiler, so both run everywhere.
   # Every tracked text file is text: no NUL byte from a lost backslash,
   # no carriage return from a Windows writer.
-  add_test(NAME gate.text
-           COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
-                   ${CMAKE_SOURCE_DIR}/cmake/gates/GateText.cmake)
+  add_test(NAME gate.text COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                                  ${CF_REPO_ROOT}/cmake/gates/GateText.cmake)
   # Every download is listed with how it is held, and every workflow's
   # top-level token is read-only (scripts/check/fetches.py, permissions.py).
   # Every public function whose result reports a failure is CF_NODISCARD
@@ -153,16 +151,15 @@ function(configforge_add_gates tgt)
     Dependencies)
     string(TOLOWER "${gate}" lower)
     add_test(NAME gate.${lower}
-             COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
-                     ${CMAKE_SOURCE_DIR}/cmake/gates/Gate${gate}.cmake)
+             COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                     ${CF_REPO_ROOT}/cmake/gates/Gate${gate}.cmake)
   endforeach()
   # What the release workflow may do at a registry (M-22, D-183).
   add_test(
     NAME gate.publish
     COMMAND
-      ${CMAKE_COMMAND}
-      -DWORKFLOW=${CMAKE_SOURCE_DIR}/.github/workflows/release.yml -P
-      ${CMAKE_SOURCE_DIR}/tests/publish/check_publish.cmake)
+      ${CMAKE_COMMAND} -DWORKFLOW=${CF_REPO_ROOT}/.github/workflows/release.yml
+      -P ${CF_REPO_ROOT}/tests/publish/check_publish.cmake)
   find_package(
     Python3
     COMPONENTS Interpreter
@@ -171,12 +168,12 @@ function(configforge_add_gates tgt)
     add_test(NAME gate.scorecard COMMAND "${Python3_EXECUTABLE}" -m unittest
                                          scripts/work/test_scorecard.py)
     set_tests_properties(gate.scorecard PROPERTIES WORKING_DIRECTORY
-                                                   "${CMAKE_SOURCE_DIR}")
+                                                   "${CF_REPO_ROOT}")
     # The registries' recipes name one release and one archive, and the
     # script that writes them does (M-27, M-28, D-263).
     add_test(NAME gate.packaging
              COMMAND ${Python3_EXECUTABLE}
-                     ${CMAKE_SOURCE_DIR}/scripts/release/test_packaging.py)
+                     ${CF_REPO_ROOT}/scripts/release/test_packaging.py)
     # Each call of cf_fmt and of what is built on it gives as many arguments as
     # its text takes: %S and %I are this library's, so no compiler looks. Where
     # the compiler is GCC or Clang it reads a copy in printf's conversions, for
@@ -185,70 +182,71 @@ function(configforge_add_gates tgt)
     if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$"
        AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles"
        AND NOT WIN32)
-      set(fmt_types --types ${CMAKE_BINARY_DIR})
+      set(fmt_types --types ${CF_BUILD_ROOT})
     endif()
     add_test(
       NAME gate.fmt
       COMMAND ${Python3_EXECUTABLE} scripts/check/formats_args.py ${fmt_types}
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     add_test(
       NAME bench.page
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_page.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     # The comparator uses only Python fixtures, not a benchmark executable.
     add_test(
       NAME bench.lead
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_lead.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     # The list of the documents that are hard to read fast: bench/hard.json.
     add_test(
       NAME bench.hard
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_hard.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     # Compression coverage and byte counts; no external tools are needed here.
     add_test(
       NAME bench.compress_sizes
-      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_compress_sizes.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      COMMAND ${Python3_EXECUTABLE} -m unittest
+              scripts/bench/test_compress_sizes.py
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     # libconfig's converter and the choice of what run.py converts (L-15b).
     add_test(
       NAME bench.libconfig
-      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_json_to_libconfig.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      COMMAND ${Python3_EXECUTABLE} -m unittest
+              scripts/bench/test_json_to_libconfig.py
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     # docs/Performance.md's "Lead lines" block is what scripts/bench/lead.py writes from
     # bench/lead.json (P-12, D-168). On every system: the card's ACCEPT runs
     # it on Windows too.
     add_test(NAME gate.readmelead
-             COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
-                     ${CMAKE_SOURCE_DIR}/cmake/gates/GateReadmelead.cmake)
+             COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                     ${CF_REPO_ROOT}/cmake/gates/GateReadmelead.cmake)
     add_test(
       NAME bench.profdiff
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_profdiff.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     add_test(
       NAME bench.accepts
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_accepts.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     add_test(
       NAME bench.counters
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_counters.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     add_test(
       NAME bench.scaling
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_scaling.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     # The query comparison refuses a figure whose rows differ (Y-46).
     add_test(
       NAME bench.query_cost
-      COMMAND ${Python3_EXECUTABLE} -m unittest
-              scripts/bench/test_query_cost.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_query_cost.py
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
     # The survey table in docs/Performance.md keeps its form: eight cells, a
     # baseline cell or "-", one verdict from D-166's list (P-10).
     add_test(
       NAME bench.survey
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_survey.py
-      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+      WORKING_DIRECTORY ${CF_REPO_ROOT})
   endif()
 
   # Every public function states a guarantee, and the Signal: safe and
@@ -256,42 +254,39 @@ function(configforge_add_gates tgt)
   # directory (scripts/check/guarantees.py).
   add_test(
     NAME gate.guarantees
-    COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateGuarantees.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT} -P
+            ${CF_REPO_ROOT}/cmake/gates/GateGuarantees.cmake)
+  # The programs use the public interface alone (D-345).
+  add_test(NAME gate.programs
+           COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                   ${CF_REPO_ROOT}/cmake/gates/GatePrograms.cmake)
   # OSS-Fuzz's project files agree with ClusterFuzzLite's build (M-18).
   add_test(NAME gate.ossfuzz
-           COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
-                   ${CMAKE_SOURCE_DIR}/tests/fuzz/check_ossfuzz.cmake)
+           COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                   ${CF_REPO_ROOT}/tests/fuzz/check_ossfuzz.cmake)
   # The API reference is the headers' comments, regenerated and compared.
   add_test(
     NAME gate.apiref
-    COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateApiref.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT} -P
+            ${CF_REPO_ROOT}/cmake/gates/GateApiref.cmake)
   add_test(
     NAME gate.codemap
-    COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateCodemap.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT} -P
+            ${CF_REPO_ROOT}/cmake/gates/GateCodemap.cmake)
   add_test(
     NAME gate.limits
-    COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateLimits.cmake)
-  add_test(
-    NAME gate.weaknesses
-    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
-            ${CMAKE_SOURCE_DIR}/cmake/gates/GateWeaknesses.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT} -P
+            ${CF_REPO_ROOT}/cmake/gates/GateLimits.cmake)
+  add_test(NAME gate.weaknesses
+           COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                   ${CF_REPO_ROOT}/cmake/gates/GateWeaknesses.cmake)
   # The MISRA matrix is the record and the rule list, regenerated (D-152).
   add_test(
     NAME gate.misramatrix
-    COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateMisraMatrix.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT} -P
+            ${CF_REPO_ROOT}/cmake/gates/GateMisraMatrix.cmake)
   # Only a build with the default test surface can check default-test names.
-  cf_profile_parse("${CMAKE_SOURCE_DIR}/cmake/profiles/default.cmake"
-                   trace_default)
+  cf_profile_parse("${CF_REPO_ROOT}/cmake/profiles/default.cmake" trace_default)
   set(trace_ready TRUE)
   foreach(feature IN LISTS trace_default_NAMES)
     if(feature MATCHES "^CF_WITH_"
@@ -303,6 +298,7 @@ function(configforge_add_gates tgt)
   if(trace_ready
      AND CF_BUILD_TESTING
      AND CF_BUILD_TOOLS
+     AND (NOT CF_TOOLS OR CF_TOOLS STREQUAL "all")
      AND TARGET configforge_front
      AND NOT CF_NO_STDIO
      AND NOT CF_NO_STDLIB
@@ -376,32 +372,30 @@ function(configforge_add_gates tgt)
     add_test(
       NAME gate.trace
       COMMAND
-        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+        ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
         -DCONFIG=$<CONFIG> "-DTRACE_SCOPES=${trace_scopes}" -P
-        ${CMAKE_SOURCE_DIR}/cmake/gates/GateTrace.cmake)
+        ${CF_REPO_ROOT}/cmake/gates/GateTrace.cmake)
     # The safety manual cites tests of the default surface, as the trace does.
     add_test(
       NAME gate.manual
       COMMAND
-        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
-        -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateManual.cmake)
+        ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
+        -DCONFIG=$<CONFIG> -P ${CF_REPO_ROOT}/cmake/gates/GateManual.cmake)
     # The CWE table names tests of the default surface too (D-253), one of
     # them gate.symbols, which only a Unix build has.
     if(UNIX)
       add_test(
         NAME gate.cwe
-        COMMAND
-          ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
-          -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateCwe.cmake)
+        COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
+                -DCONFIG=$<CONFIG> -P ${CF_REPO_ROOT}/cmake/gates/GateCwe.cmake)
     endif()
   endif()
   # The CERT C matrix is its list, regenerated, and its clang-tidy cells are
   # checks that .clang-tidy leaves on (D-236).
   add_test(
     NAME gate.cert
-    COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateCert.cmake)
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT} -P
+            ${CF_REPO_ROOT}/cmake/gates/GateCert.cmake)
   # The symbol list is the public interface: against the headers
   # everywhere, and against the built library where nm can read it. A DLL
   # is read through its import library, the linker file: nm reads no
@@ -409,41 +403,38 @@ function(configforge_add_gates tgt)
   add_test(
     NAME gate.abi
     COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR}
-      -DLIB=$<TARGET_LINKER_FILE:${tgt}> -DWITH_REAL=${CF_WITH_REAL}
-      -DWITH_COMPRESS=${CF_WITH_COMPRESS} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateAbi.cmake)
+      ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DLIB=$<TARGET_LINKER_FILE:${tgt}>
+      -DWITH_REAL=${CF_WITH_REAL} -DWITH_COMPRESS=${CF_WITH_COMPRESS} -P
+      ${CF_REPO_ROOT}/cmake/gates/GateAbi.cmake)
   # The serialization library's own list (D-90): its promised functions,
   # every one of them libconfigforge's too, and what its library defines.
   add_test(
     NAME gate.abi.serialize
     COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DPART=serialize
+      ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DPART=serialize
       -DLIB=$<TARGET_LINKER_FILE:configforge_serialize>
-      -DWITH_REAL=${CF_WITH_REAL}
-      -DWITH_COMPRESS=${CF_WITH_COMPRESS} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateAbi.cmake)
+      -DWITH_REAL=${CF_WITH_REAL} -DWITH_COMPRESS=${CF_WITH_COMPRESS} -P
+      ${CF_REPO_ROOT}/cmake/gates/GateAbi.cmake)
   add_test(
     NAME gate.sbom
     COMMAND
-      ${CMAKE_COMMAND} -DSBOM=${CMAKE_BINARY_DIR}/configforge.spdx.json
+      ${CMAKE_COMMAND} -DSBOM=${CF_BUILD_ROOT}/configforge.spdx.json
       -DPROJECT_VER=${PROJECT_VERSION} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateSbom.cmake)
+      ${CF_REPO_ROOT}/cmake/gates/GateSbom.cmake)
 
   add_test(
     NAME gate.matrix
-    COMMAND
-      ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}" "-DBIN=${CMAKE_BINARY_DIR}"
-      -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateMatrix.cmake)
+    COMMAND ${CMAKE_COMMAND} "-DSRC=${CF_REPO_ROOT}" "-DBIN=${CF_BUILD_ROOT}"
+            -P ${CF_REPO_ROOT}/cmake/gates/GateMatrix.cmake)
 
   add_test(NAME gate.profiles
-           COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}" -P
-                   ${CMAKE_SOURCE_DIR}/cmake/gates/GateProfiles.cmake)
+           COMMAND ${CMAKE_COMMAND} "-DSRC=${CF_REPO_ROOT}" -P
+                   ${CF_REPO_ROOT}/cmake/gates/GateProfiles.cmake)
 
   # The libraries' own sources run through cppcheck in the analyze build.
   add_test(NAME gate.cppcheck
-           COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}" -P
-                   ${CMAKE_SOURCE_DIR}/cmake/gates/GateCppcheck.cmake)
+           COMMAND ${CMAKE_COMMAND} "-DSRC=${CF_REPO_ROOT}" -P
+                   ${CF_REPO_ROOT}/cmake/gates/GateCppcheck.cmake)
 
   # The rest drive the compiler with a GCC-style command line, which
   # MSVC rejects at the first flag - and it has no C89 mode to ask for
@@ -460,30 +451,30 @@ function(configforge_add_gates tgt)
   add_test(
     NAME gate.cversion
     COMMAND
-      ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
-      "-DLIST=${CMAKE_BINARY_DIR}/cf_cversion.txt"
+      ${CMAKE_COMMAND} "-DSRC=${CF_REPO_ROOT}"
+      "-DLIST=${CF_BUILD_ROOT}/cf_cversion.txt"
       "-DCOMPDB=${CMAKE_BINARY_DIR}/compile_commands.json"
       "-DC89_ONLY=$<BOOL:${CF_C89_ONLY}>" -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateCVersion.cmake)
+      ${CF_REPO_ROOT}/cmake/gates/GateCVersion.cmake)
 
   # 3. Every public header compiles standalone as C89.
   add_test(
     NAME gate.headers
     COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+      ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
       -DCC=${CMAKE_C_COMPILER} -DCXX=${CMAKE_CXX_COMPILER} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateHeaders.cmake)
+      ${CF_REPO_ROOT}/cmake/gates/GateHeaders.cmake)
 
   # 4. The amalgamation builds and runs.
   add_test(
     NAME gate.amalgamation
     COMMAND
-      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+      ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
       -DCC=${CMAKE_C_COMPILER} -DLIB=$<TARGET_FILE:${tgt}>
       "-DSYSROOT=${CMAKE_SYSROOT}" "-DWINDOWS=${WIN32}"
       "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
       -DSANITIZE=${CF_INSTRUMENTED} ${options} -P
-      ${CMAKE_SOURCE_DIR}/cmake/gates/GateAmalgamation.cmake)
+      ${CF_REPO_ROOT}/cmake/gates/GateAmalgamation.cmake)
 
   # 5. No locale-sensitive C library function may be referenced, and
   #    every exported symbol must carry the cf_ prefix.
@@ -492,7 +483,7 @@ function(configforge_add_gates tgt)
     add_test(
       NAME gate.install
       COMMAND
-        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+        ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
         -DCC=${CMAKE_C_COMPILER} -DWITH_CXX=${CF_WITH_CXX}
         "-DCROSS=${CMAKE_CROSSCOMPILING}" "-DCXX=${CMAKE_CXX_COMPILER}"
         "-DTOOLCHAIN=${CMAKE_TOOLCHAIN_FILE}" "-DSYSROOT=${CMAKE_SYSROOT}"
@@ -504,36 +495,36 @@ function(configforge_add_gates tgt)
         "-DINSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}"
         -DSANITIZE=${CF_INSTRUMENTED} -DEXPECT_REAL=$<BOOL:${CF_WITH_REAL}>
         -DEXPECT_JSON=$<BOOL:${CF_WITH_JSON}> -DYAML_LIB=${CF_YAML_LIBRARY}
-        -DSQLITE_LIB=${CF_SQLITE_LIBRARY}
-        -DZLIB_LIB=${CF_ZLIB_LIBRARY} -DZSTD_LIB=${CF_ZSTD_LIBRARY}
-        -DLZMA_LIB=${CF_LZMA_LIBRARY} -DLZ4_LIB=${CF_LZ4_LIBRARY}
-        -DPREFS_LIB=${prefs_lib} -DWERROR=$<BOOL:${CF_WERROR}> -P
-        ${CMAKE_SOURCE_DIR}/cmake/gates/GateInstall.cmake)
+        -DSQLITE_LIB=${CF_SQLITE_LIBRARY} -DZLIB_LIB=${CF_ZLIB_LIBRARY}
+        -DZSTD_LIB=${CF_ZSTD_LIBRARY} -DLZMA_LIB=${CF_LZMA_LIBRARY}
+        -DLZ4_LIB=${CF_LZ4_LIBRARY} -DPREFS_LIB=${prefs_lib}
+        -DWERROR=$<BOOL:${CF_WERROR}> -P
+        ${CF_REPO_ROOT}/cmake/gates/GateInstall.cmake)
 
     add_test(NAME gate.formats
-             COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
-                     ${CMAKE_SOURCE_DIR}/cmake/gates/GateFormats.cmake)
+             COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                     ${CF_REPO_ROOT}/cmake/gates/GateFormats.cmake)
 
     # docs/Performance.md's static block is what scripts/bench/page.py writes
     # (P-1b, D-111). Unix only, like gate.formats, and skipped when there is no
     # Python.
     add_test(NAME gate.perfpage
-             COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
-                     ${CMAKE_SOURCE_DIR}/cmake/gates/GatePerfpage.cmake)
+             COMMAND ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -P
+                     ${CF_REPO_ROOT}/cmake/gates/GatePerfpage.cmake)
 
     add_test(
       NAME gate.interface
       COMMAND
-        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+        ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
         -DCC=${CMAKE_C_COMPILER} -P
-        ${CMAKE_SOURCE_DIR}/cmake/gates/GateInterface.cmake)
+        ${CF_REPO_ROOT}/cmake/gates/GateInterface.cmake)
 
     add_test(
       NAME gate.symbols
       COMMAND
         ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:${tgt}>
         -DSANITIZE=${CF_INSTRUMENTED} -DCOMPILER=${CMAKE_C_COMPILER_ID} -P
-        ${CMAKE_SOURCE_DIR}/cmake/gates/GateSymbols.cmake)
+        ${CF_REPO_ROOT}/cmake/gates/GateSymbols.cmake)
   endif()
 
   # cppcheck's MISRA C:2012 addon over the sources the misra profile builds,
@@ -546,9 +537,9 @@ function(configforge_add_gates tgt)
     add_test(
       NAME gate.misra
       COMMAND
-        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+        ${CMAKE_COMMAND} -DSRC=${CF_REPO_ROOT} -DBIN=${CF_BUILD_ROOT}
         "-DDEFINES=${misra_defines}" -P
-        ${CMAKE_SOURCE_DIR}/cmake/gates/GateMisra.cmake)
+        ${CF_REPO_ROOT}/cmake/gates/GateMisra.cmake)
     set_tests_properties(gate.misra PROPERTIES TIMEOUT 900)
   endif()
 endfunction()

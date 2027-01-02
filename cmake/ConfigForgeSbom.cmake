@@ -100,7 +100,7 @@ function(configforge_generate_sbom)
   endif()
 
   configure_file("${CF_REPO_ROOT}/cmake/templates/configforge.spdx.json.in"
-                 "${CMAKE_BINARY_DIR}/configforge.spdx.json" @ONLY)
-  install(FILES "${CMAKE_BINARY_DIR}/configforge.spdx.json"
+                 "${CF_BUILD_ROOT}/configforge.spdx.json" @ONLY)
+  install(FILES "${CF_BUILD_ROOT}/configforge.spdx.json"
           DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/configforge)
 endfunction()

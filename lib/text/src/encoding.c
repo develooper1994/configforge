@@ -111,6 +111,29 @@ static cf_bool enc_same(const char* a, const char* lower) {
     return ((*a == '\0') && (*lower == '\0')) ? CF_TRUE : CF_FALSE;
 }
 
+/* UTF-32 first: its little-endian mark starts with the one of UTF-16LE. */
+cf_bool cf_encoding_mark(const char* p, size_t n, unsigned* enc, size_t* skip) {
+    const unsigned char* u = (const unsigned char*)p;
+
+    *enc  = CF_ENCODING_UTF8;
+    *skip = 0;
+    if ((n >= 4u) &&
+        (((u[0u] == 0xFFu) && (u[1u] == 0xFEu) && (u[2u] == 0u) && (u[3u] == 0u)) ||
+         ((u[0u] == 0u) && (u[1u] == 0u) && (u[2u] == 0xFEu) && (u[3u] == 0xFFu)))) {
+        return CF_FALSE;
+    }
+    if ((n >= 2u) && (u[0u] == 0xFFu) && (u[1u] == 0xFEu)) {
+        *enc  = CF_ENCODING_UTF16LE;
+        *skip = 2;
+    } else if ((n >= 2u) && (u[0u] == 0xFEu) && (u[1u] == 0xFFu)) {
+        *enc  = CF_ENCODING_UTF16BE;
+        *skip = 2;
+    } else {
+        /* every other case needs nothing */
+    }
+    return CF_TRUE;
+}
+
 cf_bool cf_encoding_by_name(const char* name, unsigned* flags) {
     size_t i;
 
@@ -293,19 +316,17 @@ static const struct {
                  {"windows-1252", "", "CF_ENCODING_WINDOWS_1252"},
                  {"iso-8859-1", "", "CF_ENCODING_ISO_8859_1"}};
 
-cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error* err) {
+/* The refusal of the byte at `at`, apart from the check: its text needs room that a
+   document which is well would pay for too. */
+static CF_NOINLINE cf_bool enc_invalid(const char* origin, const char* p, size_t n,
+                                       size_t at, cf_error* err) {
     static const char digits[] = "0123456789ABCDEF";
     char              hint[200];
     char              hex[3];
-    size_t            at;
     size_t            look;
     cf_u32            line = 1;
     cf_u32            col  = 1;
 
-    at = (n == 0u) ? 0 : cf_text_utf8_valid(p, n);
-    if (at == n) {
-        return CF_TRUE;
-    }
     if (origin == NULL) {
         origin = "input";
     }
@@ -325,4 +346,10 @@ cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error*
     return cf_text_fail_at(err, CF_E_SOURCE, origin, (unsigned int)line,
                            (unsigned int)col, at, CF_REASON_UTF8,
                            "byte 0x%s is not valid UTF-8%s", hex, hint);
+}
+
+cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error* err) {
+    const size_t at = (n == 0u) ? 0u : cf_text_utf8_valid(p, n);
+
+    return (at == n) ? CF_TRUE : enc_invalid(origin, p, n, at, err);
 }

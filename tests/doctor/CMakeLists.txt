@@ -17,6 +17,9 @@ configforge_apply_analysis(doctor_fixtures)
 # a hope about how ctest happens to schedule.
 add_test(NAME doctor.fixtures COMMAND doctor_fixtures)
 set_tests_properties(doctor.fixtures PROPERTIES FIXTURES_SETUP DOCTOR_REPORTS)
+if(NOT TARGET doctor)
+  return() # the fixtures alone, for gen
+endif()
 
 # Register one Doctor invocation as a test.
 #
@@ -188,10 +191,12 @@ endif()
 
 # The jq filters of docs/Doctor.md that draw a report's references,
 # renames and sources; skipped where jq is not installed.
-add_test(NAME doctor.graph_jq
-         COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
-                 -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P
-                 ${CMAKE_SOURCE_DIR}/tests/doctor/graph_jq.cmake)
+add_test(
+  NAME doctor.graph_jq
+  COMMAND
+    ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P
+    ${CMAKE_SOURCE_DIR}/tests/doctor/graph_jq.cmake)
 set_tests_properties(
   doctor.graph_jq PROPERTIES FIXTURES_REQUIRED DOCTOR_REPORTS
                              SKIP_REGULAR_EXPRESSION "skipped: jq")
@@ -256,7 +261,9 @@ if(UNIX OR WIN32)
   set_tests_properties(doctor.pull PROPERTIES TIMEOUT 90)
   # Each transport fixture owns its captures, including under parallel CTest.
   file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pull-tcp")
-  add_test(NAME doctor.pull.tcp COMMAND doctor_pull_test $<TARGET_FILE:doctor> tcp
-           WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pull-tcp")
+  add_test(
+    NAME doctor.pull.tcp
+    COMMAND doctor_pull_test $<TARGET_FILE:doctor> tcp
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pull-tcp")
   set_tests_properties(doctor.pull.tcp PROPERTIES TIMEOUT 90)
 endif()

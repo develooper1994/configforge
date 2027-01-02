@@ -7,21 +7,21 @@
 #ifndef CONFIGFORGE_GEN_H
 #define CONFIGFORGE_GEN_H
 
+#include <configforge/cf_contract.h>
 #include <configforge/cf_define.h>
 #include <configforge/cf_flatten.h>
-#include <configforge/cf_keyspace.h>
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
 #include <stdio.h>
 
-/* A document read as a configuration file is - its format named by
-   `as`, else from its name and then its content (D-73) - into `ks`,
-   resolved; `path` "-" is standard input. 0 when read, else the exit
-   code (2) with the reason on stderr. `used`, when not NULL, is the
-   codec that read it. */
-int gen_read_keys(const char* path, const char* as, cf_arena* ar, cf_keyspace* ks,
-                  const cf_codec** used);
+/* Whether the contract has any of `part`; and the definition of `name`'s command when
+   that names one, or NULL (common.c). */
+cf_bool       gen_has(const cf_contract* ct, cf_contract_part part);
+const cf_def* gen_command_of(const cf_contract* ct, const char* name);
+
+/* Whether two keys are one; NULL, of a fact that is not there, is none (common.c). */
+cf_bool gen_same(const char* a, const char* b);
 
 /* Files read against a JSON Schema contract, as a program built from
    it would read them (contract.c). argv is what follows `check`. */
@@ -33,11 +33,6 @@ int gen_check(int argc, char** argv);
    (common.c). */
 cf_builder* gen_builder(const char* schema, cf_arena* arena, const char** title,
                         cf_unknown_policy unknown, cf_error* err);
-
-/* Whether a key's value is one a report or an explanation does not show:
-   the contract says it, or, where the contract has no such key, its name
-   does (build.c). */
-cf_bool gen_is_secret(const cf_config* c, const cf_entry* e);
 
 /* Files made one configuration by rank under a contract, and that written
    as an image, a report or a file (build.c, D-205). argv is what follows
@@ -64,7 +59,7 @@ typedef struct gen_manifest {
     const char*          file;   /* where it is */
     const gen_input*     input;
     size_t               ninput;
-    const cf_defset*     defs;
+    const cf_contract*   defs;
     const unsigned char* state;
     const char*          target;
     const char*          out;
@@ -92,20 +87,20 @@ int gen_code(int argc, char** argv);
 /* Shell completion writers (D-118). */
 typedef struct gen_lang gen_lang;
 cf_bool                 shell_program_name(const char* name);
-int gen_bash_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
-                  const gen_lang* self);
-int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
+int gen_bash_file(FILE* out, const cf_contract* ct, const char* schema,
+                  const char* name, const gen_lang* self);
+int gen_zsh_file(FILE* out, const cf_contract* ct, const char* schema, const char* name,
                  const gen_lang* self);
-int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
-                  const gen_lang* self);
-int gen_powershell_file(FILE* out, const cf_defset* ds, const char* schema,
+int gen_fish_file(FILE* out, const cf_contract* ct, const char* schema,
+                  const char* name, const gen_lang* self);
+int gen_powershell_file(FILE* out, const cf_contract* ct, const char* schema,
                         const char* name, const gen_lang* self);
 
 /* A man page and sample configurations (D-119). */
-int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_prefix);
-int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
+int gen_man(FILE* out, const cf_contract* ct, const char* name, const char* env_prefix);
+int gen_sample_toml(FILE* out, const cf_contract* ct, const char* schema,
                     const char* name, const gen_lang* self);
-int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
+int gen_sample_yaml(FILE* out, const cf_contract* ct, const char* schema,
                     const char* name, const gen_lang* self);
 
 /* The contract as the JSON every generator outside the tree is
@@ -116,7 +111,7 @@ int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
    contract JSON cannot hold` on stderr for a definition with a flag no
    name is known for (a bit above CF_UNIQUE), or a value of a type a
    definition cannot have. */
-int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
+int gen_contract_json(const cf_contract* ct, const char* schema, const char* name,
                       const char* text, size_t n, cf_sink* out);
 
 /* A JSON Schema contract drafted from a sample configuration file

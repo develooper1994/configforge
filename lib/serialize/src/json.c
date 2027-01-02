@@ -415,6 +415,40 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
     return n;
 }
 
+#if CF_WITH_REAL
+/* The value of an integer's text, start to s->t.p, of as many digits as the least i64
+   has, or one more: that one, and the real of one past it or past the largest, as an
+   unsigned one may be. One of 20 digits is a u64 where it begins with 1 and has not
+   wrapped, as what is left of a wrapped one has a digit less. CF_FALSE for any other.
+ */
+static cf_bool js_large(const js_scan* s, const char* start, cf_value* v) {
+    const cf_bool     neg   = (*start == '-') ? CF_TRUE : CF_FALSE;
+    const char* const from  = &start[(neg != CF_FALSE) ? 1 : 0];
+    const size_t      n     = (size_t)(s->t.p - from);
+    const cf_u64      least = (cf_u64)CF_I64_MAX + 1u;
+    const char*       p     = from;
+    cf_u64            w     = 0u;
+    double            d     = 0.0;
+
+    if ((n < DIGITS_U64) || (n > (DIGITS_U64 + 1u)) ||
+        ((n > DIGITS_U64) && (*from != '1')) ||
+        (digits_read_long(&p, s->t.p, &w) != n)) {
+        return CF_FALSE;
+    }
+    if ((w == least) && (neg != CF_FALSE)) {
+        cf_value_int(v, CF_I64_MIN);
+        return CF_TRUE;
+    }
+    if ((w <= least) || ((s->numbers & CF_NUMBERS_TEXT) != 0u) ||
+        ((n > DIGITS_U64) && (w < ((cf_u64)1000000000u * (cf_u64)1000000000u * 10u))) ||
+        !cf_f64_from_decimal(w, 0, &d)) {
+        return CF_FALSE;
+    }
+    cf_value_real(v, (neg != CF_FALSE) ? -d : d);
+    return CF_TRUE;
+}
+#endif
+
 /* A decimal number's text, start to s->t.p, as a value. JSON has one
    numeric type; ConfigForge has two. The rule is mechanical rather than
    a guess: a fractional part or an exponent makes it real, and an
@@ -426,6 +460,11 @@ static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
 
     if (!is_real) {
         cf_i64 i;
+#if CF_WITH_REAL
+        if (js_large(s, start, v) != CF_FALSE) {
+            return CF_TRUE;
+        }
+#endif
         if (cf_text_to_i64(start, len, &i, NULL) != CF_FALSE) {
             cf_value_int(v, i);
             return CF_TRUE;
@@ -1037,10 +1076,8 @@ static cf_bool js_kept(js_scan* s, size_t klen) {
     return js_value(s, keep, klen);
 }
 
-static JS_ALIGNED cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
-    cf_bool first = CF_TRUE;
-    int     got;
-
+/* Into the object at the cursor. */
+CF_INLINE cf_bool js_open(js_scan* s, const char* name, size_t nlen) {
     if (++s->depth > s->most) {
         return js_fail(s, s->t.p, CF_REASON_DEPTH, "nesting is too deep");
     }
@@ -1048,58 +1085,87 @@ static JS_ALIGNED cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
         return js_fail(s, s->t.p, CF_REASON_KEY, "key is not valid");
     }
     ++s->t.p; /* '{' */
+    return CF_TRUE;
+}
+
+/* An object, and the objects that are members of it, of those and so on, in the one
+   loop: a processor knows where the last sixteen calls return to, and guesses wrong for
+   each level that is deeper. Their names are the sink's once they are begun, so that
+   nothing is kept of a level but that it is there. */
+static JS_ALIGNED cf_bool js_object(js_scan* s, const char* name, size_t nlen) {
+    cf_bool  first = CF_TRUE;
+    unsigned inner = 0u; /* the objects open in the one this was called for */
+
+    if (js_open(s, name, nlen) == CF_FALSE) {
+        return CF_FALSE;
+    }
     for (;;) {
         const char* lies;
         size_t      klen = 0;
-        got = js_between(s, first, '}', "object is not closed", "expected ',' or '}'");
+        const int   got =
+            js_between(s, first, '}', "object is not closed", "expected ',' or '}'");
+
         if (got != JS_MEMBER) {
-            break;
+            if (got == JS_FAILED) {
+                return CF_FALSE;
+            }
+            --s->depth;
+            if (!s->out->end(s->out->ctx)) {
+                return js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
+            }
+            if (inner == 0u) {
+                return CF_TRUE;
+            }
+            --inner;
+            first = CF_FALSE;
+            continue;
         }
         first = CF_FALSE;
 #ifdef VECTOR_BYTES
         lies = js_name_near(s, &klen);
-        if (lies != NULL) {
-            if (!js_value_at(s, lies, klen)) {
-                return CF_FALSE;
-            }
-            continue;
-        }
+        if (lies == NULL)
 #endif
-        lies = js_name_lies(s, &klen);
-        if (lies == NULL) {
-            klen = js_member_name(s);
-        }
-        if ((klen == (size_t)-1) || !js_space(s)) {
-            return CF_FALSE;
-        }
-        if ((s->t.p >= s->t.end) || (*s->t.p != ':')) {
-            return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
-        }
-        ++s->t.p;
-        if (lies != NULL) {
-            if (!js_value(s, lies, klen)) {
+        {
+            lies = js_name_lies(s, &klen);
+            if (lies == NULL) {
+                klen = js_member_name(s);
+            }
+            if ((klen == (size_t)-1) || !js_space(s)) {
                 return CF_FALSE;
             }
-        } else if ((klen + 1u) > sizeof(s->scratch)) {
-            /* Only where the sizing mode lets a name outgrow scratch: the
-               name is consumed (begin_table, begin_array, scalar) before
-               anything reads another name into the buffer. */
-            if (!js_value(s, s->kbuf, klen)) {
+            if ((s->t.p >= s->t.end) || (*s->t.p != ':')) {
+                return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected ':'");
+            }
+            ++s->t.p;
+            if (lies == NULL) {
+                /* Only where the sizing mode lets a name outgrow scratch: the
+                   name is consumed (begin_table, begin_array, scalar) before
+                   anything reads another name into the buffer. */
+                if (((klen + 1u) > sizeof(s->scratch)) ? !js_value(s, s->kbuf, klen)
+                                                       : !js_kept(s, klen)) {
+                    return CF_FALSE;
+                }
+                continue;
+            }
+            if (!js_space(s)) {
                 return CF_FALSE;
             }
-        } else if (!js_kept(s, klen)) {
+            if (s->t.p >= s->t.end) {
+                return js_fail(s, s->t.p, CF_REASON_SYNTAX, "expected a value");
+            }
+        }
+        if (*s->t.p == '{') {
+            if (js_open(s, lies, klen) == CF_FALSE) {
+                return CF_FALSE;
+            }
+            ++inner;
+            first = CF_TRUE;
+        } else if (!js_value_at(s, lies, klen)) {
             return CF_FALSE;
         } else {
             /* the member is read */
         }
     }
-    if (got == JS_FAILED) {
-        return CF_FALSE;
-    }
-    --s->depth;
-    return s->out->end(s->out->ctx)
-               ? CF_TRUE
-               : js_fail(s, s->t.p, CF_REASON_STORAGE, "sink refused");
 }
 
 #ifndef CF_PROJECTION_PILOT
@@ -1170,6 +1236,12 @@ static JS_ALIGNED cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
         /* From the second on: a list of one is read as any value. */
         if ((first == CF_FALSE) && js_numeric(*s->t.p) && (s->json5 == CF_FALSE) &&
             !cfi_streamed(s->t.w)) {
+            cf_bool refused = CF_FALSE;
+
+            (void)cfi_text_numbers(&s->t, s->file, s->out, &refused);
+            if (refused != CF_FALSE) {
+                return js_fail(s, s->t.p, CF_REASON_KEY, "key is not valid");
+            }
             got = js_numbers(s);
             if (got == JS_FAILED) {
                 return CF_FALSE;

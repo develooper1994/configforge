@@ -61,7 +61,7 @@ class ConfigForgeConan(ConanFile):
 
     exports_sources = (
         "CMakeLists.txt", "CMakePresets.json", "LICENSE", "cmake/*", "lib/*",
-        "scripts/*", "tools/*", "tests/*", "examples/*", "docs/*")
+        "doctor/*", "scripts/*", "tools/*", "tests/*", "examples/*", "docs/*")
 
     def set_version(self):
         # cf_version.h is the one place the version is written.

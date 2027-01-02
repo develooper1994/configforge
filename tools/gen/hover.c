@@ -21,10 +21,9 @@
 #include "../out_file.h"
 #include "gen.h"
 
-#include "../doctor/engine.h"
+#include <configforge/cf_doctor.h>
 
 #include <configforge/cf_platform.h>
-#include <configforge/cf_report.h>
 #include <configforge/configforge.h>
 
 #include <float.h>
@@ -119,7 +118,7 @@ static void hv_place(cf_sink* o, const char* at, cf_bool md) {
     size_t len;
     long   line, column;
 
-    if (doctor_place_of(at, &len, &line, &column) && column != 0 &&
+    if (cf_doctor_place(at, &len, &line, &column) && column != 0 &&
         len < CF_PLATFORM_NAME_MAX) {
         size_t   k;
         cf_value v;
@@ -139,7 +138,7 @@ static void hv_place(cf_sink* o, const char* at, cf_bool md) {
 
 /* "`site.toml` at `site.toml:2`", or the source alone when the candidate
    has no place. */
-static void hv_who(cf_sink* o, const cand* c, cf_bool md) {
+static void hv_who(cf_sink* o, const cf_doctor_value* c, cf_bool md) {
     hv_code_z(o, (c->source != NULL) ? c->source : "?", md);
     if (c->at != NULL) {
         cf_sink_puts(o, " at ");
@@ -213,7 +212,7 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
     }
     if (d->format != CF_FORMAT_NONE) {
         cf_sink_puts(o, any ? " In the format " : "In the format ");
-        hv_code_z(o, cfi_text_format_name(d->format), md);
+        hv_code_z(o, cf_text_format_name(d->format), md);
         cf_sink_puts(o, ".");
         any = CF_TRUE;
     }
@@ -245,76 +244,79 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
     }
 }
 
+/* A key of the contract in the report: `r` is NULL for one that the report lacks. */
+typedef struct hv_seen {
+    const cf_doctor_report* r;
+    cf_doctor_key           k;
+} hv_seen;
+
 /* What the report says of the key: which source set it and where, and
    what it was set over. Value-blind (the file's comment). */
-static void hv_report(cf_sink* o, const cf_def* d, const rkey* k, cf_bool md) {
-    const cand* won = NULL;
-    size_t      j;
+static void hv_report(cf_sink* o, const cf_def* d, const hv_seen* k, cf_bool md) {
+    const cf_bool secret =
+        ((d->flags & CF_SENSITIVE) != 0 || (k->r != NULL && k->k.sensitive)) ? CF_TRUE
+                                                                             : CF_FALSE;
+    cf_doctor_value won, c;
+    cf_bool         any = CF_FALSE;
+    size_t          j;
 
-    if (k != NULL) {
-        for (j = 0; j < k->nc; ++j) {
-            if (k->c[j].outcome == NULL) {
-                won = &k->c[j];
-                break;
-            }
-        }
+    for (j = 0; !any && cf_doctor_report_value(k->r, &k->k, j, &won); ++j) {
+        any = (won.outcome == NULL) ? CF_TRUE : CF_FALSE;
     }
-    if (won == NULL) {
+    if (!any) {
         cf_sink_puts(o, "This key is not set by any source in this report.");
-    } else if (won->is_default) {
+    } else if (won.is_default) {
         cf_sink_puts(o, "In this report it is the default: no source sets it.");
-    } else if ((d->flags & CF_SENSITIVE) != 0 || (k != NULL && k->sensitive)) {
+    } else if (secret) {
         /* Its source, and nothing that could narrow down its value. */
         cf_sink_puts(o, "In this report it is set by ");
-        hv_code_z(o, (won->source != NULL) ? won->source : "?", md);
+        hv_code_z(o, (won.source != NULL) ? won.source : "?", md);
         cf_sink_puts(o, ".");
         return;
     } else {
         cf_bool over = CF_FALSE;
 
         cf_sink_puts(o, "In this report it is set by ");
-        hv_who(o, won, md);
-        for (j = 0; j < k->nc; ++j) {
-            const cand* c = &k->c[j];
-            if (c->outcome == NULL || strcmp(c->outcome, "shadowed") != 0) {
+        hv_who(o, &won, md);
+        for (j = 0; cf_doctor_report_value(k->r, &k->k, j, &c); ++j) {
+            if (c.outcome == NULL || strcmp(c.outcome, "shadowed") != 0) {
                 continue;
             }
             cf_sink_puts(o, over ? ", and over " : ", over ");
-            if (c->is_default) {
+            if (c.is_default) {
                 cf_sink_puts(o, "the default");
                 if (hv_default_shown(d)) {
                     cf_sink_puts(o, " ");
                     hv_default(o, d, md);
                 }
             } else {
-                hv_who(o, c, md);
+                hv_who(o, &c, md);
             }
             over = CF_TRUE;
         }
         cf_sink_puts(o, ".");
     }
     /* A sensitive key's refusals stay out with the rest of it. */
-    if (k == NULL || (d->flags & CF_SENSITIVE) != 0 || k->sensitive) {
+    if (secret) {
         return;
     }
     /* A refusal by its kind: the library's reason for a plain key can
        quote the value. */
-    for (j = 0; j < k->nc; ++j) {
-        const cand* c = &k->c[j];
-        if (c->outcome == NULL || strcmp(c->outcome, "rejected") != 0) {
+    for (j = 0; cf_doctor_report_value(k->r, &k->k, j, &c); ++j) {
+        if (c.outcome == NULL || strcmp(c.outcome, "rejected") != 0) {
             continue;
         }
         cf_sink_puts(o, " The value from ");
-        hv_who(o, c, md);
+        hv_who(o, &c, md);
         cf_sink_puts(o, " was refused (");
-        cf_sink_puts(o, (c->reason_kind != NULL) ? c->reason_kind : "invalid");
+        cf_sink_puts(o, (c.reason_kind != NULL) ? c.reason_kind : "invalid");
         cf_sink_puts(o, ").");
     }
 }
 
 /* A key's whole hover text into `o`: its description, the contract, the
    report, a blank line between them in Markdown and a space in text. */
-static void hv_text(cf_sink* o, const cf_def* d, const rkey* k, cf_bool md) {
+static void hv_text(cf_sink* o, const cf_def* d, const hv_seen* k, cf_bool md) {
     const char* gap = md ? "\n\n" : " ";
     size_t      start;
 
@@ -334,22 +336,22 @@ static void hv_text(cf_sink* o, const cf_def* d, const rkey* k, cf_bool md) {
    own name: the report keeps its elements as <key>.0, <key>.1, ... and
    its length as <key>.count, whose candidates are the sources that set
    the list (or its default), so the list's hover reads them from there. */
-static const rkey* hv_key(const report* r, const cf_def* d) {
-    const rkey* k   = doctor_find_key(r, d->key, strlen(d->key));
-    size_t      len = strlen(d->key);
-    char        count[CF_KEY_MAX + 8];
+static void hv_key(const cf_doctor_report* r, const cf_def* d, hv_seen* out) {
+    const size_t len = strlen(d->key);
+    char         count[CF_KEY_MAX + 8];
+    cf_bool      found = cf_doctor_report_find(r, d->key, len, &out->k);
 
-    if (k != NULL || d->list_mode == CF_LIST_NONE || len + 7u > sizeof count) {
-        return k;
+    if (!found && d->list_mode != CF_LIST_NONE && len + 7u <= sizeof count) {
+        memcpy(count, d->key, len);
+        memcpy(count + len, ".count", 7u);
+        found = cf_doctor_report_find(r, count, len + 6u, &out->k);
     }
-    memcpy(count, d->key, len);
-    memcpy(count + len, ".count", 7u);
-    return doctor_find_key(r, count, len + 6u);
+    out->r = found ? r : NULL;
 }
 
 /* hv_text measured and then written into the arena; NULL when there is
    no room. */
-static const char* hv_compose(cf_arena* ar, const cf_def* d, const rkey* k,
+static const char* hv_compose(cf_arena* ar, const cf_def* d, const hv_seen* k,
                               cf_bool md) {
     cf_sink o;
     char*   p;
@@ -368,9 +370,9 @@ static const char* hv_compose(cf_arena* ar, const cf_def* d, const rkey* k,
 
 /* The schema written, whole or not at all, to `path`, or to standard
    output when it is NULL. 0, or 2. */
-static int hv_write(const cf_defset* ds, const char* title, const char* const* md,
+static int hv_write(const cf_contract* ct, const char* title, const char* const* md,
                     const char* path, cf_arena* ar, cf_error* err) {
-    size_t need = cf_schema_write_hover(ds, title, CF_TRUE, md, NULL, 0, err);
+    size_t need = cf_contract_write(ct, title, CF_TRUE, md, NULL, 0, err);
     char*  buf;
 
     if (need == 0) {
@@ -379,7 +381,7 @@ static int hv_write(const cf_defset* ds, const char* title, const char* const* m
     }
     buf = (char*)cf_arena_alloc(ar, need + 1u);
     if (buf == NULL ||
-        cf_schema_write_hover(ds, title, CF_TRUE, md, buf, need + 1u, err) != need) {
+        cf_contract_write(ct, title, CF_TRUE, md, buf, need + 1u, err) != need) {
         fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err->message);
         return 2;
     }
@@ -398,19 +400,19 @@ static int hv_write(const cf_defset* ds, const char* title, const char* const* m
 }
 
 int gen_hover(int argc, char** argv) {
-    const char*  schema = NULL;
-    const char*  rpath  = NULL;
-    const char*  out    = NULL;
-    const char*  title  = NULL;
-    const char** md;
-    cf_arena*    ar;
-    cf_defset    ds;
-    cf_doctor*   D;
-    report       r;
-    cf_blob      blob;
-    cf_error     err = CF_ERROR_INIT;
-    size_t       i, n;
-    int          rc;
+    const char*       schema = NULL;
+    const char*       rpath  = NULL;
+    const char*       out    = NULL;
+    const char*       title  = NULL;
+    const char**      md;
+    cf_arena*         ar;
+    cf_contract*      ct;
+    cf_doctor*        D;
+    cf_doctor_report* r;
+    cf_blob           blob;
+    cf_error          err = CF_ERROR_INIT;
+    size_t            i, n;
+    int               rc;
 
     for (i = 0; i + 1 < (size_t)argc; i += 2) {
         if (strcmp(argv[i], "--schema") == 0 && schema == NULL) {
@@ -427,59 +429,64 @@ int gen_hover(int argc, char** argv) {
         return hover_usage();
     }
     ar = cf_arena_new(NULL, 0);
-    if (ar == NULL || !cf_defset_init(&ds, ar, 0)) {
+    ct = cf_contract_new(NULL);
+    if (ar == NULL || ct == NULL) {
         fprintf(stderr, "gen: cannot start\n");
+        cf_contract_free(ct);
         cf_arena_free(ar);
         return 2;
     }
     /* The contract, and its title from the same bytes. */
     if (!cf_blob_file(&blob, ar, schema, &err) ||
-        !cf_defset_schema(&ds, blob.p, blob.n, schema, &err) ||
+        !cf_contract_schema(ct, blob.p, blob.n, schema, &err) ||
         !gen_schema_title(&blob, ar, &title, &err)) {
         fprintf(stderr, "gen: %s\n", err.message);
+        cf_contract_free(ct);
         cf_arena_free(ar);
         return 2;
     }
-    cf_defset_seal(&ds);
+    cf_contract_seal(ct);
     D = cf_doctor_new();
     if (D == NULL) {
         fprintf(stderr, "gen: cannot start\n");
+        cf_contract_free(ct);
         cf_arena_free(ar);
         return 2;
     }
     /* No value of any key, so nothing below can show one. */
     cf_doctor_redact_all(D, CF_TRUE);
-    if (!doctor_load(&r, D, rpath, &err)) {
+    r = cf_doctor_report_open(D, rpath, &err);
+    if (r == NULL) {
         fprintf(stderr, "gen: %s\n", err.message);
-        doctor_release(&r);
         cf_doctor_free(D);
+        cf_contract_free(ct);
         cf_arena_free(ar);
         return 2;
     }
-    n  = cf_defset_count(&ds);
+    n  = cf_contract_count(ct);
     md = (const char**)cf_arena_calloc(ar, (n + 1u) * sizeof *md);
     rc = (md == NULL) ? 2 : 0;
     for (i = 0; rc == 0 && i < n; ++i) {
-        cf_def*     d = &ds.defs[i];
-        const rkey* k = hv_key(&r, d);
-        const char* text;
+        const cf_def* d = cf_contract_at(ct, i);
+        hv_seen       k;
+        const char*   text;
 
-        md[i] = hv_compose(ar, d, k, CF_TRUE);
-        text  = hv_compose(ar, d, k, CF_FALSE);
-        if (md[i] == NULL || text == NULL) {
+        hv_key(r, d, &k);
+        md[i] = hv_compose(ar, d, &k, CF_TRUE);
+        text  = hv_compose(ar, d, &k, CF_FALSE);
+        if (md[i] == NULL || text == NULL || !cf_contract_describe(ct, i, text)) {
             rc = 2;
-        } else {
-            d->description = text;
         }
     }
     if (rc != 0) {
         fprintf(stderr, "gen: cannot start\n");
     } else {
         /* Reuse the operation's error storage even when hv_write is inlined. */
-        rc = hv_write(&ds, title, md, out, ar, &err);
+        rc = hv_write(ct, title, md, out, ar, &err);
     }
-    doctor_release(&r);
+    cf_doctor_report_close(r);
     cf_doctor_free(D);
+    cf_contract_free(ct);
     cf_arena_free(ar);
     return rc;
 }

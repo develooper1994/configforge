@@ -475,3 +475,8 @@ Each group's version is in the table in `docs/Maintaining.md`,
 | W-7 | A writer of Thrift by its compiler's JSON | c3421b28 | W-writers.md |
 | W-8 | A writer of Avro's container file | 4e59b30f | W-writers.md |
 | W-9 | Writers of FlatBuffers and Cap'n Proto by their schemas | 97da5224 | W-writers.md |
+| Y-85 | An option for every source, and `CF_SOURCES` | f84c0b71 | Y-asked.md |
+| Y-86 | The programs are users of the SDK | 9959c054 | Y-asked.md |
+| Y-87 | Configuring and compiling take less time | 1b6216fa | Y-asked.md |
+| Y-88 | Rounds of shared code and speed | 668ed074 | Y-asked.md |
+| Y-89 | The gaps that are left, before the release | f94a1e34 | Y-asked.md |

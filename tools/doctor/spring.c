@@ -38,26 +38,25 @@
 #define SPRING_SOURCES CF_MAX_SOURCES
 
 typedef struct spring_scan {
-    cf_arena*     ar;
-    cf_keyspace   ks;
-    cf_defset     ds;
-    int           depth;       /* containers open                    */
-    int           in_sources;  /* depth of the propertySources array */
-    int           in_props;    /* depth of a source's properties     */
-    int           in_profiles; /* depth of activeProfiles            */
-    int           source;      /* index of the source being read     */
-    char*         names[SPRING_SOURCES];
-    size_t        nsources;
-    char          prop[CF_KEY_MAX]; /* the property being read          */
-    size_t        plen;
-    cf_bool       prop_ok;
-    cf_value      value;
-    cf_bool       has_value;
-    char          origin[512];
-    char          profile[128];
-    unsigned long skipped;
-    char          first_skipped[CF_KEY_MAX];
-    cf_bool       failed;
+    cf_arena*      ar;
+    cf_provenance* pv;
+    int            depth;       /* containers open                    */
+    int            in_sources;  /* depth of the propertySources array */
+    int            in_props;    /* depth of a source's properties     */
+    int            in_profiles; /* depth of activeProfiles            */
+    int            source;      /* index of the source being read     */
+    char*          names[SPRING_SOURCES];
+    size_t         nsources;
+    char           prop[CF_KEY_MAX]; /* the property being read          */
+    size_t         plen;
+    cf_bool        prop_ok;
+    cf_value       value;
+    cf_bool        has_value;
+    char           origin[512];
+    char           profile[128];
+    unsigned long  skipped;
+    char           first_skipped[CF_KEY_MAX];
+    cf_bool        failed;
 } spring_scan;
 
 static void spring_note_skip(spring_scan* s, const char* name, size_t n) {
@@ -94,14 +93,12 @@ static void spring_property(spring_scan* s) {
     }
     if (v.type == CF_TYPE_TEXT && v.u.t.n == 6 && memcmp(v.u.t.p, "******", 6) == 0) {
         /* Spring masked it: a secret, or Spring treats it as one. */
-        cf_error    err = CF_ERROR_INIT;
-        const char* key = cf_arena_dup(s->ar, s->prop, s->plen);
-        if (key != NULL && cf_defset_find(&s->ds, key, s->plen) == NULL) {
-            cf_def_text(&s->ds, key, NULL, CF_SENSITIVE, &err);
+        if (!cf_provenance_secret(s->pv, s->prop, s->plen)) {
+            s->failed = CF_TRUE;
         }
     }
-    if (!cf_ks_add(&s->ks, s->prop, s->plen, s->source * 10, &v,
-                   (s->origin[0] != '\0') ? s->origin : NULL)) {
+    if (!cf_provenance_add(s->pv, s->source * 10, s->prop, s->plen, &v, CF_FALSE,
+                           (s->origin[0] != '\0') ? s->origin : NULL)) {
         s->failed = CF_TRUE;
     }
 }
@@ -268,20 +265,15 @@ static int spring_usage(void) {
 }
 
 int doctor_import_spring(int argc, char** argv) {
-    static spring_scan      s;
-    static cf_source        src[SPRING_SOURCES];
-    static cf_source_vtable vts[SPRING_SOURCES];
-    const cf_source*        view[SPRING_SOURCES];
-    const cf_codec*         json = cf_codec_by_name("json");
-    cf_source_view          sv;
-    cf_report_info          info = CF_REPORT_INFO_INIT;
-    cf_doc_sink             sink;
-    cf_blob                 blob;
-    cf_error                err     = CF_ERROR_INIT;
-    const char*             profile = NULL;
-    size_t                  i, n;
-    char*                   out;
-    int                     k;
+    static spring_scan s;
+    const cf_codec*    json = cf_codec_by_name("json");
+    cf_report_info     info = CF_REPORT_INFO_INIT;
+    cf_doc_sink        sink;
+    cf_blob            blob;
+    cf_error           err     = CF_ERROR_INIT;
+    const char*        profile = NULL;
+    size_t             i;
+    int                k;
 
     memset(&s, 0, sizeof s);
     for (k = 0; k < argc; ++k) {
@@ -292,21 +284,24 @@ int doctor_import_spring(int argc, char** argv) {
         }
     }
     s.ar     = cf_arena_new(NULL, 1 << 16);
+    s.pv     = cf_provenance_new(NULL);
     s.source = -1;
-    if (s.ar == NULL || json == NULL || !cf_ks_init(&s.ks, s.ar, 256) ||
-        !cf_defset_init(&s.ds, s.ar, 64)) {
+    if (s.ar == NULL || json == NULL || s.pv == NULL) {
         fprintf(stderr, "doctor: cannot start\n");
         cf_arena_free(s.ar);
+        cf_provenance_free(s.pv);
         return 3;
     }
     if (!spring_read_all(s.ar, &blob)) {
         fprintf(stderr, "doctor: out of memory reading stdin\n");
         cf_arena_free(s.ar);
+        cf_provenance_free(s.pv);
         return 3;
     }
     if (ferror(stdin)) {
         fprintf(stderr, "doctor: cannot read standard input\n");
         cf_arena_free(s.ar);
+        cf_provenance_free(s.pv);
         return 2;
     }
     memset(&sink, 0, sizeof sink);
@@ -323,54 +318,33 @@ int doctor_import_spring(int argc, char** argv) {
                               ? err.message
                               : "stdin is not /actuator/env output");
         cf_arena_free(s.ar);
+        cf_provenance_free(s.pv);
         return 2;
     }
     if (s.nsources == 0) {
         fprintf(stderr, "doctor: stdin has no propertySources; is it /actuator/env?\n");
         cf_arena_free(s.ar);
+        cf_provenance_free(s.pv);
         return 2;
     }
-    if (!cf_ks_resolve(&s.ks)) {
-        fprintf(stderr, "doctor: out of memory resolving\n");
-        cf_arena_free(s.ar);
-        return 3;
-    }
-    cf_defset_seal(&s.ds);
 
     /* The sources as Spring listed them, a kind for each. */
     for (i = 0; i < s.nsources; ++i) {
-        memset(&vts[i], 0, sizeof vts[i]);
-        vts[i].kind = spring_kind(s.names[i]);
-        memset(&src[i], 0, sizeof src[i]);
-        src[i].vt   = &vts[i];
-        src[i].name = (s.names[i] != NULL) ? s.names[i] : "unnamed";
-        src[i].rank = (int)i * 10;
-        view[i]     = &src[i];
+        if (!cf_provenance_source(s.pv, (s.names[i] != NULL) ? s.names[i] : "unnamed",
+                                  spring_kind(s.names[i]), (int)i * 10)) {
+            fprintf(stderr, "doctor: out of memory\n");
+            cf_arena_free(s.ar);
+            cf_provenance_free(s.pv);
+            return 3;
+        }
     }
-    sv.items = view;
-    sv.count = s.nsources;
-
     info.mode        = CF_REPORT_BLIND; /* what Spring masked stays masked */
     info.profile     = (profile != NULL)        ? profile
                        : (s.profile[0] != '\0') ? s.profile
                                                 : NULL;
     info.application = "spring";
-
-    n   = cf_report_write(&s.ks, &s.ds, &sv, &info, NULL, 0);
-    out = (char*)cf_arena_alloc(s.ar, n + 1);
-    if (out == NULL) {
-        fprintf(stderr, "doctor: out of memory writing\n");
-        cf_arena_free(s.ar);
-        return 3;
-    }
-    cf_report_write(&s.ks, &s.ds, &sv, &info, out, n + 1);
-    fwrite(out, 1, n, stdout);
-    if (s.skipped > 0) {
-        fprintf(stderr,
-                "doctor: %lu key(s) left out because a report key cannot carry "
-                "them, e.g. %s\n",
-                s.skipped, s.first_skipped);
-    }
+    k                = doctor_write_report(s.pv, &info, s.skipped, s.first_skipped);
     cf_arena_free(s.ar);
-    return 0;
+    cf_provenance_free(s.pv);
+    return k;
 }

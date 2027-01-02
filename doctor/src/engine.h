@@ -1,7 +1,6 @@
 /*
- * engine.h - Doctor's engine, shared by the library (engine.c, behind
- * cf_doctor.h) and the command line (doctor.c). Internal: nothing here
- * is installed.
+ * engine.h - what Doctor's engine keeps, behind cf_doctor.h. Internal: nothing here
+ * is installed, and no program reads it (D-345).
  */
 
 #ifndef CONFIGFORGE_DOCTOR_ENGINE_H
@@ -9,8 +8,6 @@
 
 #include <configforge/cf_doctor.h>
 #include <configforge/configforge.h>
-
-#define DRIFT_MAX_REPORTS 1024
 
 /* Both arrays come from the report's own arena rather than sitting
    inside the struct. An earlier version held them inline and put 7.7
@@ -176,34 +173,5 @@ struct cf_doctor {
     size_t unread_min;
     char   note[200];
 };
-
-/* Reading reports. False with `err` set, worded for a person. */
-cf_bool doctor_load(report* r, cf_doctor* D, const char* path, cf_error* err);
-cf_bool doctor_load_text(report* r, cf_doctor* D, const char* text, size_t n,
-                         const char* name, cf_error* err);
-void    doctor_release(report* r);
-
-const rkey* doctor_find_key(const report* r, const char* key, size_t n);
-/* A candidate's value as a finding or a listing may show it:
-   "<redacted>" for a sensitive key, or a value the report left out. */
-const char* doctor_shown(const rkey* k, const cand* c);
-/* What may be said of why `c` was refused: its reason, or for a
-   sensitive key a fixed word, since a report from an older library can
-   quote the value in it, unless the report names the reason's kind
-   (reason_kind), which says the library wrote it. "invalid" when there
-   is none. */
-const char* doctor_reason(const rkey* k, const cand* c);
-/* The report's entry for the source called `name`, or NULL. */
-const rsrc* doctor_find_source(const report* r, const char* name);
-cf_bool     doctor_place_of(const char* at, size_t* len, long* pos, long* column);
-void        doctor_key_name(const rkey* k, char* buf, size_t cap);
-
-/* The rules over one report, and over two. */
-void        doctor_lint_reports(const report* r);
-const char* doctor_predicted_rule(size_t index);
-void        doctor_diff_reports(const report* a, const report* b);
-
-cf_bool doctor_level_known(const char* l);
-int     doctor_level_rank(const char* l);
 
 #endif /* CONFIGFORGE_DOCTOR_ENGINE_H */

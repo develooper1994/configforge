@@ -176,7 +176,7 @@ static cf_bool px_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     }
     if (v->type == CF_TYPE_BOOL) {
         cfi_sink_puts(e->out, (v->u.b != CF_FALSE) ? "<true/>\n" : "<false/>\n");
-    } else if ((v->type == CF_TYPE_TEXT) && (textual != CFI_TEXTUAL_NUMBER)) {
+    } else if ((v->type == CF_TYPE_TEXT) && (textual != CF_TEXTUAL_NUMBER)) {
         ok = px_put_text(e->out, "string", v->u.t.p, v->u.t.n);
     } else {
         ok = px_put_number(e->out, v);

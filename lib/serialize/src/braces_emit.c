@@ -217,7 +217,7 @@ static cf_bool brace_enc_scalar(void* ctx, const char* name, size_t n,
         cfi_sink_puts(e->out, (v->u.b != CF_FALSE) ? "true" : "false");
     } else if (v->type != CF_TYPE_TEXT) {
         cfi_sink_value(e->out, v);
-    } else if (textual == CFI_TEXTUAL_NUMBER) {
+    } else if (textual == CF_TEXTUAL_NUMBER) {
         if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
             return CF_FALSE;
         }

@@ -49,14 +49,14 @@ endfunction()
 # so an unchanged id rebuilds nothing.
 function(configforge_build_id tgt)
   find_package(Git QUIET)
-  set(out "${CMAKE_BINARY_DIR}/generated/cf_build_id.h")
+  set(out "${CF_BUILD_ROOT}/generated/cf_build_id.h")
   set(cmd
       ${CMAKE_COMMAND}
-      -DSRC=${CMAKE_SOURCE_DIR}
+      -DSRC=${CF_REPO_ROOT}
       -DOUT=${out}
       "-DGIT=${GIT_EXECUTABLE}"
       -P
-      ${CMAKE_SOURCE_DIR}/scripts/generate/buildid.cmake)
+      ${CF_REPO_ROOT}/scripts/generate/buildid.cmake)
   # Once now, so the header exists for the first compile and for an IDE.
   execute_process(COMMAND ${cmd})
   add_custom_target(

@@ -373,7 +373,7 @@ def verify_in(id_, mode, tar, style, extra, base):
     os.chdir(src)
     if not style:
         files = find_sources(
-            "src", "include", "lib", "tools", "tests", "bench", "examples"
+            "src", "include", "lib", "doctor", "tools", "tests", "bench", "examples"
         )
         cm = [
             str(p)
