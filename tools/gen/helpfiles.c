@@ -276,7 +276,7 @@ static void man_details(FILE* out, const cf_contract* ct, const cf_def* d,
         roff_key(out, env);
     }
     while (cf_contract_next(ct, CF_CONTRACT_ENV, &own)) {
-        if (strcmp(own.key, d->key) == 0) {
+        if (own.text != NULL && gen_same(own.key, d->key)) {
             fact(out, &any, "Environment ");
             roff(out, own.text, strlen(own.text), CF_FALSE, CF_FALSE);
         }

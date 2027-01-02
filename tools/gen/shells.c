@@ -571,7 +571,7 @@ static void powershell_commands(FILE* out, const cf_contract* ct) {
     size_t           i  = 0;
     char             scope[CF_KEY_MAX];
 
-    while (shell_scope(ct, &at, &i, scope, sizeof scope)) {
+    while (shell_scope(ct, &at, &i, scope, sizeof scope) && at.key != NULL) {
         const char* key  = at.key;
         const char* dot  = strrchr(key, '.');
         const char* word = scope + ((dot != NULL) ? (size_t)(dot - key) + 1u : 0u);

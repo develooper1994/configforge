@@ -3711,7 +3711,7 @@ static cf_bool cj_definition(cf_sink* s, const cf_contract* ct, const cf_def* d)
     cj_member(s, 3, "aliases");
     cj_text_list(s, d->aliases);
     while (cf_contract_next(ct, CF_CONTRACT_ENV, &own)) {
-        if (strcmp(own.key, d->key) != 0) {
+        if (!gen_same(own.key, d->key)) {
             continue;
         }
         if (first) {
@@ -3725,7 +3725,7 @@ static cf_bool cj_definition(cf_sink* s, const cf_contract* ct, const cf_def* d)
     cf_sink_puts(s, first ? "" : "]");
     do {
         found = cf_contract_next(ct, CF_CONTRACT_ARGUMENT, &given);
-    } while (found && strcmp(given.key, d->key) != 0);
+    } while (found && !gen_same(given.key, d->key));
     if (found) {
         cf_value turn;
 

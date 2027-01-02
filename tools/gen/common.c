@@ -142,6 +142,10 @@ cf_bool gen_has(const cf_contract* ct, cf_contract_part part) {
     return cf_contract_next(ct, part, &f);
 }
 
+cf_bool gen_same(const char* a, const char* b) {
+    return (a != NULL && b != NULL && strcmp(a, b) == 0) ? CF_TRUE : CF_FALSE;
+}
+
 const cf_def* gen_command_of(const cf_contract* ct, const char* name) {
     const char*   dot = strrchr(name, '.');
     const size_t  at  = (dot != NULL) ? (size_t)(dot - name) + 1u : 0u;

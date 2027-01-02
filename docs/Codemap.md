@@ -6916,7 +6916,8 @@
 - schema_and_title 99-117
 - gen_builder 119-137
 - gen_has 139-143
-- gen_command_of 145-164
+- gen_same 145-147
+- gen_command_of 149-168
 `tools/gen/contract.c`
 - contract_usage 40-48
 - check_report 56-83
@@ -7129,11 +7130,11 @@
 - gen_command 60-89
 - tool_main 91-93
 `tools/gen/gen.h`
-- struct gen_input 47-51
-- struct gen_manifest 53-64
-- struct gen_output 68-73
-- typedef gen_lang 85
-- enum gen_c_part 132-142
+- struct gen_input 50-54
+- struct gen_manifest 56-67
+- struct gen_output 71-76
+- typedef gen_lang 88
+- enum gen_c_part 135-145
 `tools/gen/helpfiles.c`
 - enum help_format 9-635
 - sample_roots 637-649

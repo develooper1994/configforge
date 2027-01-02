@@ -20,6 +20,9 @@
 cf_bool       gen_has(const cf_contract* ct, cf_contract_part part);
 const cf_def* gen_command_of(const cf_contract* ct, const char* name);
 
+/* Whether two keys are one; NULL, of a fact that is not there, is none (common.c). */
+cf_bool gen_same(const char* a, const char* b);
+
 /* Files read against a JSON Schema contract, as a program built from
    it would read them (contract.c). argv is what follows `check`. */
 int gen_check(int argc, char** argv);
