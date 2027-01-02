@@ -23,25 +23,36 @@ static void mf_hex(char* out, const unsigned char sum[32]) {
 
 /* The SHA-256 of the bytes of the file at `path`, as `hex`. */
 static cf_bool mf_file(const char* path, char* hex) {
-    unsigned char buf[1024];
     unsigned char sum[32];
-    cfi_sha256    s;
-    FILE*         f = (FILE*)cf_platform_fopen(path, "rb");
-    size_t        n;
-    cf_bool       ok;
+    FILE*         f    = (FILE*)cf_platform_fopen(path, "rb");
+    char*         held = NULL;
+    size_t        room = 16384u;
+    size_t        n    = 0;
+    cf_bool       ok   = (f != NULL) ? CF_TRUE : CF_FALSE;
 
-    if (f == NULL) {
-        return CF_FALSE;
+    while (ok) {
+        char* more = (char*)realloc(held, room);
+
+        if (more == NULL) {
+            ok = CF_FALSE;
+            break;
+        }
+        held = more;
+        n += fread(held + n, 1, room - n, f);
+        if (n < room) {
+            ok = (ferror(f) == 0) ? CF_TRUE : CF_FALSE;
+            break;
+        }
+        room *= 2u;
     }
-    cfi_sha256_init(&s);
-    do {
-        n = fread(buf, 1, sizeof buf, f);
-        cfi_sha256_update(&s, buf, n);
-    } while (n == sizeof buf);
-    ok = (ferror(f) == 0) ? CF_TRUE : CF_FALSE;
-    (void)fclose(f);
-    cfi_sha256_final(&s, sum);
-    mf_hex(hex, sum);
+    if (f != NULL) {
+        (void)fclose(f);
+    }
+    if (ok) {
+        cf_sha256(held, n, sum);
+        mf_hex(hex, sum);
+    }
+    free(held);
     return ok;
 }
 
@@ -66,9 +77,9 @@ static void mf_keys(cf_sink* out, const char* name, const gen_manifest* m, int w
         return;
     }
     cf_sink_puts(out, "[");
-    for (i = 0; i < cf_defset_count(m->defs); ++i) {
+    for (i = 0; i < cf_contract_count(m->defs); ++i) {
         if (m->state[i] == (unsigned char)which) {
-            mf_text(out, first ? "" : ", ", cf_defset_at(m->defs, i)->key);
+            mf_text(out, first ? "" : ", ", cf_contract_at(m->defs, i)->key);
             first = CF_FALSE;
         }
     }

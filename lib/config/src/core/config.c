@@ -4002,18 +4002,26 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     return c;
 }
 
-cf_config* cfi_builder_create_predicted(cf_builder* b, cf_error* err) {
-    if (b != NULL) {
+cf_bool cf_builder_predict(cf_builder* b, unsigned what) {
+    cf_error e = CF_ERROR_INIT;
+
+    if ((b == NULL) || b->failed) {
+        return CF_FALSE;
+    }
+    if ((what & ~((unsigned)CF_PREDICT_LATER | (unsigned)CF_PREDICT_REFUSED)) != 0u) {
+        (void)cf_error_set(&e, CF_E_POLICY, NULL, NULL,
+                           "cf_builder_predict: no such prediction");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    if ((what & (unsigned)CF_PREDICT_LATER) != 0u) {
+        b->defs.open_run = CF_TRUE;
+    }
+    if ((what & (unsigned)CF_PREDICT_REFUSED) != 0u) {
         b->predicted = CF_TRUE;
         cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
     }
-    return cf_builder_create(b, err);
-}
-
-void cfi_builder_open_run(cf_builder* b) {
-    if (b != NULL) {
-        b->defs.open_run = CF_TRUE;
-    }
+    return CF_TRUE;
 }
 
 cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) {
@@ -5299,6 +5307,52 @@ size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap) {
 
 size_t cf_count(const cf_config* c) {
     return (c != NULL) ? cf_ks_count(&c->keys) : 0;
+}
+
+cf_bool cf_key_info_at(const cf_config* c, size_t i, cf_key_info* k) {
+    static const cf_key_info none;
+    const cf_entry*          e;
+    const cf_source*         s;
+    const cf_def*            d;
+
+    if ((c == NULL) || (k == NULL) || (i >= cf_ks_count(&c->keys))) {
+        return CF_FALSE;
+    }
+    e         = cf_ks_at(&c->keys, i);
+    *k        = none;
+    k->key    = e->key;
+    k->keylen = e->keylen;
+    if (e->selected != NULL) {
+        s             = cfi_cand_source(&c->sv, e->selected);
+        k->value      = &e->selected->value;
+        k->source     = (s != NULL) ? s->name : NULL;
+        k->at         = e->selected->at;
+        k->rank       = e->selected->source;
+        k->is_default = (k->rank == (int)CF_RANK_DEFAULT) ? CF_TRUE : CF_FALSE;
+    } else {
+        k->refused = (e->chain != NULL) ? CF_TRUE : CF_FALSE;
+    }
+    d = cf_defset_find(&c->defs, e->key, e->keylen);
+    if (d != NULL) {
+        k->secret = ((d->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
+    } else if (e->chain != NULL) {
+        k->secret =
+            ((e->chain->flags & CF_CAND_SECRET_LIKE) != 0u) ? CF_TRUE : CF_FALSE;
+    } else {
+        /* a name that nothing is known of */
+    }
+    return CF_TRUE;
+}
+
+cf_bool cf_is_array_length(const cf_config* c, const char* key) {
+    static const char tail[] = ".count";
+    const size_t      tn     = sizeof(tail) - 1u;
+    const size_t      n      = (key != NULL) ? strlen(key) : 0u;
+
+    if ((c == NULL) || (n <= tn) || (strcmp(&key[n - tn], tail) != 0)) {
+        return CF_FALSE;
+    }
+    return cfi_ks_is_array(&c->keys, key, n - tn);
 }
 
 const cf_apply_report* cf_apply_stats(const cf_config* c) {

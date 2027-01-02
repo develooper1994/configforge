@@ -1080,17 +1080,24 @@ CF_NODISCARD CF_API cf_bool cf_builder_numbers(cf_builder*              b,
  * half-made configuration exists. */
 CF_NODISCARD CF_API cf_config* cf_builder_create(cf_builder* b, cf_error* err);
 
-#if CF_INTERNAL_API
-/* Builds only for gen's predicted report (D-214), not to run a program.
-   Keeps rejected candidates and missing required definitions for reporting;
-   unreadable sources still fail. Consumes the builder as cf_builder_create. */
-CF_NODISCARD CF_API cf_config* cfi_builder_create_predicted(cf_builder* b,
-                                                            cf_error*   err);
-/* For `gen build --runtime` (D-206): the program's run brings sources this
-   build does not have, so a required key with no value, and a policy that
-   names none of the sources here, are left to the caller to judge. */
-CF_API void cfi_builder_open_run(cf_builder* b);
-#endif
+/* A configuration made before the program runs, to be looked at: in a build, in a
+   review, for a report. Its sources need not be all that the run will have. */
+typedef enum cf_prediction {
+    /* The run brings sources that are not here: a required key with no value, and a
+       policy that names none of the sources here, are not refused. */
+    CF_PREDICT_LATER = 1,
+    /* What the contract refuses does not fail the build: the next source's value
+       stands, as CF_INVALID_FALLBACK has it, and the refusals and the required keys
+       that are missing are there for the report. A source that cannot be read still
+       fails. */
+    CF_PREDICT_REFUSED = 2
+} cf_prediction;
+
+/* Makes what cf_builder_create gives a prediction, `what` one or both of the above;
+   a program does not run on one. False for a NULL builder and for a bit that is none of
+   them (CF_E_POLICY). (2.18)
+   Guarantee: basic. The builder stays valid and holds its first failure. */
+CF_NODISCARD CF_API cf_bool cf_builder_predict(cf_builder* b, unsigned what);
 
 /* ------------------------------------------------------------------ *
  * Reading

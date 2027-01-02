@@ -87,7 +87,7 @@ Document refusals also carry a reason and, where known, a line and column.
 | `CF_REASON_NESTED` | `nested-compression` | compressed bytes inside compressed bytes |
 | `CF_REASON_DECODER` | `decoder` | a text that the program's decoder does not decode |
 
-- [`configforge.h`](#configforgeh) - 131
+- [`configforge.h`](#configforgeh) - 130
 - [`cf_alloc.h`](#cf_alloch) - 12
 - [`cf_baked.h`](#cf_bakedh) - 6
 - [`cf_compress.h`](#cf_compressh) - 20
@@ -108,7 +108,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_flatten.h`](#cf_flattenh) - 10
 - [`cf_image.h`](#cf_imageh) - 14
 - [`cf_image_share.h`](#cf_image_shareh) - 4
-- [`cf_iterate.h`](#cf_iterateh) - 5
+- [`cf_iterate.h`](#cf_iterateh) - 7
 - [`cf_keyspace.h`](#cf_keyspaceh) - 44
 - [`cf_lazy.h`](#cf_lazyh) - 11
 - [`cf_live.h`](#cf_liveh) - 23
@@ -163,7 +163,7 @@ cf_builder_response_files.
 CF_NODISCARD CF_API cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err);
 ```
 
-Implementation: [`cf_app` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4019).
+Implementation: [`cf_app` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4027).
 
 Guarantee: strong. Nothing of the caller's changes; NULL, with `err` set, when no
 configuration can be made.
@@ -1143,28 +1143,15 @@ builder is consumed whether this succeeds or fails, and the failure is in `err`;
 half-made configuration exists.
 
 ```c
-CF_NODISCARD CF_API cf_config* cfi_builder_create_predicted(cf_builder* b, cf_error*   err);
+CF_NODISCARD CF_API cf_bool cf_builder_predict(cf_builder* b, unsigned what);
 ```
 
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+Implementation: [`cf_builder_predict` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4005).
 
-Implementation: [`cfi_builder_create_predicted` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4005).
-
-Builds only for gen's predicted report (D-214), not to run a program.
-Keeps rejected candidates and missing required definitions for reporting;
-unreadable sources still fail. Consumes the builder as cf_builder_create.
-
-```c
-CF_API void cfi_builder_open_run(cf_builder* b);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cfi_builder_open_run` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4013).
-
-For `gen build --runtime` (D-206): the program's run brings sources this
-build does not have, so a required key with no value, and a policy that
-names none of the sources here, are left to the caller to judge.
+Makes what cf_builder_create gives a prediction, `what` one or both of the above;
+a program does not run on one. False for a NULL builder and for a bit that is none of
+them (CF_E_POLICY). (2.18)
+Guarantee: basic. The builder stays valid and holds its first failure.
 
 ### Reading
 
@@ -1182,7 +1169,7 @@ CF_API cf_i64 cf_get_int(const cf_config* c, const char* key, cf_i64 fallback);
 CF_API const char* cf_get_text(const cf_config* c, const char* key, const char* fallback);
 ```
 
-Implementation: [`cf_get_bool` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4975), [`cf_get_int` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4980), [`cf_get_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4985).
+Implementation: [`cf_get_bool` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4983), [`cf_get_int` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4988), [`cf_get_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4993).
 
 Guarantee: nothrow. The fallback for an absent key or another type.
 Thread: safe.
@@ -1193,7 +1180,7 @@ Alloc: none.
 CF_API double cf_get_real(const cf_config* c, const char* key, double fallback);
 ```
 
-Implementation: [`cf_get_real` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5041).
+Implementation: [`cf_get_real` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5049).
 
 Guarantee: nothrow. The fallback for an absent key or another type.
 Thread: safe.
@@ -1204,7 +1191,7 @@ Alloc: none.
 CF_API const char* cf_get_text_n(const cf_config* c, const char* key, size_t* len, const char* fallback);
 ```
 
-Implementation: [`cf_get_text_n` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4990).
+Implementation: [`cf_get_text_n` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4998).
 
 Pointer and length, for text that may contain anything. The stored
 value is NUL-terminated as well, so cf_get_text stays free.
@@ -1217,7 +1204,7 @@ Alloc: none.
 CF_API const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len);
 ```
 
-Implementation: [`cf_get_number_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5006).
+Implementation: [`cf_get_number_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5014).
 
 An int's or a real's literal as its document spelt it (sign, digits,
    point, exponent, TOML's underscores), NUL-terminated, its length in
@@ -1237,7 +1224,7 @@ CF_NODISCARD CF_API cf_code cf_try_int(const cf_config* c, const char* key, cf_i
 CF_NODISCARD CF_API cf_code cf_try_text(const cf_config* c, const char* key, const char** out, size_t* len);
 ```
 
-Implementation: [`cf_try_bool` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5061), [`cf_try_int` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5070), [`cf_try_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5079).
+Implementation: [`cf_try_bool` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5069), [`cf_try_int` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5078), [`cf_try_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5087).
 
 CF_OK, CF_E_KEY when absent, CF_E_CONVERT on a type mismatch.
 Guarantee: strong. A read; the configuration is untouched and `out` is unspecified
@@ -1250,7 +1237,7 @@ Alloc: none.
 CF_NODISCARD CF_API cf_code cf_try_real(const cf_config* c, const char* key, double* out);
 ```
 
-Implementation: [`cf_try_real` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5095).
+Implementation: [`cf_try_real` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5103).
 
 Guarantee: strong. A read; the configuration is untouched and `out` is unspecified
 unless the result is CF_OK.
@@ -1262,7 +1249,7 @@ Alloc: none.
 CF_API cf_type cf_type_of(const cf_config* c, const char* key);
 ```
 
-Implementation: [`cf_type_of` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5105).
+Implementation: [`cf_type_of` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5113).
 
 CF_TYPE_NULL when the key is absent.
 Guarantee: nothrow. CF_TYPE_NULL for an absent key.
@@ -1271,7 +1258,7 @@ Guarantee: nothrow. CF_TYPE_NULL for an absent key.
 CF_NODISCARD CF_API cf_bool cf_has(const cf_config* c, const char* key);
 ```
 
-Implementation: [`cf_has` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5110).
+Implementation: [`cf_has` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5118).
 
 Guarantee: strong. A query; it changes nothing.
 
@@ -1280,7 +1267,7 @@ CF_NODISCARD CF_API cf_bool cf_tracks_reads(const cf_config* c);
 CF_NODISCARD CF_API cf_bool cf_was_read(const cf_config* c, const char* key);
 ```
 
-Implementation: [`cf_tracks_reads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5148), [`cf_was_read` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5152).
+Implementation: [`cf_tracks_reads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5156), [`cf_was_read` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5160).
 
 Read coverage (cf_builder_track_reads). CF_FALSE and 0 for a
 configuration that does not track. cf_read_count counts keys, not
@@ -1291,7 +1278,7 @@ Guarantee: strong. A query; it changes nothing.
 CF_API size_t cf_read_count(const cf_config* c);
 ```
 
-Implementation: [`cf_read_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5164).
+Implementation: [`cf_read_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5172).
 
 Guarantee: nothrow.
 
@@ -1299,7 +1286,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_tracks_misreads(const cf_config* c);
 ```
 
-Implementation: [`cf_tracks_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5114).
+Implementation: [`cf_tracks_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5122).
 
 Misreads (cf_builder_track_misreads). cf_misreads is the number of
 distinct (key, kind, wanted) recorded, 0 for a configuration that does
@@ -1314,7 +1301,7 @@ Guarantee: strong. A query; it changes nothing.
 CF_API size_t cf_misreads(const cf_config* c);
 ```
 
-Implementation: [`cf_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5118).
+Implementation: [`cf_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5126).
 
 Guarantee: strong. A query; it changes nothing.
 
@@ -1322,7 +1309,7 @@ Guarantee: strong. A query; it changes nothing.
 CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i, const char** key, cf_misread_kind* kind, cf_type* wanted, cf_type* found);
 ```
 
-Implementation: [`cf_misread_at` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5122).
+Implementation: [`cf_misread_at` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5130).
 
 Guarantee: strong. A query; it changes nothing.
 
@@ -1344,7 +1331,7 @@ nothing defines either names the nearest that is defined (2.15).
 CF_API size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_explain` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5233).
+Implementation: [`cf_explain` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5241).
 
 Guarantee: strong. The configuration is untouched; the size needed is returned and
 `buf` is the caller's.
@@ -1353,7 +1340,7 @@ Guarantee: strong. The configuration is untouched; the size needed is returned a
 CF_API size_t cf_explain_revealed(const cf_config* c, const char* key, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_explain_revealed` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5237).
+Implementation: [`cf_explain_revealed` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5245).
 
 cf_explain with every secret shown (2.15, D-329). Nothing in this library calls it:
 where the text goes, and who reads it there, is the caller's to answer for.
@@ -1363,7 +1350,7 @@ Guarantee: strong. As cf_explain.
 CF_API const char* cf_where(const cf_config* c, const char* key);
 ```
 
-Implementation: [`cf_where` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5241).
+Implementation: [`cf_where` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5249).
 
 Where the value `key` has was set, as every message of this library says it:
 "app.toml:3:8", "MYAPP_PORT", or the source's name when it has no places of
@@ -1375,7 +1362,7 @@ Guarantee: nothrow.
 CF_API size_t cf_explain_json(const cf_config* c, const char* key, cf_report_mode mode, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_explain_json` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5316).
+Implementation: [`cf_explain_json` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5370).
 
 The same chain as JSON, for an administration endpoint or a tool:
 cf_report_key_write says what it holds. CF_REPORT_BLIND is what an
@@ -1387,7 +1374,7 @@ Guarantee: strong. As cf_explain.
 CF_API size_t cf_inspect(const cf_config* c, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_inspect` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5258).
+Implementation: [`cf_inspect` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5266).
 
 Guarantee: strong. As cf_explain.
 
@@ -1439,7 +1426,7 @@ Guarantee: strong. Neither configuration is touched; the size needed is returned
 CF_API cf_u64 cf_digest(const cf_config* c);
 ```
 
-Implementation: [`cf_digest` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5282).
+Implementation: [`cf_digest` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5290).
 
 Order-independent over the resolved configuration, identical on
 every platform and in both portability modes.
@@ -1449,7 +1436,7 @@ Guarantee: nothrow.
 CF_API cf_u64 cf_fingerprint(const cf_config* c);
 ```
 
-Implementation: [`cf_fingerprint` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5286).
+Implementation: [`cf_fingerprint` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5294).
 
 What identifies this configuration where operators look - a log line,
 a trace, a report's "fingerprint": as cf_digest, except that a secret
@@ -1465,7 +1452,7 @@ Guarantee: nothrow.
 CF_API size_t cf_fingerprint_format(cf_u64 fp, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_fingerprint_format` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5291).
+Implementation: [`cf_fingerprint_format` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5299).
 
 `fp` as reports and logs write it, "fnv1a:" and sixteen hex digits,
 in `buf` as far as `cap` allows; the length it needs, 22. (1.1)
@@ -1528,7 +1515,7 @@ cf_builder_create reports it.
 CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_fingerprint_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5295).
+Implementation: [`cf_fingerprint_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5303).
 
 The fingerprint of the kind the builder chose: "fnv1a:" and 16 hex
 digits (22) or "sha256:" and 64 (71), in `buf` as far as `cap`
@@ -1541,7 +1528,7 @@ Guarantee: nothrow. `buf` is the caller's; the length needed is returned.
 CF_API size_t cf_report(const cf_config* c, const cf_report_info* info, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_report` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5328).
+Implementation: [`cf_report` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5382).
 
 The provenance report: the whole key space with every candidate,
 serialised. Doctor compares two of them; the library can read one
@@ -1605,7 +1592,7 @@ Alloc: may.
 CF_API size_t cf_schema(const cf_config* c, const char* title, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_schema` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5268).
+Implementation: [`cf_schema` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5276).
 
 The configuration's contract as a JSON Schema, closed when it rejects
 unknown keys (CF_UNKNOWN_REJECT). See cf_schema_write.
@@ -1652,7 +1639,7 @@ CF_API const cf_source_view* cf_sources(const cf_config* c);
 CF_API const cf_defset* cf_defs(const cf_config* c);
 ```
 
-Implementation: [`cf_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5300), [`cf_apply_stats` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5304), [`cf_keys` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5359), [`cf_sources` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5308), [`cf_defs` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5312).
+Implementation: [`cf_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5308), [`cf_apply_stats` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5358), [`cf_keys` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5413), [`cf_sources` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5362), [`cf_defs` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5366).
 
 How many keys the configuration knows. A key is known once anything
 supplied it, so one that has no value is counted too: every candidate
@@ -1701,7 +1688,7 @@ is the question people actually ask after changing a setting.
 CF_NODISCARD CF_API cf_config* cf_derive(const cf_config* base, const char* source_name, const cf_pair* pairs, size_t count, cf_error* err);
 ```
 
-Implementation: [`cf_derive` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4291).
+Implementation: [`cf_derive` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4299).
 
 Guarantee: strong. The derived configuration is made apart; on failure `base` is as
 it was and nothing is left behind.
@@ -1710,7 +1697,7 @@ it was and nothing is left behind.
 CF_NODISCARD CF_API cf_config* cf_derive_in(const cf_config* base, cf_arena* arena, const char*    source_name, const cf_pair* pairs, size_t count, cf_error* err);
 ```
 
-Implementation: [`cf_derive_in` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4313).
+Implementation: [`cf_derive_in` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4321).
 
 The same, inside an arena the caller owns. A configuration built with
 cf_build_in has no allocator to borrow, so it must use this one.
@@ -1752,7 +1739,7 @@ ordinary index keys. The source's write callback sees local keys.
 CF_NODISCARD CF_API cf_bool cf_write(const cf_config* c, const char* target, const cf_write_item* items, size_t count, const char* meta, cf_error* err);
 ```
 
-Implementation: [`cf_write` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4748).
+Implementation: [`cf_write` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4756).
 
 Guarantee: strong. The configuration (the read snapshot) never changes; every item is
 checked before one is written, and a store writes them in one transaction that is
@@ -1783,7 +1770,7 @@ which costs the re-read you were about to do anyway.
 CF_NODISCARD CF_API cf_bool cf_changed(const cf_config* c);
 ```
 
-Implementation: [`cf_changed` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4838).
+Implementation: [`cf_changed` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4846).
 
 Guarantee: strong. A query; it changes nothing.
 
@@ -1791,7 +1778,7 @@ Guarantee: strong. A query; it changes nothing.
 CF_API size_t cf_watch_count(const cf_config* c);
 ```
 
-Implementation: [`cf_watch_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4827).
+Implementation: [`cf_watch_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4835).
 
 Guarantee: nothrow.
 
@@ -1799,7 +1786,7 @@ Guarantee: nothrow.
 CF_API const char* cf_watch_path(const cf_config* c, size_t i);
 ```
 
-Implementation: [`cf_watch_path` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4831).
+Implementation: [`cf_watch_path` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4839).
 
 Guarantee: nothrow. NULL for an index past the end.
 
@@ -1841,7 +1828,7 @@ cf_changed works as before.
 CF_NODISCARD CF_API cf_watcher* cf_watcher_open(const cf_config* c, const cf_allocator* a, cf_error* err);
 ```
 
-Implementation: [`cf_watcher_open` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4861).
+Implementation: [`cf_watcher_open` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4869).
 
 `a` NULL means the default allocator. Fails when the configuration
 read no file, since there would be nothing to wake it.
@@ -1852,7 +1839,7 @@ can be made.
 CF_API int cf_watcher_fd(const cf_watcher* w);
 ```
 
-Implementation: [`cf_watcher_fd` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4882).
+Implementation: [`cf_watcher_fd` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4890).
 
 -1 where it is not a descriptor.
 Guarantee: nothrow.
@@ -1861,7 +1848,7 @@ Guarantee: nothrow.
 CF_API void* cf_watcher_handle(const cf_watcher* w);
 ```
 
-Implementation: [`cf_watcher_handle` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4886).
+Implementation: [`cf_watcher_handle` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4894).
 
 NULL where it is not a HANDLE.
 Guarantee: nothrow.
@@ -1870,7 +1857,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_watcher_drain(cf_watcher* w);
 ```
 
-Implementation: [`cf_watcher_drain` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4890).
+Implementation: [`cf_watcher_drain` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4898).
 
 Guarantee: strong. A failed drain leaves the watcher valid, to be asked again.
 
@@ -1878,7 +1865,7 @@ Guarantee: strong. A failed drain leaves the watcher valid, to be asked again.
 CF_API int cf_watcher_wait(cf_watcher* w, long timeout_ms);
 ```
 
-Implementation: [`cf_watcher_wait` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4894).
+Implementation: [`cf_watcher_wait` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4902).
 
 1 woken (and drained), 0 timed out, -1 failed. Negative: no limit.
 Guarantee: basic. A failure (-1) leaves the watcher valid, but wake-ups may have been
@@ -1888,7 +1875,7 @@ consumed.
 CF_API void cf_watcher_close(cf_watcher* w);
 ```
 
-Implementation: [`cf_watcher_close` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4898).
+Implementation: [`cf_watcher_close` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4906).
 
 Guarantee: nothrow. A NULL watcher is accepted.
 
@@ -1896,7 +1883,7 @@ Guarantee: nothrow. A NULL watcher is accepted.
 CF_API void cf_config_ref(cf_config* c);
 ```
 
-Implementation: [`cf_config_ref` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4902).
+Implementation: [`cf_config_ref` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4910).
 
 Guarantee: nothrow.
 
@@ -1904,7 +1891,7 @@ Guarantee: nothrow.
 CF_API void cf_config_free(cf_config* c);
 ```
 
-Implementation: [`cf_config_free` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4908).
+Implementation: [`cf_config_free` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L4916).
 
 Guarantee: nothrow. A NULL configuration is accepted.
 
@@ -2398,7 +2385,7 @@ JSON Schema, found by key and asked of a value.
 CF_NODISCARD CF_API cf_contract* cf_contract_new(const cf_allocator* a);
 ```
 
-Implementation: [`cf_contract_new` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L22).
+Implementation: [`cf_contract_new` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L17).
 
 An empty contract, its memory from `a`, or from malloc for NULL. NULL for no
 memory. Free it with cf_contract_free. (2.18)
@@ -2408,7 +2395,7 @@ Guarantee: strong.
 CF_API void cf_contract_free(cf_contract* ct);
 ```
 
-Implementation: [`cf_contract_free` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L37).
+Implementation: [`cf_contract_free` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L31).
 
 Frees the contract and every definition that came from it. NULL is nothing.
 Guarantee: nothrow.
@@ -2417,7 +2404,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_contract_schema(cf_contract* ct, const char* text, size_t n, const char* name, cf_error* err);
 ```
 
-Implementation: [`cf_contract_schema` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L43).
+Implementation: [`cf_contract_schema` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L37).
 
 Adds the definitions of a JSON Schema, as cf_builder_schema reads one: `name` is
 what errors call the text. A key that the contract has already is refused.
@@ -2429,7 +2416,7 @@ Guarantee: basic. After a refusal the contract is only to be freed.
 CF_NODISCARD CF_API cf_bool cf_contract_schema_file(cf_contract* ct, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_contract_schema_file` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L52).
+Implementation: [`cf_contract_schema_file` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L46).
 
 The same, from a file. (2.18)
 Guarantee: basic. After a refusal the contract is only to be freed.
@@ -2438,7 +2425,7 @@ Guarantee: basic. After a refusal the contract is only to be freed.
 CF_NODISCARD CF_API cf_bool cf_contract_define(cf_contract* ct, const cf_def* d, cf_error* err);
 ```
 
-Implementation: [`cf_contract_define` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L60).
+Implementation: [`cf_contract_define` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L54).
 
 Adds a definition, as cf_builder_define does for a program's own; its texts stay the
 caller's for as long as the contract. cf_def_init makes one. (2.18)
@@ -2448,7 +2435,7 @@ Guarantee: strong. A refused definition is not added.
 CF_NODISCARD CF_API cf_bool cf_contract_describe(cf_contract* ct, size_t i, const char* text);
 ```
 
-Implementation: [`cf_contract_describe` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L68).
+Implementation: [`cf_contract_describe` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L62).
 
 Gives the definition at `i` another description, copied into the contract, which
 what cf_contract_write writes then has. False, with the old one kept, for an `i` past
@@ -2459,7 +2446,7 @@ Guarantee: strong.
 CF_API size_t cf_contract_write(const cf_contract* ct, const char* title, cf_bool closed, const char* const* markdown, char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_contract_write` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L80).
+Implementation: [`cf_contract_write` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L74).
 
 The contract as a JSON Schema, which cf_contract_schema reads back as the same
 definitions; cf_schema_write says what it holds and what it never does. `closed` is
@@ -2474,7 +2461,7 @@ CF_API size_t cf_contract_count(const cf_contract* ct);
 CF_API const cf_def* cf_contract_at(const cf_contract* ct, size_t i);
 ```
 
-Implementation: [`cf_contract_count` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L94), [`cf_contract_at` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L98).
+Implementation: [`cf_contract_count` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L88), [`cf_contract_at` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L92).
 
 How many definitions the contract has, and the one at `i`, from 0, in the order
 they were read; NULL past the last. (2.18)
@@ -2484,7 +2471,7 @@ Guarantee: nothrow. Reads the contract, which owns the definition.
 CF_API const cf_def* cf_contract_find(const cf_contract* ct, const char* key, size_t n);
 ```
 
-Implementation: [`cf_contract_find` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L102).
+Implementation: [`cf_contract_find` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L96).
 
 The definition of the key[0..n), or NULL. An element of a declared list, as
 "hosts.0", has one too, whose key is the list's. It stays valid until the
@@ -2497,7 +2484,7 @@ Guarantee: nothrow. Reads the contract, which owns the definition.
 CF_API void cf_contract_seal(cf_contract* ct);
 ```
 
-Implementation: [`cf_contract_seal` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L106).
+Implementation: [`cf_contract_seal` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L100).
 
 Puts the definitions in the order of their keys, gives a deprecated key the
 CF_SENSITIVE of the one that replaced it, and takes no more: what a loaded
@@ -2508,7 +2495,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_contract_next(const cf_contract* ct, cf_contract_part   part, cf_contract_fact*  f);
 ```
 
-Implementation: [`cf_contract_next` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L120).
+Implementation: [`cf_contract_next` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L114).
 
 The next fact of `part`, in the order of the contract, from a fact that starts as
 CF_CONTRACT_FACT_INIT; false after the last. (2.18)
@@ -2519,7 +2506,7 @@ CF_API const char* cf_contract_told(const cf_contract* ct, const char* name, siz
 CF_API const char* cf_contract_table_of(const cf_contract* ct, const char* key);
 ```
 
-Implementation: [`cf_contract_told` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L194), [`cf_contract_table_of` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L201).
+Implementation: [`cf_contract_told` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L188), [`cf_contract_table_of` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L195).
 
 What the table or the command name[0..n) is for, or NULL; and the nearest table
 over `key` that has such a text, or NULL. (2.18)
@@ -2530,7 +2517,7 @@ CF_API const cf_def* cf_contract_command(const cf_contract* ct, const char* scop
 CF_API const char* cf_contract_typed(const cf_contract* ct, const char* scope, const char* key);
 ```
 
-Implementation: [`cf_contract_command` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L208), [`cf_contract_typed` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L214).
+Implementation: [`cf_contract_command` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L202), [`cf_contract_typed` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L207).
 
 A program with commands: after the words of `scope`, "" or "remote.add.", the
 definition whose `allowed` are the commands that may follow, or NULL; and how `key`
@@ -2542,10 +2529,10 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_contract_is_length(const cf_contract* ct, const char*        key);
 ```
 
-Implementation: [`cf_contract_is_length` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L223).
+Implementation: [`cf_contract_is_length` (lib/config/src/core/contract.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/contract.c#L216).
 
-Whether `key` is the length of a list of tables, "peers.count", which a file says
-by its tables and not by name. (2.18)
+Whether `key` is the length of a list of tables, "peers.count" or
+"peers.0.ports.count", which a file says by its tables and not by name. (2.18)
 Guarantee: strong.
 
 ## cf_define.h
@@ -5314,6 +5301,32 @@ Builds "&lt;key>.&lt;index>", so a loop does not have to. Measure-or-write
 like everything else that renders.
 Guarantee: nothrow. Measure-or-write, as cf_fmt: the text is cut where `cap` ends.
 
+```c
+CF_NODISCARD CF_API cf_bool cf_is_array_length(const struct cf_config* c, const char*             key);
+```
+
+Implementation: [`cf_is_array_length` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5347).
+
+Whether `key` is the length of an array, "hosts.count": what is below "hosts" is
+the elements 0 to n-1 and a count of n, and nothing else, which is what every writer
+asks before it writes one. A table with a member called `count` is none. Always false
+in a build without CF_WITH_EMIT. (2.18)
+Guarantee: strong. Reads the configuration and changes nothing.
+
+### A key and where its value is from
+
+```c
+CF_NODISCARD CF_API cf_bool cf_key_info_at(const struct cf_config* c, size_t i, cf_key_info* k);
+```
+
+Implementation: [`cf_key_info_at` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5312).
+
+What the configuration knows of its key number `i`, from 0 to cf_count(c) - 1 in key
+order: what a program that writes a configuration in a form of its own needs. The
+texts live as long as the configuration. A secret's value is here, for a program to
+keep to itself. (2.18)
+Guarantee: strong. False, and `k` as it was, past the last and for NULL.
+
 ## cf_keyspace.h
 
 cf_keyspace.h - the flat key space and the provenance chain.
@@ -5754,12 +5767,21 @@ exported for the tests' vectors.
 CF_API void cfi_sha256_init(cfi_sha256* s);
 CF_API void cfi_sha256_update(cfi_sha256* s, const void* data, size_t n);
 CF_API void cfi_sha256_final(cfi_sha256* s, unsigned char out[32]);
-CF_API void cf_sha256(const void* p, size_t n, unsigned char out[32]);
 ```
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_sha256_init` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L95), [`cfi_sha256_update` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L108), [`cfi_sha256_final` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L133), [`cf_sha256` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L156).
+Implementation: [`cfi_sha256_init` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L95), [`cfi_sha256_update` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L108), [`cfi_sha256_final` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L133).
+
+```c
+CF_API void cf_sha256(const void* p, size_t n, unsigned char out[32]);
+```
+
+Implementation: [`cf_sha256` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L156).
+
+The SHA-256 of the `n` bytes at `p`, as its 32 bytes: what names the exact content of
+a file or of a configuration that was written. (2.18)
+Guarantee: nothrow.
 
 ```c
 CF_API size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, char* buf, size_t cap);
@@ -6321,7 +6343,7 @@ or that drives a cf_live's reloads.
 CF_API const char* cf_log_level_name(cf_log_level level);
 ```
 
-Implementation: [`cf_log_level_name` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5363).
+Implementation: [`cf_log_level_name` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L5417).
 
 The name of a level: "debug", "info", "warn", "error".
 Guarantee: nothrow. A static name; "?" for a level out of range.

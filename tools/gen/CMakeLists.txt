@@ -1,9 +1,8 @@
 # configforge-gen: the contract's program, written as C calls and held
 # against files. It reads the contract with the JSON reader and writes it
-# through cf_schema_write, so it is built where Doctor is. Like Doctor's
-# directory, it sees the library's internal tier (D-51, D-88): the
-# contract code uses the definition set's functions.
-add_definitions(-DCF_INTERNAL_API=1)
+# through cf_contract_write, so it is built where Doctor is. It is a program
+# over the public interface, as any other (D-345).
+
 
 # A generator outside the tree is found and run by the file the platform
 # has (D-110), chosen as the front door's is.

@@ -23,7 +23,7 @@
 typedef struct cg_ctx {
     const gen_c_options* o;
     const cf_config*     c;
-    const cf_entry**     keys; /* the ones that are written */
+    cf_key_info*         keys; /* the ones that are written */
     size_t               count;
     cf_sink              out;
     const char*          bad; /* the key that cannot be written, or NULL */
@@ -124,7 +124,7 @@ static void cg_long_texts(cg_ctx* g) {
     size_t  i, k;
 
     for (i = 0; i < g->count; ++i) {
-        const cf_value* v = &g->keys[i]->selected->value;
+        const cf_value* v = g->keys[i].value;
 
         if (!cg_long(v)) {
             continue;
@@ -149,7 +149,7 @@ static void cg_long_texts(cg_ctx* g) {
 }
 
 static void cg_text(cg_ctx* g, size_t i) {
-    const cf_value* v = &g->keys[i]->selected->value;
+    const cf_value* v = g->keys[i].value;
 
     if (cg_long(v)) {
         cf_sink_fmt(&g->out, "%s_text_%zu", g->o->symbol, i);
@@ -160,9 +160,9 @@ static void cg_text(cg_ctx* g, size_t i) {
 
 #if CF_WITH_REAL
 /* The shortest text that reads back as the same double, and a real to C. */
-static cf_bool cg_real(cg_ctx* g, const cf_entry* e) {
+static cf_bool cg_real(cg_ctx* g, const cf_key_info* e) {
     char   text[CF_VALUE_TEXT_MAX];
-    size_t n = cf_value_to_text(&e->selected->value, text, sizeof text);
+    size_t n = cf_value_to_text(e->value, text, sizeof text);
 
     if (n == 0 || n >= sizeof text || strchr(text, 'n') != NULL) {
         return cg_refuse(g, e->key, "an infinity or a NaN has no constant in C89");
@@ -177,38 +177,35 @@ static cf_bool cg_real(cg_ctx* g, const cf_entry* e) {
 
 /* Whether the value is one the output has: gen build leaves the defaults out
    unless they were asked for (D-207). */
-static cf_bool cg_written(const gen_c_options* o, const cf_entry* e) {
-    return (e->selected != NULL && e->selected->value.type != CF_TYPE_NULL &&
-            (o->defaults || e->selected->source != CF_RANK_DEFAULT))
+static cf_bool cg_written(const gen_c_options* o, const cf_key_info* e) {
+    return (e->value != NULL && e->value->type != CF_TYPE_NULL &&
+            (o->defaults || !e->is_default))
                ? CF_TRUE
                : CF_FALSE;
 }
 
 static cf_bool cg_init(cg_ctx* g, const cf_config* c, const gen_c_options* o) {
-    const cf_keyspace* ks = cf_keys(c);
-    size_t             i;
+    const size_t n = cf_count(c);
+    size_t       i;
 
     memset(g, 0, sizeof *g);
     g->o    = o;
     g->c    = c;
-    g->keys = (const cf_entry**)malloc((cf_ks_count(ks) + 1u) * sizeof *g->keys);
+    g->keys = (cf_key_info*)malloc((n + 1u) * sizeof *g->keys);
     if (g->keys == NULL) {
         return CF_FALSE;
     }
-    for (i = 0; i < cf_ks_count(ks); ++i) {
-        const cf_entry* e = cf_ks_at(ks, i);
-
-        if (cg_written(o, e)) {
-            g->keys[g->count++] = e;
+    for (i = 0; i < n; ++i) {
+        if (cf_key_info_at(c, i, &g->keys[g->count]) &&
+            cg_written(o, &g->keys[g->count])) {
+            ++g->count;
         }
     }
     return CF_TRUE;
 }
 
-static const char* cg_source(const cg_ctx* g, const cf_entry* e) {
-    const cf_source* s = cfi_cand_source(cf_sources(g->c), e->selected);
-
-    return (s != NULL) ? s->name : "default";
+static const char* cg_source(const cf_key_info* e) {
+    return (e->source != NULL) ? e->source : "default";
 }
 
 /* ------------------------------------------------------------------ *
@@ -275,8 +272,8 @@ static void cg_declare(cg_ctx* g, cf_type t, const char* name, size_t list) {
     cf_sink_putc(&g->out, ';');
 }
 
-static cf_bool cg_int(cg_ctx* g, const cf_entry* e) {
-    const cf_i64 v = e->selected->value.u.i;
+static cf_bool cg_int(cg_ctx* g, const cf_key_info* e) {
+    const cf_i64 v = e->value->u.i;
 
     if (!g->o->int64 && (v < -2147483647 || v > 2147483647)) {
         return cg_refuse(g, e->key, "it needs 64 bits: pass --int64");
@@ -290,8 +287,8 @@ static cf_bool cg_int(cg_ctx* g, const cf_entry* e) {
 }
 
 static cf_bool cg_constant(cg_ctx* g, size_t i) {
-    const cf_entry* e = g->keys[i];
-    const cf_value* v = &e->selected->value;
+    const cf_key_info* e = &g->keys[i];
+    const cf_value*    v = e->value;
 
     switch (v->type) {
     case CF_TYPE_BOOL:
@@ -318,19 +315,19 @@ static cf_bool cg_constant(cg_ctx* g, size_t i) {
     }
 }
 
-static void cg_place(cg_ctx* g, const cf_entry* e) {
+static void cg_place(cg_ctx* g, const cf_key_info* e) {
     cf_sink_puts(&g->out, "/* ");
-    cg_comment(&g->out, cg_source(g, e));
-    if (e->selected->at != NULL) {
+    cg_comment(&g->out, cg_source(e));
+    if (e->at != NULL) {
         cf_sink_puts(&g->out, ", ");
-        cg_comment(&g->out, e->selected->at);
+        cg_comment(&g->out, e->at);
     }
     cf_sink_puts(&g->out, " */\n");
 }
 
 /* The place in keys[lo, hi) of the group's `count`, or hi. */
 static size_t cg_count(const cg_ctx* g, size_t lo, size_t hi, size_t at) {
-    while (lo < hi && strcmp(g->keys[lo]->key + at, ".count") != 0) {
+    while (lo < hi && strcmp(g->keys[lo].key + at, ".count") != 0) {
         ++lo;
     }
     return lo;
@@ -340,22 +337,19 @@ static size_t cg_count(const cg_ctx* g, size_t lo, size_t hi, size_t at) {
    and not a table. The library decides it from every key it has, so that a
    null, which is not among `keys`, is an element still. */
 static cf_bool cg_is_list(const cg_ctx* g, size_t lo, size_t hi, size_t at) {
-    const char*  key   = g->keys[lo]->key;
+    const char*  key   = g->keys[lo].key;
     const size_t count = cg_count(g, lo, hi, at);
 
-    if (count == hi || g->keys[count]->selected->value.type != CF_TYPE_INT ||
-        !cfi_ks_is_array(cf_keys(g->c), key, at)) {
+    if (count == hi || g->keys[count].value->type != CF_TYPE_INT ||
+        !cf_is_array_length(g->c, g->keys[count].key)) {
         return CF_FALSE;
     }
-    if (g->keys[count]->selected->value.u.i == 0) {
+    if (g->keys[count].value->u.i == 0) {
         /* A count alone: an empty list, if the contract has a list there. */
-        const cf_def* d = cf_defset_find(cf_defs(g->c), key, at);
+        const cf_def* d = cf_contract_find(cf_defs(g->c), key, at);
 
         if (d == NULL) { /* a list of tables has a definition of its length */
-            const char* length = g->keys[count]->key;
-
-            d = cf_defset_find(cf_defs(g->c), length, strlen(length));
-            return (d != NULL && cf_defs(g->c)->tables != NULL) ? CF_TRUE : CF_FALSE;
+            return cf_contract_is_length(cf_defs(g->c), g->keys[count].key);
         }
         return (d->list_mode != CF_LIST_NONE) ? CF_TRUE : CF_FALSE;
     }
@@ -369,7 +363,7 @@ static size_t cg_from(const cg_ctx* g, size_t lo, size_t hi, size_t at,
     while (lo < hi) {
         const size_t mid = lo + ((hi - lo) / 2u);
 
-        if (strcmp(g->keys[mid]->key + at, text) < 0) {
+        if (strcmp(g->keys[mid].key + at, text) < 0) {
             lo = mid + 1u;
         } else {
             hi = mid;
@@ -386,7 +380,7 @@ static size_t cg_element(const cg_ctx* g, size_t lo, size_t hi, size_t at,
 
     (void)cf_fmt(text, sizeof text, ".%zu", index);
     k = cg_from(g, lo, hi, at, text);
-    return (k < hi && strcmp(g->keys[k]->key + at, text) == 0) ? k : hi;
+    return (k < hi && strcmp(g->keys[k].key + at, text) == 0) ? k : hi;
 }
 
 #define CG_NO_LIST                                                                     \
@@ -409,7 +403,7 @@ static cf_bool cg_table_at(const cg_ctx* g, size_t lo, size_t hi, size_t at,
 
     t->lo   = cg_from(g, lo, hi, at, text);
     t->skip = at + n;
-    for (t->hi = t->lo; t->hi < hi && strncmp(g->keys[t->hi]->key + at, text, n) == 0;
+    for (t->hi = t->lo; t->hi < hi && strncmp(g->keys[t->hi].key + at, text, n) == 0;
          ++t->hi) {
     }
     return (t->lo < t->hi && !cg_is_list(g, t->lo, t->hi, t->skip - 1u)) ? CF_TRUE
@@ -418,13 +412,8 @@ static cf_bool cg_table_at(const cg_ctx* g, size_t lo, size_t hi, size_t at,
 
 /* Whether the key at `k`, a count, is an array's length: what is before it. */
 static cf_bool cg_is_length(const cg_ctx* g, size_t k) {
-    static const char count[] = ".count";
-    const char*       key     = g->keys[k]->key;
-    const size_t      n       = strlen(key);
-
-    return (n >= sizeof count && strcmp(key + n - (sizeof count - 1u), count) == 0 &&
-            g->keys[k]->selected->value.type == CF_TYPE_INT &&
-            cfi_ks_is_array(cf_keys(g->c), key, n - (sizeof count - 1u)))
+    return (g->keys[k].value->type == CF_TYPE_INT &&
+            cf_is_array_length(g->c, g->keys[k].key))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -445,11 +434,11 @@ static cf_bool cg_same(cg_ctx* g, const cg_table* a, const cg_table* b) {
         } else if (kb >= b->hi) {
             order = -1;
         } else {
-            order = strcmp(g->keys[ka]->key + a->skip, g->keys[kb]->key + b->skip);
+            order = strcmp(g->keys[ka].key + a->skip, g->keys[kb].key + b->skip);
         }
         if (order == 0) {
-            const cf_value* va = &g->keys[ka]->selected->value;
-            const cf_value* vb = &g->keys[kb]->selected->value;
+            const cf_value* va = g->keys[ka].value;
+            const cf_value* vb = g->keys[kb].value;
 
             if (va->type == vb->type && length == cg_is_length(g, kb) &&
                 (!length || va->u.i == vb->u.i)) {
@@ -458,7 +447,7 @@ static cf_bool cg_same(cg_ctx* g, const cg_table* a, const cg_table* b) {
         }
         /* The key that the other one has not, or that is another thing in `b`. */
         return cg_refuse(
-            g, g->keys[(order < 0) ? ka : kb]->key,
+            g, g->keys[(order < 0) ? ka : kb].key,
             "the tables of this array differ here, and a C array has "
             "one struct; --include defaults writes every member, or --target "
             "c-baked writes them as they are");
@@ -479,7 +468,7 @@ static cf_bool cg_tables(cg_ctx* g, cg_part part, const char* name, size_t lo,
     memset(&first, 0, sizeof first);
     for (i = 0; i < n; ++i) {
         if (!cg_table_at(g, lo, hi, at, i, &t)) {
-            return cg_refuse(g, g->keys[lo]->key, CG_NO_LIST);
+            return cg_refuse(g, g->keys[lo].key, CG_NO_LIST);
         }
         if (i == 0) {
             first = t;
@@ -503,7 +492,7 @@ static cf_bool cg_tables(cg_ctx* g, cg_part part, const char* name, size_t lo,
     for (i = 0; i < n; ++i) {
         (void)cg_table_at(g, lo, hi, at, i, &t);
         cg_indent(g, depth + 1);
-        cg_place(g, g->keys[t.lo]);
+        cg_place(g, &g->keys[t.lo]);
         cg_indent(g, depth + 1);
         cf_sink_puts(&g->out, "{\n");
         if (!cg_members(g, part, t.lo, t.hi, t.skip, depth + 2)) {
@@ -520,13 +509,13 @@ static cf_bool cg_tables(cg_ctx* g, cg_part part, const char* name, size_t lo,
 static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, size_t hi,
                        size_t at, int depth) {
     /* As many as the group has, by cg_is_list. */
-    const size_t    n = (size_t)g->keys[cg_count(g, lo, hi, at)]->selected->value.u.i;
-    const cf_entry* first = g->keys[lo];
-    cf_type         type  = CF_TYPE_INT;
-    size_t          i;
+    const size_t       n     = (size_t)g->keys[cg_count(g, lo, hi, at)].value->u.i;
+    const cf_key_info* first = &g->keys[lo];
+    cf_type            type  = CF_TYPE_INT;
+    size_t             i;
 
     if (n == 0) {
-        const cf_def* d = cf_defset_find(cf_defs(g->c), first->key, at);
+        const cf_def* d = cf_contract_find(cf_defs(g->c), first->key, at);
 
         if (d == NULL) {
             return cg_refuse(g, first->key,
@@ -540,16 +529,16 @@ static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, siz
         /* a list of values */
     }
     for (i = 0; i < n; ++i) {
-        const size_t    k = cg_element(g, lo, hi, at, i);
-        const cf_entry* e;
+        const size_t       k = cg_element(g, lo, hi, at, i);
+        const cf_key_info* e;
 
         if (k >= hi) {
             return cg_refuse(g, first->key, CG_NO_LIST);
         }
-        e = g->keys[k];
+        e = &g->keys[k];
         if (i == 0) {
-            type = e->selected->value.type;
-        } else if (type != e->selected->value.type) {
+            type = e->value->type;
+        } else if (type != e->value->type) {
             return cg_refuse(g, e->key,
                              "a list of more than one type has no plain C "
                              "form; --target c-baked writes it");
@@ -617,10 +606,10 @@ static cf_bool cg_members(cg_ctx* g, cg_part part, size_t lo, size_t hi, size_t 
     names.count = 0;
     names.name  = (char**)calloc(hi - lo, 2u * sizeof *names.name);
     if (names.name == NULL) {
-        return cg_refuse(g, g->keys[lo]->key, "no room to write it");
+        return cg_refuse(g, g->keys[lo].key, "no room to write it");
     }
     for (; lo < hi && ok; lo = end) {
-        const char*  key = g->keys[lo]->key;
+        const char*  key = g->keys[lo].key;
         const size_t n   = strcspn(key + skip, ".");
         const size_t at  = skip + n;
         const char*  name;
@@ -628,8 +617,7 @@ static cf_bool cg_members(cg_ctx* g, cg_part part, size_t lo, size_t hi, size_t 
         cf_bool      list;
 
         for (end = lo + 1u;
-             !leaf && end < hi && strncmp(g->keys[end]->key, key, at + 1u) == 0;
-             ++end) {
+             !leaf && end < hi && strncmp(g->keys[end].key, key, at + 1u) == 0; ++end) {
         }
         list = (!leaf && cg_is_list(g, lo, end, at)) ? CF_TRUE : CF_FALSE;
         name = cg_claim(g, &names, key, key + skip, n, "");
@@ -643,9 +631,9 @@ static cf_bool cg_members(cg_ctx* g, cg_part part, size_t lo, size_t hi, size_t 
         if (leaf) {
             cg_indent(g, depth);
             if (part == CG_DECLARE) {
-                cg_declare(g, g->keys[lo]->selected->value.type, name, 0);
+                cg_declare(g, g->keys[lo].value->type, name, 0);
                 cf_sink_putc(&g->out, ' ');
-                cg_place(g, g->keys[lo]);
+                cg_place(g, &g->keys[lo]);
             } else {
                 ok = cg_constant(g, lo);
                 cf_sink_puts(&g->out, ",\n");
@@ -728,8 +716,8 @@ static void cg_i64(cf_sink* out, cf_i64 v) {
 
 static cf_bool cg_baked_entry(cg_ctx* g, size_t i) {
     static const char* const kinds[] = {"", "BOOL", "INT", "REAL", "TEXT"};
-    const cf_entry*          e       = g->keys[i];
-    const cf_value*          v       = &e->selected->value;
+    const cf_key_info*       e       = &g->keys[i];
+    const cf_value*          v       = e->value;
     char                     shown[CF_VALUE_TEXT_MAX];
     size_t                   n    = 0;
     int                      kind = 0;
@@ -779,12 +767,11 @@ static cf_bool cg_baked_entry(cg_ctx* g, size_t i) {
 
         cg_literal(&g->out, shown, len);
     }
-    cf_sink_fmt(&g->out, ", %zuu, %s, ", n,
-                gen_is_secret(g->c, e) ? "CF_TRUE" : "CF_FALSE");
-    cg_literal(&g->out, cg_source(g, e), strlen(cg_source(g, e)));
+    cf_sink_fmt(&g->out, ", %zuu, %s, ", n, e->secret ? "CF_TRUE" : "CF_FALSE");
+    cg_literal(&g->out, cg_source(e), strlen(cg_source(e)));
     cf_sink_puts(&g->out, ", ");
-    if (e->selected->at != NULL) {
-        cg_literal(&g->out, e->selected->at, strlen(e->selected->at));
+    if (e->at != NULL) {
+        cg_literal(&g->out, e->at, strlen(e->at));
     } else {
         cf_sink_puts(&g->out, "NULL");
     }

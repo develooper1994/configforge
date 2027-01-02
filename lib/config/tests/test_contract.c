@@ -253,10 +253,91 @@ static void test_made(void) {
     cf_error_clear(&err);
 }
 
+/* A loaded configuration's contract, its keys, and a configuration made to be
+   looked at. */
+static void test_loaded(void) {
+    static const char doc[]            = "{\"port\": 9000, \"hosts\": [\"a\", \"b\"],"
+                                         " \"retry\": {\"count\": 3}, \"api_tokn\": \"t\"}";
+    static const unsigned char abc[32] = {
+        0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40,
+        0xde, 0x5d, 0xae, 0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17,
+        0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
+    cf_error      err = CF_ERROR_INIT;
+    cf_builder*   b   = cf_build(NULL);
+    cf_config*    c;
+    cf_def        d;
+    cf_key_info   k;
+    size_t        i, seen = 0;
+    unsigned char sum[32];
+
+    cf_sha256("abc", 3, sum);
+    check(memcmp(sum, abc, sizeof sum) == 0, "the SHA-256 of FIPS 180-4's abc");
+
+    (void)cf_builder_int(b, "port", 80, 1, 9999, 0u);
+    (void)cf_builder_int(b, "size", 7, 1, 9, 0u);
+    cf_def_init(&d, CF_TYPE_TEXT, "name");
+    d.flags = CF_REQUIRED;
+    (void)cf_builder_define(b, &d);
+    cf_def_init(&d, CF_TYPE_TEXT, "api_token");
+    d.flags = CF_SENSITIVE;
+    (void)cf_builder_define(b, &d);
+    (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, doc, sizeof doc - 1, "json",
+                              0u);
+    check(!cf_builder_predict(NULL, CF_PREDICT_LATER), "no builder");
+    check(cf_builder_predict(b, CF_PREDICT_LATER), "the run has more sources");
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "a required key may come later");
+
+    check(cf_contract_count(cf_defs(c)) == 4u &&
+              cf_contract_find(cf_defs(c), "port", 4) != NULL,
+          "what a configuration was loaded with is a contract");
+    for (i = 0; cf_key_info_at(c, i, &k); ++i) {
+        if (strcmp(k.key, "port") == 0) {
+            seen += (k.value != NULL && k.value->u.i == 9000 && !k.is_default &&
+                     k.rank == (int)CF_RANK_USER_FILE && k.source != NULL &&
+                     strcmp(k.source, "doc") == 0 && k.keylen == 4u && !k.secret)
+                        ? 1u
+                        : 0u;
+        } else if (strcmp(k.key, "size") == 0) {
+            seen += (k.is_default && !k.refused) ? 1u : 0u;
+        } else if (strcmp(k.key, "api_tokn") == 0) {
+            seen += k.secret ? 1u : 0u;
+        } else {
+            /* the others */
+        }
+    }
+    check(i == cf_count(c) && seen == 3u, "every key, and where it is from");
+    check(!cf_key_info_at(NULL, 0, &k) && !cf_key_info_at(c, 0, NULL), "of nothing");
+#if CF_WITH_EMIT
+    check(cf_is_array_length(c, "hosts.count"), "the length of an array");
+#endif
+    check(!cf_is_array_length(c, "retry.count") && !cf_is_array_length(c, "hosts") &&
+              !cf_is_array_length(c, ".count") && !cf_is_array_length(c, NULL) &&
+              !cf_is_array_length(NULL, "hosts.count"),
+          "and what is none");
+    cf_config_free(c);
+
+    b = cf_build(NULL);
+    (void)cf_builder_int(b, "port", 80, 1, 100, 0u);
+    (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, doc, sizeof doc - 1, "json",
+                              0u);
+    check(cf_builder_predict(b, CF_PREDICT_REFUSED), "the refusals kept");
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_get_int(c, "port", 0) == 80, "a refused value falls back");
+    cf_config_free(c);
+
+    b = cf_build(NULL);
+    check(!cf_builder_predict(b, 4u), "no such prediction");
+    check(cf_builder_create(b, &err) == NULL && err.code == CF_E_POLICY,
+          "is the builder's failure");
+    cf_error_clear(&err);
+}
+
 int main(void) {
     test_nothing();
     test_asked();
     test_facts();
     test_made();
+    test_loaded();
     return cf_test_done();
 }

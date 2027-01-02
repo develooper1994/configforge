@@ -29,7 +29,9 @@
 extern "C" {
 #endif
 
-typedef struct cf_contract cf_contract;
+/* What cf_defs gives of a loaded configuration is one too, sealed, and every function
+   here that takes a const one reads it. Its members are the library's. */
+typedef struct cf_defset cf_contract;
 
 /* An empty contract, its memory from `a`, or from malloc for NULL. NULL for no
    memory. Free it with cf_contract_free. (2.18)
@@ -146,8 +148,8 @@ CF_API const cf_def* cf_contract_command(const cf_contract* ct, const char* scop
 CF_API const char*   cf_contract_typed(const cf_contract* ct, const char* scope,
                                        const char* key);
 
-/* Whether `key` is the length of a list of tables, "peers.count", which a file says
-   by its tables and not by name. (2.18)
+/* Whether `key` is the length of a list of tables, "peers.count" or
+   "peers.0.ports.count", which a file says by its tables and not by name. (2.18)
    Guarantee: strong. */
 CF_NODISCARD CF_API cf_bool cf_contract_is_length(const cf_contract* ct,
                                                   const char*        key);

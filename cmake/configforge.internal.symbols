@@ -109,7 +109,6 @@ cf_ref_init
 cf_regex_compile
 cf_regex_match
 cf_schema_write_hover
-cf_sha256
 cf_sink_grow
 cf_sink_key_limit
 cf_sink_number
@@ -150,8 +149,6 @@ cfi_app_places
 cfi_app_profile
 cfi_blob_rest
 cfi_builder_app_files
-cfi_builder_create_predicted
-cfi_builder_open_run
 cfi_cand_source
 cfi_codec_has_tree
 cfi_command_at

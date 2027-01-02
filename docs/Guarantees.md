@@ -234,6 +234,7 @@ allocation words (the default where its header says none).
 | `cf_builder_open` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_overrides` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_pattern_budget` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_builder_predict` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_preferences` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_profiles` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_real` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -432,10 +433,12 @@ allocation words (the default where its header says none).
 | `cf_image_write_with` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
+| `cf_is_array_length` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_children` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_keys` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_next` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_key_cmp` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
+| `cf_key_info_at` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_key_segments` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
 | `cf_key_valid` | `cf_error.h` | strong | safe | safe | none |
 | `cf_keymap_from_key` | `cf_entry.h` | nothrow | distinct objects | unsafe | may |
@@ -551,6 +554,7 @@ allocation words (the default where its header says none).
 | `cf_serialize_version_number` | `cf_serialize_version.h` | nothrow | distinct objects | unsafe | may |
 | `cf_serve_options_init` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_serve_report` | `configforge.h` | basic | safe | unsafe | may |
+| `cf_sha256` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
 | `cf_sink_fmt` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_sink_init` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_sink_json_string` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
@@ -670,7 +674,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 220, strong 173, basic 114, not yet 0
+nothrow 221, strong 175, basic 115, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

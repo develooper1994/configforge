@@ -198,8 +198,10 @@ int gen_check(int argc, char** argv) {
     if (all || json) {
         return check_all(b, schema_arena, schema, nfiles, json);
     }
-    c = (report != NULL) ? cfi_builder_create_predicted(b, &err)
-                         : cf_builder_create(b, &err);
+    if (report != NULL) {
+        (void)cf_builder_predict(b, CF_PREDICT_REFUSED);
+    }
+    c = cf_builder_create(b, &err);
     if (c == NULL) {
         if (report != NULL) {
             fprintf(stderr, "gen: %s\n", err.message);
@@ -231,6 +233,13 @@ int gen_check(int argc, char** argv) {
 /* ------------------------------------------------------------------ *
  * gen
  * ------------------------------------------------------------------ */
+
+/* Bytes in their order, a beginning before what is longer. */
+static int gen_bytes_cmp(const char* a, size_t alen, const char* b, size_t blen) {
+    const int c = memcmp(a, b, (alen < blen) ? alen : blen);
+
+    return (c != 0) ? c : (alen > blen) - (alen < blen);
+}
 
 /* Text as a C string literal: every byte that is not printable ASCII,
    and '"', '\\' and '?' (a trigraph's start), as a three-digit octal
@@ -1653,7 +1662,7 @@ typedef struct cx_under {
 static int cx_under_cmp(const void* a, const void* b) {
     const cx_under* x   = (const cx_under*)a;
     const cx_under* y   = (const cx_under*)b;
-    const int       cmp = cf_cmp_bytes(x->key, x->top_n, y->key, y->top_n);
+    const int       cmp = gen_bytes_cmp(x->key, x->top_n, y->key, y->top_n);
 
     if (cmp != 0) {
         return cmp;
@@ -1686,8 +1695,8 @@ static cf_bool cx_shape(cx_model* m, const cf_contract* ct) {
     /* Each key under a top segment first holds the place of the segment's
        first key. */
     for (i = 0; i < n; ++i) {
-        if (i == 0 || cf_cmp_bytes(under[head].key, under[head].top_n, under[i].key,
-                                   under[i].top_n) != 0) {
+        if (i == 0 || gen_bytes_cmp(under[head].key, under[head].top_n, under[i].key,
+                                    under[i].top_n) != 0) {
             head = i;
         }
         m->keys[under[i].index].table = under[head].index;
@@ -4588,11 +4597,8 @@ typedef struct sd_member {
 static int sd_by_name(const void* a, const void* b) {
     const sd_member* x = (const sd_member*)a;
     const sd_member* y = (const sd_member*)b;
-    int              c = memcmp(x->name, y->name, (x->len < y->len) ? x->len : y->len);
+    const int        c = gen_bytes_cmp(x->name, x->len, y->name, y->len);
 
-    if (c == 0) {
-        c = (x->len > y->len) - (x->len < y->len);
-    }
     return (c != 0) ? c : (x->at > y->at) - (x->at < y->at);
 }
 
