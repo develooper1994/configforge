@@ -44,19 +44,22 @@ endif()
 # exclusion is here so that it does not have to: a correctness that
 # depends on the order of two install() calls is a correctness nobody
 # will preserve through the next edit.
-foreach(
-  cf_inc
-  lib/port/include/
-  lib/numeric/include/
-  lib/text/include/
-  lib/base/include/
-  lib/platform/include/
-  lib/serialize/include/
-  lib/compress/include/
-  lib/baked/include/
-  lib/config/include/
-  lib/cxx/include/
-  doctor/include/)
+set(cf_includes
+    lib/port/include/
+    lib/numeric/include/
+    lib/text/include/
+    lib/base/include/
+    lib/platform/include/
+    lib/serialize/include/
+    lib/compress/include/
+    lib/baked/include/
+    lib/config/include/
+    lib/cxx/include/)
+# A header goes with its library: a build without Doctor's rules has neither.
+if(TARGET configforge_doctor)
+  list(APPEND cf_includes doctor/include/)
+endif()
+foreach(cf_inc IN LISTS cf_includes)
   install(
     DIRECTORY ${cf_inc}
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
