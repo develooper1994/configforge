@@ -5602,16 +5602,17 @@
 - xml_marked 2001-2015
 - xml_declared 2018-2041
 - xml_version 2044-2054
-- xml_declaration 2058-2110
-- xml_recode 2113-2134
-- xml_wide 2138-2159
-- xml_named 2161-2170
-- xml_start 2173-2247
-- xml_raise 2250-2265
-- xml_read 2267-2321
-- xml_decode_in 2324-2371
-- xml_decode 2374-2378
-- cfi_xml_name_ok 2383-2386
+- xml_encoding_name 2057-2068
+- xml_declaration 2072-2124
+- xml_recode 2127-2148
+- xml_wide 2152-2173
+- xml_named 2175-2184
+- xml_start 2187-2261
+- xml_raise 2264-2279
+- xml_read 2281-2335
+- xml_decode_in 2338-2385
+- xml_decode 2388-2392
+- cfi_xml_name_ok 2397-2400
 `lib/serialize/src/xml_emit.c`
 - xe_blank 48-50
 - xe_trimmed 52-54

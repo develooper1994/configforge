@@ -42,6 +42,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - `add_subdirectory` and `FetchContent` of the whole repository configure again. They stopped with missing files, since the build looked for its own under the other project (D-344)
+- XML: an encoding name with a zero byte in it is refused; what came after the zero was not looked at
 
 ## 2.17.0 — 2027-01-01
 
