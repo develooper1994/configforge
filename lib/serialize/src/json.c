@@ -1170,6 +1170,12 @@ static JS_ALIGNED cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
         /* From the second on: a list of one is read as any value. */
         if ((first == CF_FALSE) && js_numeric(*s->t.p) && (s->json5 == CF_FALSE) &&
             !cfi_streamed(s->t.w)) {
+            cf_bool refused = CF_FALSE;
+
+            (void)cfi_text_numbers(&s->t, s->file, s->out, &refused);
+            if (refused != CF_FALSE) {
+                return js_fail(s, s->t.p, CF_REASON_KEY, "key is not valid");
+            }
             got = js_numbers(s);
             if (got == JS_FAILED) {
                 return CF_FALSE;

@@ -41,6 +41,20 @@ their decisions in [Decisions](../Decisions.md), and the research behind them in
     | `nest-deep` | 0.98x | 0.95x (6 of 11 rounds won) | 1.00x |
 
     Every other YAML document is within 1 %. 240,000 random and broken documents gave the same events, places and errors before and after, under the sanitizers. TOML's small documents spend a quarter of their work in the comparison's own `malloc`; nothing of ours stood out.
+  * Round 3, lists of whole numbers. JSON and TOML had a loop each; in front of both now stands one, `cfi_text_numbers`, which holds its place in registers and not in the reader, takes the line feed and the indentation between two numbers, and asks nothing whose answer a processor cannot guess (a sign, a zero that stands alone). What is not plain is left to the loops that were there. Called in front of those loops and not from within them: from within, the reals lost 7 % with Clang.
+
+    | document | GCC, time | Clang, time |
+    | --- | --- | --- |
+    | JSON `numbers-int` | 1.44x | 1.65x |
+    | TOML `numbers-int` | 1.39x | 1.62x |
+    | JSON `array-huge` | 1.24x | 1.29x |
+    | TOML `array-huge` | 1.22x | 1.27x |
+    | JSON `records` | 1.09x | 1.15x |
+    | JSON `mixed`, TOML `mixed` | 0.97x, 0.98x | 1.01x, 1.01x |
+    | TOML `numbers-edge` | 0.97x | 0.96x |
+
+    The loss of 2 to 4 % in the last two, whose lists are short or of other numbers, is the look that the loop takes at each list. 360,000 random and broken lists gave the same events, places and errors before and after, with a sink that refuses among them, under the sanitizers.
+  * The gap of TOML `nest-deep` to tomlc17 in the list above was none: tomlc17 refuses that document, and a refusal is quick.
 
 <a id="y-50-m"></a>
 ## Y-50-m - OpenZL as an optional backend, `CF_WITH_OPENZL` (parked)

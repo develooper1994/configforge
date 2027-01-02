@@ -328,4 +328,13 @@ CF_INLINE int cfi_text_skip(cfi_text* t, const cf_text_syntax* sy) {
 /* Past the next `n` bytes, none kept: how many there were. */
 size_t cfi_window_skip(cfi_window* w, cf_u64 n);
 
+/* The whole numbers from the cursor of a whole document on that stand one behind the
+   other in a list, "1, 2, 3" or "1,2,3" or each on its line, given to the sink as the
+   reader at hand would: the same in JSON and in TOML. How many were given is returned.
+   The cursor is left, on its line, at the first number that was not: the last of the
+   list, one that is long or has anything else to it, or the one that the sink refused,
+   which *refused says. */
+size_t cfi_text_numbers(cfi_text* t, const char* file, const cf_doc_sink* out,
+                        cf_bool* refused);
+
 #endif

@@ -645,3 +645,88 @@ int cfi_text_skip_more(cfi_text* t, const cf_text_syntax* sy) {
         }
     }
 }
+
+/* The most digits of a number that the list's loop takes: an i64 holds them, whatever
+   they are, and so does the room that it asks for. */
+#define RUN_DIGITS 18
+
+CF_INLINE cf_bool run_digit(char c) {
+    return (((unsigned)(unsigned char)c - 0x30u) <= 9u) ? CF_TRUE : CF_FALSE;
+}
+
+/* Whether a number may begin with c. Signs come in no order that a processor could
+   guess, so '-' to '9' are one question, and the two between them that no number begins
+   with are another, whose answer is always the same. */
+CF_INLINE cf_bool run_begins(char c) {
+    return ((((unsigned)(unsigned char)c - 0x2Du) <= 12u) && (c != '.') && (c != '/'))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+size_t cfi_text_numbers(cfi_text* t, const char* file, const cf_doc_sink* out,
+                        cf_bool* refused) {
+    const cf_bool own =
+        ((out->size >= (offsetof(cf_doc_sink, number) + sizeof out->number)) &&
+         (out->number != NULL))
+            ? CF_TRUE
+            : CF_FALSE;
+    const char* const end   = t->end;
+    const char*       p     = t->p;
+    const char*       begin = t->tr.line_start; /* of the line that p is on */
+    size_t            given = 0u;
+    cf_value          v;
+    cf_loc            at;
+
+    at.file = file;
+    at.line = t->tr.line;
+    while ((end - p) > (RUN_DIGITS + 4)) {
+        const size_t      neg  = (*p == '-') ? 1u : 0u;
+        const char* const from = &p[neg];
+        const char*       q    = from;
+        const char*       stop;
+        const char*       line = begin;
+        cf_u64            w    = 0u;
+        cf_bool           ok;
+
+        while ((q < &from[RUN_DIGITS]) && run_digit(*q)) {
+            w = (w * 10u) + (cf_u64)((unsigned)(unsigned char)*q & 0x0Fu);
+            ++q;
+        }
+        /* No digits, a zero before others and minus nothing are the reader's. Of a
+           digit that stands alone it is not asked whether it is a zero. */
+        if ((*q != ',') || (q == from) ||
+            (((q != (from + 1)) || (neg != 0u)) && (*from == '0'))) {
+            break;
+        }
+        stop = q;
+        ++q;
+        if (*q == '\n') {
+            ++q;
+            line = q;
+        }
+        while ((q < end) && (*q == ' ')) {
+            ++q;
+        }
+        if ((q >= end) || !run_begins(*q)) {
+            break;
+        }
+        v.type = CF_TYPE_INT;
+        v.u.i  = (cf_i64)w * ((cf_i64)1 - ((cf_i64)neg * 2));
+        at.col = (unsigned)(p - begin) + 1u;
+        ok     = (own != CF_FALSE)
+                     ? out->number(out->ctx, NULL, 0, &v, p, (size_t)(stop - p), &at)
+                     : out->scalar(out->ctx, NULL, 0, &v, CF_FALSE, &at);
+        if (!ok) {
+            *refused = CF_TRUE;
+            break;
+        }
+        ++given;
+        at.line += (line != begin) ? 1u : 0u;
+        begin = line;
+        p     = q;
+    }
+    t->p             = p;
+    t->tr.line_start = begin;
+    t->tr.line       = at.line;
+    return given;
+}
